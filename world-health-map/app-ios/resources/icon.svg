@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- 世界医療情報マップのアイコン: 地球儀（記事の多い国を暖色で）と医療の十字 -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d7f9e"/><stop offset="1" stop-color="#0a4f66"/>
+    </linearGradient>
+    <radialGradient id="sea" cx="0.38" cy="0.32" r="0.8">
+      <stop offset="0" stop-color="#e3f1f7"/><stop offset="1" stop-color="#a9cfdf"/>
+    </radialGradient>
+    <clipPath id="globe"><circle cx="512" cy="540" r="330"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <circle cx="512" cy="540" r="352" fill="#ffffff" opacity="0.12"/>
+  <circle cx="512" cy="540" r="330" fill="url(#sea)"/>
+  <g clip-path="url(#globe)">
+    <!-- 大陸（簡略） -->
+    <path d="M250 330 C320 280 420 290 470 340 C500 370 470 420 420 430 C380 440 360 480 330 520 C300 560 240 540 220 490 C200 440 200 370 250 330 Z" fill="#f4a261"/>
+    <path d="M520 300 C600 270 720 290 780 350 C820 390 800 450 740 460 C690 470 650 440 610 450 C570 460 530 420 520 380 C512 350 505 320 520 300 Z" fill="#e76f51"/>
+    <path d="M560 500 C620 480 690 510 700 570 C710 640 660 720 610 760 C580 785 540 760 540 720 C540 680 520 640 520 600 C520 550 530 515 560 500 Z" fill="#e9c46a"/>
+    <path d="M330 600 C380 590 430 620 440 670 C450 720 420 790 380 820 C350 840 320 810 320 770 C320 730 300 700 300 660 C300 630 310 605 330 600 Z" fill="#f4a261"/>
+    <g fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="5">
+      <ellipse cx="512" cy="540" rx="330" ry="110"/>
+      <ellipse cx="512" cy="540" rx="120" ry="330"/>
+      <ellipse cx="512" cy="540" rx="240" ry="330"/>
+      <line x1="182" y1="540" x2="842" y2="540"/>
+    </g>
+  </g>
+  <circle cx="512" cy="540" r="330" fill="none" stroke="#ffffff" stroke-width="10" stroke-opacity="0.9"/>
+  <!-- 医療の十字 -->
+  <g transform="translate(704 250)">
+    <circle r="132" fill="#ffffff"/>
+    <circle r="132" fill="none" stroke="#0a4f66" stroke-opacity="0.15" stroke-width="6"/>
+    <path d="M-30 -86 H30 V-30 H86 V30 H30 V86 H-30 V30 H-86 V-30 H-30 Z" fill="#d62f3a"/>
+  </g>
+</svg>

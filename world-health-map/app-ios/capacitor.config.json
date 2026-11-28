@@ -1,0 +1,18 @@
+{
+  "appId": "io.github.ysk713.worldhealthmap",
+  "appName": "World Health News Map",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "BackgroundRunner": {
+      "label": "io.github.ysk713.worldhealthmap.newscheck",
+      "src": "runners/news-alert.js",
+      "event": "checkNews",
+      "repeat": true,
+      "interval": 180,
+      "autoStart": true
+    }
+  }
+}

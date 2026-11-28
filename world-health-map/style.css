@@ -303,3 +303,22 @@ body[data-video="s"] .thumbs { grid-template-columns: repeat(auto-fill, minmax(8
 body[data-video="off"] .video-block, body[data-video="off"] .empty-video, body[data-video="off"] .videos { display: none; }
 .panel .types { margin: 12px 0 4px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
 body[data-video="s"] .videos li:nth-child(n+3), body[data-video="m"] .videos li:nth-child(n+5) { display: none; }
+/* 国の画面のボタン（国内ツアー・共有） */
+.country-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip.share { padding: 6px 12px; }
+/* アプリ版の動画カード（押すと YouTube で開く） */
+.videos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.video-card { display: grid; grid-template-columns: 120px 1fr; gap: 10px; align-items: start; text-decoration: none; color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px; padding: 6px; background: var(--surface); }
+.video-card img { width: 120px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #000; }
+.video-card > span { display: grid; gap: 2px; font-size: 13px; }
+.video-card .muted { font-size: 12px; }
+/* iPhone の画面の切り欠き・角の丸みを避ける（ふつうのブラウザでは 0） */
+.topbar { padding-top: max(10px, env(safe-area-inset-top)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+.panel { padding-bottom: max(40px, env(safe-area-inset-bottom)); }
+/* 通知（アプリ版） */
+.alert-box { margin: 12px 0 4px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 10px; display: grid; gap: 6px; }
+.alert-box p { margin: 0; font-size: 13px; }
+.chip.alert.on { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.chip.alert-country { display: inline-flex; align-items: center; gap: 4px; }
+.alert-remove { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; }

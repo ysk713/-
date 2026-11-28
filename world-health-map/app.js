@@ -1,7 +1,10 @@
 /* 世界医療情報マップ: 地図の描画とパネル表示 */
 "use strict";
 
-const WORLD_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json";
+const WORLD_URL = window.WHM_WORLD_URL || "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json";
+// iPhone アプリ版（app-ios/）では、収集データを公開サイトから読み、読めたものを端末に取っておく
+const NATIVE = !!window.WHM_NATIVE;
+const DATA_BASE = window.WHM_DATA_BASE || "";
 const REGIONS = [
   ["all", "世界全体", "World"], ["asia", "アジア", "Asia"], ["middle_east", "中東", "Middle East"],
   ["europe", "ヨーロッパ", "Europe"], ["africa", "アフリカ", "Africa"], ["north_america", "北米・中米", "North & Central America"],
@@ -79,7 +82,36 @@ const fmtDate = (iso) => {
 const fmtDateTime = (iso) => new Date(iso).toLocaleString(L("ja-JP", "en-US"), { dateStyle: "medium", timeStyle: "short" });
 
 /* ---------- データ読み込み ---------- */
+// アプリ版: 公開サイトから読む。電波がないときは前に読んだものを使う（state.offline で画面に知らせる）
+const CACHE_PREFIX = "whm-cache:";
+async function loadRemote(url) {
+  try {
+    const r = await fetch(`${DATA_BASE}${url}?t=${Date.now()}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    const text = await r.text();
+    const data = JSON.parse(text);
+    try {
+      localStorage.setItem(CACHE_PREFIX + url, text);
+    } catch {
+      // 端末の保存場所がいっぱいなら、ほかの国の分を消して入れ直す
+      try {
+        Object.keys(localStorage).filter((k) => k.startsWith(CACHE_PREFIX) && !k.endsWith("index.json")).forEach((k) => localStorage.removeItem(k));
+        localStorage.setItem(CACHE_PREFIX + url, text);
+      } catch { /* 保存できなくても表示は続ける */ }
+    }
+    if (url.endsWith("index.json")) state.offline = false;
+    return data;
+  } catch (e) {
+    let saved = null;
+    try { saved = localStorage.getItem(CACHE_PREFIX + url); } catch { /* 保存できない環境 */ }
+    if (!saved) throw e;
+    if (url.endsWith("index.json")) state.offline = true;
+    return JSON.parse(saved);
+  }
+}
+
 async function loadJSON(url) {
+  if (NATIVE && url.startsWith("data/news/")) return loadRemote(url);
   // 収集データは毎日差し替わるので、GitHub Pages や途中のキャッシュに古い版（未作成時の404を含む）を返させない
   if (url.startsWith("data/")) url += `?t=${Date.now()}`;
   const r = await fetch(url, { cache: "no-store" });
@@ -140,6 +172,7 @@ function showUpdated() {
   $("#updated").textContent = state.index
     ? L(`最終更新: ${fmtDateTime(state.index.generated_at)}`, `Updated ${fmtDateTime(state.index.generated_at)}`)
     : L("まだ収集データがありません", "No data collected yet");
+  if (state.offline) $("#updated").textContent += L("（電波がないため、前に読んだデータを表示）", " (offline: showing saved data)");
 }
 
 function fillCountryList() {
@@ -169,6 +202,7 @@ function setLang(lang) {
   if (lang === state.lang) return;
   state.lang = lang;
   try { localStorage.setItem(LANG_KEY, lang); } catch { /* 保存できない環境 */ }
+  if (alertRunner() && alertCountries().length) saveAlerts(alertCountries()).catch(() => {});   // 通知の文言も切り替える
   applyStaticText();
   tourButtonLabel();
   buildRegionChips();
@@ -1142,13 +1176,8 @@ function baseVehicle(kind, from, to) {
     if (reg === "africa" || reg === "south_america") return "jeep";
     return "car";
   }
-  if (km > 2500) return "plane";
-  if (ISLAND_NATIONS.has(from.a2) || ISLAND_NATIONS.has(to.a2)) return "ship";
-  const c = state.byA2.get(to.a2);
-  if (c?.region === "europe" || ["CN", "KR", "TW", "JP", "IN", "BD", "PK", "UZ"].includes(to.a2)) return "rail";
-  if (c?.region === "africa" || c?.region === "south_america") return "jeep";
-  if (c?.region === "oceania" && !["AU"].includes(to.a2)) return "ship";
-  return "car";
+  // 世界一周・地域・病気のツアーは国から国への移動なので、いつも飛行機（空港に降りる）
+  return "plane";
 }
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 let tour = null;
@@ -1757,7 +1786,112 @@ function showTourCard() {
 }
 
 /* ---------- パネル ---------- */
+// アプリ版: 動画はカードで並べ、押すと YouTube（アプリか Safari）で開く
+function videoCards(videos) {
+  return el("ul", { class: "videos" }, videos.map((v) => {
+    const label = el("span", { class: "video-card-title" });
+    setHeadline(label, v);
+    return el("li", {}, el("a", { class: "video-card", href: `https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}`, target: "_blank", rel: "noopener noreferrer" },
+      el("img", { src: `https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg`, alt: "", loading: "lazy" }),
+      el("span", {}, label, el("span", { class: "muted" }, `${v.channel || ""}${v.date ? L("・", " · ") + fmtDate(v.date) : ""}`))));
+  }));
+}
+
+/* ---------- 通知（アプリ版のみ）: 登録した国の感染症ニュースを知らせる ---------- */
+// 見張り役は app-ios/runners/news-alert.js。iPhone がアプリを閉じている間にときどき動かす
+const ALERT_KEY = "whm-alert";
+const RUNNER_LABEL = "io.github.ysk713.worldhealthmap.newscheck";
+const alertRunner = () => (NATIVE ? window.Capacitor?.Plugins?.BackgroundRunner : null);
+const alertCountries = () => { try { return JSON.parse(localStorage.getItem(ALERT_KEY) || "[]"); } catch { return []; } };
+
+async function saveAlerts(list) {
+  try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch { /* 保存できない環境 */ }
+  const r = alertRunner();
+  if (!r) return;
+  const countries = list.map((a2) => ({ a2, name: cname(state.byA2.get(a2)) }));
+  await r.dispatchEvent({ label: RUNNER_LABEL, event: "saveAlert", details: { countries, lang: state.lang } });
+  // 登録した直後に一度見て、今ある記事を既読にしておく（次から新しい記事だけ知らせる）
+  await r.dispatchEvent({ label: RUNNER_LABEL, event: "checkNews", details: {} }).catch(() => {});
+}
+
+function refreshPanel() {
+  if (tour || state.mode === "air") return;
+  if (state.selected) showCountry(state.selected);
+  else if (!state.disease) showOverview();
+}
+
+async function toggleAlert(a2) {
+  const list = alertCountries();
+  if (list.includes(a2)) {
+    await saveAlerts(list.filter((x) => x !== a2));
+  } else {
+    const perm = await alertRunner()?.requestPermissions({ apis: ["notifications"] }).catch(() => null);
+    if (perm?.notifications && perm.notifications !== "granted") {
+      window.alert(L("通知が許可されていません。iPhone の「設定」→「Health Map」→「通知」で許可してください。",
+        "Notifications are turned off. Turn them on in Settings > Health Map > Notifications."));
+      return;
+    }
+    await saveAlerts([...list, a2]);
+  }
+  refreshPanel();
+}
+
+function alertButton(a2) {
+  if (!alertRunner()) return null;
+  const on = alertCountries().includes(a2);
+  return el("button", { type: "button", class: "chip alert" + (on ? " on" : ""), "aria-pressed": String(on), onclick: () => toggleAlert(a2) },
+    on ? L("🔔 通知を受け取り中（押すと止める）", "🔔 Alerts on (tap to stop)") : L("🔔 この国の感染症ニュースを通知", "🔔 Alert me about outbreaks here"));
+}
+
+// 現在地の国を調べて登録する（位置は国を決めるのに使うだけで、保存も送信もしない）
+async function alertHere(btn) {
+  const geo = window.Capacitor?.Plugins?.Geolocation;
+  if (!geo) return;
+  btn.disabled = true;
+  btn.textContent = L("現在地を調べています…", "Finding your location…");
+  try {
+    const pos = await geo.getCurrentPosition({ enableHighAccuracy: false, timeout: 15000 });
+    const pt = [pos.coords.longitude, pos.coords.latitude];
+    const f = paths.data().find((x) => countryOf(x) && d3.geoContains(x, pt));
+    const c = f && countryOf(f);
+    if (!c) throw new Error("no country");
+    if (!alertCountries().includes(c.a2)) await toggleAlert(c.a2);
+    else refreshPanel();
+  } catch (e) {
+    window.alert(L("現在地の国が分かりませんでした。位置情報を許可するか、地図で国を選んで「通知」を押してください。",
+      "Could not find your country. Allow location access, or pick a country on the map and tap the alert button."));
+    refreshPanel();
+  }
+}
+
+function alertBox() {
+  if (!alertRunner()) return null;
+  const list = alertCountries();
+  return el("div", { class: "alert-box" },
+    el("strong", {}, L("🔔 感染症ニュースの通知", "🔔 Outbreak alerts")),
+    el("p", { class: "muted" }, list.length
+      ? L("登録した国で、病名の付いた新しいニュースが出たら通知します（毎朝の更新のあと、iPhone の都合のよいときに確認します）。",
+        "You will get a notification when new disease news appears for these countries (checked after the daily update, when your iPhone allows).")
+      : L("今いる国や気になる国を登録すると、その国の新しい感染症ニュースを通知します。", "Register where you are (or any country) to get notified about new outbreak news there.")),
+    list.length ? el("div", { class: "chips" }, list.map((a2) => el("span", { class: "chip alert-country" },
+      el("button", { type: "button", class: "linkish", onclick: () => { location.hash = a2; } }, cname(state.byA2.get(a2))),
+      el("button", { type: "button", class: "alert-remove", "aria-label": L("登録をやめる", "Remove"), onclick: () => toggleAlert(a2) }, "×")))) : null,
+    window.Capacitor?.Plugins?.Geolocation
+      ? el("button", { type: "button", class: "chip", onclick: (ev) => alertHere(ev.currentTarget) }, L("📍 今いる国を登録", "📍 Register where I am"))
+      : null);
+}
+
+// 共有（スマホの共有メニュー。アプリ版は Capacitor の Share を使う）
+const shareApi = () => window.Capacitor?.Plugins?.Share || (navigator.share ? { share: (o) => navigator.share(o) } : null);
+function shareButton(title, hash) {
+  const api = shareApi();
+  if (!api) return null;
+  const url = `https://ysk713.github.io/-/world-health-map/#${hash}`;
+  return el("button", { type: "button", class: "chip share", onclick: () => api.share({ title, text: title, url }).catch(() => {}) }, L("↗ 共有", "↗ Share"));
+}
+
 function videoBlock(videos) {
+  if (NATIVE) return videos?.length ? videoCards(videos) : null;
   if (!videos?.length) return null;
   const node = $("#tpl-video").content.firstElementChild.cloneNode(true);
   const frame = node.querySelector("iframe");
@@ -1845,8 +1979,11 @@ async function showCountry(a2) {
         el("div", { class: "muted" }, L(`${c.en}・${rname(c.region)}`, rname(c.region)))),
       el("button", { class: "close", "aria-label": L("閉じる", "Close"), onclick: () => { location.hash = ""; } }, "×")),
     info?.tags?.length ? el("div", { class: "tags" }, info.tags.map((t) => el("span", { class: "tag" }, dname(t)))) : null,
-    NO_DOMESTIC_TOUR.has(a2) ? null : el("button", { type: "button", class: "country-tour", onclick: () => startTour(a2) },
-      L(`🧭 ${cname(c)}の国内ツアーを始める`, `🧭 Tour ${cname(c)}`)),
+    el("div", { class: "country-actions" },
+      NO_DOMESTIC_TOUR.has(a2) ? null : el("button", { type: "button", class: "country-tour", onclick: () => startTour(a2) },
+        L(`🧭 ${cname(c)}の国内ツアーを始める`, `🧭 Tour ${cname(c)}`)),
+      alertButton(a2),
+      shareButton(L(`${cname(c)}の医療ニュース — 世界医療情報マップ`, `${cname(c)} health news — World Health News Map`), a2)),
     // ニュースの種類はフィードのいちばん上（動画の上）に置く
     typeChips(),
     el("p", { class: "muted" }, L("読み込み中…", "Loading…")),
@@ -1911,6 +2048,7 @@ function showOverview() {
   panel.replaceChildren(
     el("h2", {}, regionTitle),
     el("p", { class: "muted" }, L("地図上の国をクリックすると、その国の医療・感染症ニュースと動画を表示します。", "Click a country on the globe to see its health and outbreak news and videos.")),
+    alertBox(),
     typeChips(),
   );
   if (!idx) {
@@ -2010,7 +2148,9 @@ function disclaimer() {
     + "このサイトは個人が作成した非公式のツールで、WHO・外務省などの機関とは関係ありません。",
     "* News is collected automatically from media and public-agency feeds, and countries and diseases are detected from headlines by keyword, "
     + "so misclassification and duplicates can occur. Always check official sources before making travel or medical decisions. "
-    + "This is an unofficial tool made by an individual and is not affiliated with WHO, the Ministry of Foreign Affairs of Japan or any other organization."));
+    + "This is an unofficial tool made by an individual and is not affiliated with WHO, the Ministry of Foreign Affairs of Japan or any other organization."),
+    " ", el("a", { href: "https://ysk713.github.io/-/world-health-map/privacy.html", target: "_blank", rel: "noopener noreferrer" },
+      L("プライバシーポリシー", "Privacy policy")));
 }
 
 init().catch((e) => {

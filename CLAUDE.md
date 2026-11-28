@@ -26,7 +26,7 @@
 | `shindansho-excel/` | 購送書類アシスタント Excel版（診断書・指示書）【ベータ版】 | 2026-11-06 にブラウザ版から分離。仮の医師による使用テストで継続的に改良（記録は `docs/daily/`） |
 | `geppou/` `geppou-app/` | 医務官月報 取りまとめ | |
 | `kinkyu-isou/` | 緊急移送症例 取りまとめ | 本体は `src/`。`python3 kinkyu-isou/build.py` で `index.html` を作る |
-| `world-health-map/` | 世界医療情報マップ | |
+| `world-health-map/` | 世界医療情報マップ | iPhone アプリ版は `world-health-map/app-ios/`（Capacitor。GitHub Actions の Mac で組み立てる） |
 | `shihou-app/` | 司法試験 合格ノート | |
 | `mental-health-app/` | メンタルヘルス・マネジメント検定 問題集 | |
 
