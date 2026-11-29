@@ -215,12 +215,21 @@ document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()
 function start(list,name){if(!list.length)return;session={name,list,i:0,answers:[],picked:null,sel:[]};setView("quiz")}
 /* 過去問（利用者が取り込んだデータ。このブラウザ内だけに保存） */
 const PKEY="kokushi-past-v1";let PAST=[],PASTMETA=null,PASTSRC="";
-const PAST_CREDIT="出典：厚生労働省ホームページ「第119回医師国家試験問題および正答について」（https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp250428-01.html）を加工して作成（問題文・選択肢の文字起こしと正答の付記。別冊の画像は含まない）。このアプリは厚生労働省が作成したものではありません。";
+let PASTIDX=null;
+const pastCredit=()=>{const y=PASTMETA&&PASTMETA.year;const it=PASTIDX&&PASTIDX.years.find(v=>v.year===y);
+  return `出典：厚生労働省ホームページ「${y?`第${y}回医師国家試験問題および正答について」（${it?it.source:""}）`:"各回の医師国家試験問題および正答について」"}を加工して作成（問題文・選択肢の文字起こしと正答の付記。別冊の画像は含まない）。このアプリは厚生労働省が作成したものではありません。`};
 try{const v=JSON.parse(localStorage.getItem(PKEY)||"null");if(v){PAST=v.questions||[];PASTMETA={title:v.title,source:v.source};PASTSRC="import"}}catch(e){}
-async function loadBuiltinPast(){
-  if(PAST.length)return;let v=null;
-  try{if(window.EMBED_PAST)v=window.EMBED_PAST;else{const r=await fetch("data/kokushi119.json");if(r.ok)v=await r.json()}}catch(e){}
-  if(v&&Array.isArray(v.questions)&&!PAST.length){PAST=v.questions;PASTMETA={title:v.title,source:v.source};PASTSRC="builtin";if(view==="home")render()}
+const pastUsable=q=>(st.pastImg||!q.img)&&!q.chk;
+async function fetchJSON(path){if(window.EMBED_PAST){const e=window.EMBED_PAST;return path==="data/index.json"?e.index:e.files[path.replace("data/","")]}const r=await fetch(path);if(!r.ok)throw new Error(r.status);return r.json()}
+async function loadBuiltinPast(year){
+  if(PASTSRC==="import")return;
+  try{if(!PASTIDX)PASTIDX=await fetchJSON("data/index.json")}catch(e){return}
+  const ys=PASTIDX.years.map(v=>v.year);let y=year||st.pastYear||ys[0];if(!ys.includes(y)&&y!=="all")y=ys[0];
+  try{
+    if(y==="all"){const all=await Promise.all(PASTIDX.years.map(v=>fetchJSON("data/"+v.file)));PAST=all.flatMap(v=>v.questions);PASTMETA={title:"全年度（"+PASTIDX.years.length+"回分）",year:null}}
+    else{const v=await fetchJSON("data/"+PASTIDX.years.find(x=>x.year===y).file);PAST=v.questions;PASTMETA={title:v.title,year:y}}
+    PASTSRC="builtin";st.pastYear=y;save();if(view==="home")render();
+  }catch(e){}
 }
 async function importPast(file){
   if(!file)return;try{const v=JSON.parse(await file.text());const qs=(v.questions||[]).filter(q=>q&&q.id&&q.q&&Array.isArray(q.c));if(!qs.length)throw 0;
@@ -228,7 +237,7 @@ async function importPast(file){
     st.pastMsg=st.pastMsg||`${qs.length}問を取り込みました。`}catch(e){st.pastMsg="このファイルは過去問データとして読み込めませんでした。"}
   render();
 }
-function startPast(f,name,n,ordered){let l=PAST.filter(q=>(st.pastImg||!q.img)&&f(q));if(!ordered)l=shuffle(l);if(n)l=l.slice(0,n);start(l,name)}
+function startPast(f,name,n,ordered){let l=PAST.filter(q=>pastUsable(q)&&f(q));if(!ordered)l=shuffle(l);if(n)l=l.slice(0,n);start(l,name)}
 
 function render(){
   const el=$("#view");
@@ -260,13 +269,14 @@ function homeHTML(){
     <button class="mode" id="m-kinki"><b>禁忌肢ドリル</b><span>選ぶと致命的な選択肢を含む問題</span></button>
   </section>
   <section class="panel" aria-label="過去問">
-    <div class="row"><h2>過去問</h2>${PAST.length?`<span class="note">${esc(PASTMETA&&PASTMETA.title||"")}・${PAST.length}問</span>`:""}</div>
+    <div class="row"><h2>過去問</h2>${PASTIDX&&PASTSRC!=="import"?`<select id="past-year" aria-label="年度">${PASTIDX.years.map(v=>`<option value="${v.year}" ${st.pastYear===v.year?"selected":""}>${esc(v.title)}</option>`).join("")}<option value="all" ${st.pastYear==="all"?"selected":""}>全年度（${PASTIDX.years.length}回分）</option></select>`:PAST.length?`<span class="note">${esc(PASTMETA&&PASTMETA.title||"")}・${PAST.length}問</span>`:""}</div>
     ${PAST.length?`<div class="modes">
-      <button class="mode" id="m-past-h"><b>必修</b><span>${PAST.filter(q=>q.s==="必修"&&(st.pastImg||!q.img)).length}問</span></button>
+      <button class="mode" id="m-past-h"><b>必修</b><span>${PAST.filter(q=>q.s==="必修"&&pastUsable(q)).length}問</span></button>
       <button class="mode" id="m-past-r"><b>ランダム20問</b><span>一般・臨床・必修から</span></button>
-      <button class="mode" id="m-past-all"><b>全問を順番に</b><span>${PAST.filter(q=>st.pastImg||!q.img).length}問</span></button></div>
-      <div class="row"><label class="note"><input type="checkbox" id="past-img" ${st.pastImg?"checked":""}> 画像（別冊）が必要な問題も出す（${PAST.filter(q=>q.img).length}問）</label>${PASTSRC==="import"?'<button class="btn ghost" id="past-del">取り込んだ過去問を消す</button>':""}</div>
-      <p class="note">${esc(PAST_CREDIT)}</p>`:
+      <button class="mode" id="m-past-all"><b>全問を順番に</b><span>${PAST.filter(pastUsable).length}問</span></button></div>
+      <div class="row"><label class="note"><input type="checkbox" id="past-img" ${st.pastImg?"checked":""}> 画像（別冊）が必要な問題も出す（${PAST.filter(q=>q.img&&!q.chk).length}問）</label>${PASTSRC==="import"?'<button class="btn ghost" id="past-del">取り込んだ過去問を消す</button>':""}</div>
+      <p class="note">文字の取り出しが不確かな問題（${PAST.filter(q=>q.chk).length}問）は出していません。</p>
+      <p class="note">${esc(pastCredit())}</p>`:
     `<p class="note" style="font-size:.88rem">過去問を読み込んでいます…。表示されないときは、Claude が作った過去問データ（.json）を取り込んでください。</p>
       <label class="btn ghost" for="past-file" style="align-self:flex-start">過去問データを取り込む</label><input type="file" id="past-file" accept=".json,application/json" hidden>`}
     ${st.pastMsg?`<p class="note">${esc(st.pastMsg)}</p>`:""}
@@ -290,7 +300,7 @@ function quizHTML(){
   const past=!!q.blk;
   return `<section class="panel" aria-live="polite">
     <div class="row"><span class="label">${esc(s.name)}　<span class="num">${s.i+1} / ${s.list.length}</span></span>
-      <span style="display:flex;gap:6px;flex-wrap:wrap">${past?`<span class="chip">第119回 ${q.blk}-${q.n}</span>`:""}<span class="chip">${esc(q.s)}</span>${q.t?`<span class="chip">${esc(q.t)}</span>`:""}${need>1?`<span class="chip">${need}つ選ぶ</span>`:""}${q.num!=null?'<span class="chip">計算</span>':""}${q.kinki!=null?'<span class="chip kinki">禁忌肢あり</span>':""}</span></div>
+      <span style="display:flex;gap:6px;flex-wrap:wrap">${past?`<span class="chip">第${String(q.id).slice(0,3)}回 ${q.blk}-${q.n}</span>`:""}<span class="chip">${esc(q.s)}</span>${q.t?`<span class="chip">${esc(q.t)}</span>`:""}${need>1?`<span class="chip">${need}つ選ぶ</span>`:""}${q.num!=null?'<span class="chip">計算</span>':""}${q.kinki!=null?'<span class="chip kinki">禁忌肢あり</span>':""}</span></div>
     <div class="progress"><i style="width:${(s.i/s.list.length)*100}%"></i></div>
     ${q.case?`<p class="stem case">${esc(q.case)}</p>`:""}
     <p class="stem">${esc(q.q)}</p>
@@ -322,7 +332,7 @@ function resultHTML(){
       <div class="kpi"><span class="label">正答率</span><span class="num" style="color:${r<.8?"var(--ng)":"var(--ok)"}">${pct(r)}</span><span class="sub">必修の目安 80%</span></div>
       <div class="kpi"><span class="label">禁忌肢選択</span><span class="num" style="color:${k?"var(--ng)":"inherit"}">${k}</span></div>
     </div>
-    <ul class="result-list">${s.answers.map(a=>{const q=Q.concat(PAST).find(x=>x.id===a.id);if(!q)return "";return `<li><span style="color:${a.ok?"var(--ok)":"var(--ng)"};font-weight:700">${a.ok?"○":"×"}</span><span>${q.blk?`[第119回 ${q.blk}-${q.n}] `+esc(q.q.slice(0,40))+"…":`[${q.s}] `+esc(q.p)}</span></li>`}).join("")}</ul>
+    <ul class="result-list">${s.answers.map(a=>{const q=Q.concat(PAST).find(x=>x.id===a.id);if(!q)return "";return `<li><span style="color:${a.ok?"var(--ok)":"var(--ng)"};font-weight:700">${a.ok?"○":"×"}</span><span>${q.blk?`[第${String(q.id).slice(0,3)}回 ${q.blk}-${q.n}] `+esc(q.q.slice(0,40))+"…":`[${q.s}] `+esc(q.p)}</span></li>`}).join("")}</ul>
     <div class="row"><button class="btn ghost" id="go-home">ホームへ</button>${s.answers.some(a=>!a.ok)?'<button class="btn" id="retry">間違えた問題を解き直す</button>':""}</div>
   </section>`;
 }
@@ -388,6 +398,7 @@ function bind(){
   const ni=document.getElementById("numans");if(ni&&!ni.disabled){ni.focus();ni.addEventListener("keydown",e=>{if(e.key==="Enter"&&ni.value.trim()){e.preventDefault();answer(ni.value.trim())}})}
   on("past-file",null);const pf=document.getElementById("past-file");if(pf)pf.addEventListener("change",()=>importPast(pf.files&&pf.files[0]));
   on("m-past-h",()=>startPast(q=>q.s==="必修","過去問 必修"));on("m-past-r",()=>startPast(()=>true,"過去問 ランダム20問",20));on("m-past-all",()=>startPast(()=>true,"過去問 全問",0,true));
+  const py=document.getElementById("past-year");if(py)py.addEventListener("change",()=>{const v=py.value==="all"?"all":+py.value;loadBuiltinPast(v)});
   on("past-img",()=>{st.pastImg=!st.pastImg;save();render()});on("past-del",()=>{PAST=[];PASTSRC="";try{localStorage.removeItem(PKEY)}catch(e){}loadBuiltinPast();render()});
   const ex=document.getElementById("exam");if(ex)ex.addEventListener("change",()=>{st.exam=ex.value;save();render()});
 }
@@ -1251,7 +1262,7 @@ async function buildOffline(){
     const meta=await (await fetch("snd/meta.json")).json();const names=Object.keys(meta.instruments),files={};
     for(let i=0;i<names.length;i++){say(`音源をまとめています… ${i+1}/${names.length}`);const b=new Uint8Array(await (await fetch("snd/"+names[i]+".mp3")).arrayBuffer());let s="";for(let j=0;j<b.length;j+=32768)s+=String.fromCharCode.apply(null,b.subarray(j,j+32768));files[names[i]]=btoa(s)}
     let voice="";if(CLIP.man){const vf={};const ids=Object.keys(CLIP.man.clips);for(let i=0;i<ids.length;i++){say(`人の声をまとめています… ${i+1}/${ids.length}`);const b=new Uint8Array(await (await fetch("voice/"+CLIP.man.clips[ids[i]])).arrayBuffer());let s="";for(let j=0;j<b.length;j+=32768)s+=String.fromCharCode.apply(null,b.subarray(j,j+32768));vf[ids[i]]=btoa(s)}voice=`window.EMBED_VOICE=${JSON.stringify({man:CLIP.man,files:vf}).replace(/</g,"\\u003c")};`}
-    let pastJs="";try{const pv=await (await fetch("data/kokushi119.json")).json();pastJs=`window.EMBED_PAST=${JSON.stringify(pv).replace(/</g,"\\u003c")};`}catch(e){}
+    let pastJs="";try{const ix=await (await fetch("data/index.json")).json();const fs={};for(const v of ix.years){say(`過去問をまとめています… 第${v.year}回`);fs[v.file]=await (await fetch("data/"+v.file)).json()}pastJs=`window.EMBED_PAST=${JSON.stringify({index:ix,files:fs}).replace(/</g,"\\u003c")};`}catch(e){}
     voice+=pastJs;
     const inj=`<script>window.KOKUSHI_OFFLINE=1;window.KOKUSHI_PAGES=0;window.EMBED_SND=${JSON.stringify({meta,files}).replace(/</g,"\\u003c")};${voice}<\/script>`;
     html=html.replace(/<script>window\.KOKUSHI_PAGES=1;?<\/script>/,inj);

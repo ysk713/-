@@ -60,9 +60,10 @@ def make_doc(doc_no, skill, specialty, today):
         r = 24 + i
         usage, times = rnd.choice(USAGES)
         dose, days = 1, rnd.choice([14, 28, 30, 60, 90])
-        if re.search("テープ|パップ", name):  # 湿布は総量が28枚の倍数（2026-11-20 ユーザーの判断）
+        if re.search("テープ|パップ", name):  # 湿布は総量が7枚（1袋）の倍数で、63枚まで（保険の上限。2026-11-29 ユーザーの判断）
             import math
-            days = 28 // math.gcd(28, times) * rnd.randint(1, 2)
+            unit = 7 // math.gcd(7, times)
+            days = unit * rnd.randint(1, max(1, 63 // (unit * times)))
         if "エキス" in name:  # 漢方は総量が42包の倍数（2026-11-20 ユーザーの判断）
             import math
             days = 42 // math.gcd(42, times) * rnd.randint(1, 2)
