@@ -217,6 +217,7 @@ function setLang(lang) {
   tourButtonLabel();
   syncMissionBtn();
   if (mis.open) openMissionCard(mis.open);
+  syncFlatBtn();
   buildRegionChips();
   showUpdated();
   fillCountryList();
@@ -337,8 +338,7 @@ function placeCallout() {
   if (!a2 || tour || state.mode === "air" || !box.childElementCount) { box.hidden = true; return; }
   if (!calloutCenter.has(a2)) calloutCenter.set(a2, mainCenter(a2));
   const center = calloutCenter.get(a2);
-  const [lon, lat] = projection.rotate();
-  if (!center || d3.geoDistance(center, [-lon, -lat]) > Math.PI / 2 - 0.1) { box.hidden = true; return; }
+  if (!center || !onFront(center, 0.1)) { box.hidden = true; return; }
   const [x, y] = projection(center);
   const wrap = box.parentNode.getBoundingClientRect();
   box.hidden = false;
@@ -352,14 +352,73 @@ function placeCallout() {
   box.style.setProperty("--tail", `${x - left + half}px`);
 }
 
+// 地図の形: 地球儀（正射図法）か横長（Natural Earth 図法）。横長でも rotate() は地球儀と同じ [-経度, -緯度] で扱えるようにし、
+// 経度は回転、緯度は中心の位置（center）で動かす（上下に傾けると形がゆがむため）
+const FLAT_KEY = "whm-flat";
+let flatMap = false;
+try { flatMap = localStorage.getItem(FLAT_KEY) === "1"; } catch { /* 保存できない環境 */ }
+function makeProjection(flat) {
+  if (!flat) return d3.geoOrthographic();
+  const p = d3.geoNaturalEarth1();
+  const rawRotate = p.rotate, rawCenter = p.center;
+  let lat = 0;
+  p.rotate = function (r) {
+    if (!arguments.length) return [rawRotate()[0], -lat, 0];
+    const lim = Math.max(0, (1 - 1 / Math.max(zoomK, 1)) * 75);   // 拡大していないときは上下に動かさない
+    lat = Math.max(-lim, Math.min(lim, -(r[1] || 0)));
+    rawRotate([r[0], 0, 0]);
+    rawCenter([0, lat]);
+    return p;
+  };
+  return p;
+}
+// 地図の表に見えている点か（横長はいつも見えている）
+const onFront = (pt, margin = 0.02) => {
+  if (flatMap) return true;
+  const [lon, lat] = projection.rotate();
+  return d3.geoDistance(pt, [-lon, -lat]) < Math.PI / 2 - margin;
+};
+function fitProjection() {
+  const { width, height } = svg.node().getBoundingClientRect();
+  svg.attr("viewBox", `0 0 ${width} ${height}`);
+  const rot = projection.rotate();
+  projection.rotate([0, 0, 0]).fitExtent([[12, 12], [width - 12, height - 12]], { type: "Sphere" });
+  baseScale = projection.scale();
+  projection.scale(baseScale * zoomK).rotate(rot);
+}
+// 地球儀と横長を切り替える（向きと倍率はそのまま）
+function setFlat(flat) {
+  flatMap = flat;
+  try { localStorage.setItem(FLAT_KEY, flat ? "1" : "0"); } catch { /* 保存できない環境 */ }
+  stopSpin();
+  svg.interrupt();
+  const rot = projection.rotate();
+  projection = makeProjection(flat).rotate(rot);
+  path.projection(projection);
+  fitProjection();
+  document.body.classList.toggle("flat-map", flat);
+  syncFlatBtn();
+  render();
+}
+function syncFlatBtn() {
+  const b = $("#flat-btn");
+  if (!b) return;
+  b.textContent = flatMap ? "🌐" : "🗺";
+  const label = flatMap ? L("地球儀にする", "Show as globe") : L("横長の地図にする", "Show flat map");
+  b.title = label;
+  b.setAttribute("aria-label", label);
+}
+
 function drawMap(world) {
   const features = topojson.feature(world, world.objects.countries).features;
   svg = d3.select("#map");
   const { width, height } = svg.node().getBoundingClientRect();
   svg.attr("viewBox", `0 0 ${width} ${height}`);
-  // 正射図法で地球儀として描く。初期表示は日本を含むアジア側
-  projection = d3.geoOrthographic().rotate([-120, -15]).fitExtent([[12, 12], [width - 12, height - 12]], { type: "Sphere" });
+  // 正射図法で地球儀として描く（横長を選んでいれば Natural Earth 図法）。初期表示は日本を含むアジア側
+  projection = makeProjection(flatMap).rotate([0, 0, 0]).fitExtent([[12, 12], [width - 12, height - 12]], { type: "Sphere" });
   baseScale = projection.scale();
+  projection.rotate([-120, flatMap ? 0 : -15]);
+  document.body.classList.toggle("flat-map", flatMap);
   path = d3.geoPath(projection);
 
   sphere = svg.append("path").datum({ type: "Sphere" }).attr("class", "sphere");
@@ -438,6 +497,8 @@ function drawMap(world) {
   wrap.addEventListener("touchend", endPinch, { capture: true, passive: true });
   wrap.addEventListener("touchcancel", endPinch, { capture: true, passive: true });
 
+  $("#flat-btn").onclick = () => setFlat(!flatMap);
+  syncFlatBtn();
   $("#zoom-in").onclick = () => animateTo(null, zoomK * 1.6);
   $("#zoom-out").onclick = () => animateTo(null, zoomK / 1.6);
   $("#zoom-reset").onclick = () => animateTo(null, 1);
@@ -478,12 +539,14 @@ function legendEnds(lo, hi) {
 function setZoom(k) {
   zoomK = Math.max(MIN_K, Math.min(MAX_K, k));
   projection.scale(baseScale * zoomK);
+  if (flatMap) projection.rotate(projection.rotate());   // 横長: 倍率に合わせて上下の動ける幅を直す
   render();
 }
 
 // 何も選んでいないときは地球儀をゆっくり自転させる（操作すると止まる）
 function startSpin() {
   stopSpin();
+  if (flatMap) return;   // 横長の地図は回さない
   spinTimer = d3.timer(() => {
     const [lon, lat] = projection.rotate();
     projection.rotate([lon + 0.08, lat]);
@@ -610,7 +673,7 @@ async function fromHash() {
     state.region = "all";
     syncControls();
     recolor();
-    zoomToRegion("all");
+    stopSpin();   // 見ている場所・倍率はそのまま（ズームアウトしない）
     showAqiOverview();
     return;
   }
@@ -769,8 +832,7 @@ function hoverAirport(a, ev) {
 
 function drawAir() {
   if (!air.layer) return;
-  const [lon, lat] = projection.rotate();
-  const facing = (pt) => d3.geoDistance(pt, [-lon, -lat]) < Math.PI / 2 - 0.02;
+  const facing = (pt) => onFront(pt, 0.02);
   const r = Math.max(2, Math.min(4, zoomK * 1.3));
   // 画面上の位置を覚えておく（近くの空港を探すのに使う）
   for (const a of air.shown || []) {
@@ -970,11 +1032,7 @@ function resizeMap() {
   if (!svg || !projection) return;
   const { width, height } = svg.node().getBoundingClientRect();
   if (!width || !height) return;
-  svg.attr("viewBox", `0 0 ${width} ${height}`);
-  const rot = projection.rotate();
-  projection.rotate([0, 0, 0]).fitExtent([[12, 12], [width - 12, height - 12]], { type: "Sphere" });
-  baseScale = projection.scale();
-  projection.rotate(rot).scale(baseScale * zoomK);
+  fitProjection();
   render();
 }
 
@@ -1094,10 +1152,9 @@ function drawMissions() {
   const show = mis.on && state.mode !== "air" && !tour;
   mis.layer.attr("display", show ? null : "none");
   if (!show) return;
-  const [lon, lat] = projection.rotate();
   const k = Math.max(0.8, Math.min(1.6, zoomK * 0.7));
   mis.layer.selectAll("g.mission")
-    .attr("display", (m) => (d3.geoDistance(m.center, [-lon, -lat]) < Math.PI / 2 - 0.03 ? null : "none"))
+    .attr("display", (m) => (onFront(m.center, 0.03) ? null : "none"))
     .attr("transform", (m) => { const [x, y] = projection(m.center); return `translate(${x},${y}) scale(${k})`; });
   placeMissionCard();
 }
@@ -1145,8 +1202,7 @@ function placeMissionCard() {
   const card = $("#mission-card");
   const m = mis.open;
   if (!card || !m || card.hidden) return;
-  const [lon, lat] = projection.rotate();
-  if (d3.geoDistance(m.center, [-lon, -lat]) > Math.PI / 2 - 0.05) { card.style.visibility = "hidden"; return; }
+  if (!onFront(m.center, 0.05)) { card.style.visibility = "hidden"; return; }
   card.style.visibility = "";
   const [x, y] = projection(m.center);
   const wrap = card.parentNode.getBoundingClientRect();
@@ -1945,8 +2001,7 @@ function drawTour() {
     ? path({ type: "LineString", coordinates: coords }) : null);
   tour.route.attr("d", (l) => line([l.from, l.to]));
   tour.trail.attr("d", (l, k) => line(tour.flown[k] || (k === tour.legIndex ? tour.leg : null)));
-  const [lon, lat] = projection.rotate();
-  const facing = (pt) => d3.geoDistance(pt, [-lon, -lat]) < Math.PI / 2 - 0.05;
+  const facing = (pt) => onFront(pt, 0.05);
   tour.dots.selectAll("circle")
     .attr("transform", (s) => { const [x, y] = projection(s.center); return `translate(${x},${y})`; })
     .attr("opacity", (s) => (facing(s.center) ? 1 : 0));

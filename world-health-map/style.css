@@ -395,3 +395,5 @@ body[data-video="s"] .videos li:nth-child(n+3), body[data-video="m"] .videos li:
 .mc-note { margin: 6px 0 0; }
 .mission-key { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--border); max-width: 220px; }
 .mission-key[hidden] { display: none; }
+/* 横長の地図 */
+.flat-map #map { cursor: grab; }
