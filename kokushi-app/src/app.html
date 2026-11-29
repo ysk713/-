@@ -591,6 +591,175 @@ function adlibFor(l,i){
   if(/サビ/.test(l.sec)&&kws.length)return kws[0]+"！"+kws[0]+"！";
   const r=mulberry((SG.song?SG.song.seed:1)+i*13)();return ADLIBS[Math.floor(r*ADLIBS.length)];
 }
+/* ---- 歌詞の材料（国試レベル）。分野ごとに本文10行・サビ2行。[本文, 読み] ---- */
+const LYR={
+"必修":{v:[
+["GCSはE・V・M、満点【15】、最低【3】","じーしーえすは いー ぶい えむ まんてん じゅうご さいてい さん"],
+["胸骨圧迫は100〜120回、深さ【5センチ】","きょうこつあっぱくは ひゃくから ひゃくにじゅっかい ふかさ ごせんち"],
+["AEDのショック後は、すぐ【胸骨圧迫】を再開","えーいーでぃーの しょっくごは すぐ きょうこつあっぱくを さいかい"],
+["ショックの5P、蒼白・虚脱・冷汗・脈拍触知不能・【呼吸不全】","しょっくの ごぴー そうはく きょだつ れいかん みゃくはく しょくちふのう こきゅうふぜん"],
+["医療面接は、まず【開放型質問】から","いりょうめんせつは まず かいほうがた しつもんから"],
+["インフォームド・コンセントは、本人の【自己決定】","いんふぉーむど こんせんとは ほんにんの じこけってい"],
+["標準予防策、すべての【血液・体液】は感染性とみなす","ひょうじゅんよぼうさく すべての けつえき たいえきは かんせんせいと みなす"],
+["異状死体は、【24時間以内】に警察へ届け出","いじょうしたいは にじゅうよじかん いないに けいさつへ とどけで"],
+["高齢者の転倒、骨折の代表は【大腿骨頸部】","こうれいしゃの てんとう こっせつの だいひょうは だいたいこつけいぶ"],
+["バイタルサインは体温・脈拍・血圧・呼吸数と【意識】","ばいたるさいんは たいおん みゃくはく けつあつ こきゅうすうと いしき"]],
+h:[["迷ったらABC、【気道・呼吸・循環】","まよったら えーびーしー きどう こきゅう じゅんかん"],["必修は【8割】、取りこぼすな","ひっしゅうは はちわり とりこぼすな"]]},
+"循環器":{v:[
+["ST上昇型心筋梗塞は、【緊急PCI】へ","えすてぃー じょうしょうがた しんきんこうそくは きんきゅう ぴーしーあいへ"],
+["Ⅱ・Ⅲ・aVFは下壁、責任は【右冠動脈】","に さん えーぶいえふは かへき せきにんは うかんどうみゃく"],
+["V1からV4は前壁中隔、【左前下行枝】","ぶいいちから ぶいよんは ぜんぺきちゅうかく ひだりぜんかこうし"],
+["大動脈解離、Stanford A型は【緊急手術】","だいどうみゃくかいり すたんふぉーど えーがたは きんきゅうしゅじゅつ"],
+["心房細動、CHADS2スコアで【抗凝固】を決める","しんぼうさいどう ちゃっつーすこあで こうぎょうこを きめる"],
+["感染性心内膜炎、診断は【血液培養】と心エコー","かんせんせいしんないまくえん しんだんは けつえきばいようと しんえこー"],
+["閉塞性肥大型心筋症に、【硝酸薬】は禁忌","へいそくせい ひだいがたしんきんしょうに しょうさんやくは きんき"],
+["心不全はBNP上昇、うっ血には【利尿薬】","しんふぜんは びーえぬぴー じょうしょう うっけつには りにょうやく"],
+["WPWの心房細動に、【ジギタリス】は禁忌","だぶりゅーぴーだぶりゅーの しんぼうさいどうに じぎたりすは きんき"],
+["QT延長でtorsades、治療は【マグネシウム】","きゅーてぃー えんちょうで とるさーど ちりょうは まぐねしうむ"]],
+h:[["Beckの三徴、低血圧・頸静脈怒張・【心音減弱】","べっくの さんちょう ていけつあつ けいじょうみゃくどちょう しんおんげんじゃく"],["A型解離は手術、B型はまず【降圧】","えーがたかいりは しゅじゅつ びーがたは まず こうあつ"]]},
+"呼吸器":{v:[
+["COPDは1秒率70%未満、在宅酸素は【PaO2 55以下】","しーおーぴーでぃーは いちびょうりつ ななじゅっぱーせんと みまん ざいたくさんそは ぱおつー ごじゅうご いか"],
+["喘息発作には、まず【短時間作用型β2刺激薬】","ぜんそくほっさには まず たんじかん さようがた べーたつー しげきやく"],
+["若年の乾いた咳の肺炎は、【マイコプラズマ】","じゃくねんの かわいた せきの はいえんは まいこぷらずま"],
+["循環式浴槽のレジオネラ、尿中抗原と【低ナトリウム血症】","じゅんかんしき よくそうの れじおねら にょうちゅうこうげんと ていなとりうむけっしょう"],
+["扁平上皮癌はPTHrPで【高カルシウム血症】","へんぺいじょうひがんは ぴーてぃーえいちあーるぴーで こうかるしうむけっしょう"],
+["小細胞肺癌は【SIADH】、Lambert-Eaton症候群","しょうさいぼうはいがんは えすあいえーでぃーえいち らんばーと いーとん しょうこうぐん"],
+["間質性肺炎はKL-6上昇、聴診で【捻髪音】","かんしつせいはいえんは けーえるしっくす じょうしょう ちょうしんで ねんぱつおん"],
+["緊張性気胸は、迷わず【緊急脱気】","きんちょうせいききょうは まよわず きんきゅうだっき"],
+["肺血栓塞栓症、造影CTで確定、治療は【抗凝固】","はいけっせんそくせんしょう ぞうえい しーてぃーで かくてい ちりょうは こうぎょうこ"],
+["サルコイドーシスは両側肺門リンパ節腫脹と【ぶどう膜炎】","さるこいどーしすは りょうそく はいもん りんぱせつしゅちょうと ぶどうまくえん"]],
+h:[["扁平は【高カルシウム】、小細胞は【SIADH】","へんぺいは こうかるしうむ しょうさいぼうは えすあいえーでぃーえいち"],["レジオネラは低ナトリウム、【尿中抗原】","れじおねらは ていなとりうむ にょうちゅうこうげん"]]},
+"消化器":{v:[
+["逆流性食道炎の第一選択は【PPI】","ぎゃくりゅうせいしょくどうえんの だいいちせんたくは ぴーぴーあい"],
+["ピロリ除菌、一次は【クラリスロマイシン】、二次はメトロニダゾール","ぴろりじょきん いちじは くらりすろまいしん にじは めとろにだぞーる"],
+["潰瘍性大腸炎は直腸から連続、合併に【原発性硬化性胆管炎】","かいようせいだいちょうえんは ちょくちょうから れんぞく がっぺいに げんぱつせい こうかせい たんかんえん"],
+["Crohn病は全層性、縦走潰瘍・敷石像・【痔瘻】","くろーんびょうは ぜんそうせい じゅうそうかいよう しきいしぞう じろう"],
+["急性膵炎の重症度は、【造影CT】と予後因子","きゅうせいすいえんの じゅうしょうどは ぞうえい しーてぃーと よごいんし"],
+["肝硬変の腹水に、まず【スピロノラクトン】","かんこうへんの ふくすいに まず すぴろのらくとん"],
+["肝性脳症は羽ばたき振戦、【ラクツロース】で治療","かんせいのうしょうは はばたきしんせん らくつろーすで ちりょう"],
+["肝細胞癌のマーカーは、【AFP】とPIVKA-Ⅱ","かんさいぼうがんの まーかーは えーえふぴーと ぴぶかつー"],
+["大腸癌のマーカーは【CEA】、膵癌はCA19-9","だいちょうがんの まーかーは しーいーえー すいがんは しーえー いちきゅーきゅー"],
+["無痛性の胆嚢腫大と黄疸、【膵頭部癌】を疑え","むつうせいの たんのうしゅだいと おうだん すいとうぶがんを うたがえ"]],
+h:[["Charcotは発熱・黄疸・【右上腹部痛】","しゃるこーは はつねつ おうだん みぎじょうふくぶつう"],["Reynoldsはさらに【ショックと意識障害】","れいのるずは さらに しょっくと いしきしょうがい"]]},
+"腎・泌尿器":{v:[
+["ネフローゼは尿蛋白【3.5g/日】以上、アルブミン3.0以下","ねふろーぜは にょうたんぱく いちにち さんてんごぐらむ いじょう あるぶみん さんてんぜろ いか"],
+["微小変化型は小児に多く、【ステロイド】が著効","びしょうへんかがたは しょうにに おおく すてろいどが ちょこう"],
+["成人ネフローゼ最多は膜性腎症、【悪性腫瘍】を探せ","せいじん ねふろーぜ さいたは まくせいじんしょう あくせいしゅようを さがせ"],
+["IgA腎症は上気道炎と同時の【肉眼的血尿】","あいじーえー じんしょうは じょうきどうえんと どうじの にくがんてき けつにょう"],
+["溶連菌感染後糸球体腎炎は1〜2週後、【低補体】","ようれんきん かんせんご しきゅうたいじんえんは いちから にしゅうご ていほたい"],
+["高カリウム血症は、まず【グルコン酸カルシウム】","こうかりうむけっしょうは まず ぐるこんさん かるしうむ"],
+["アニオンギャップは【ナトリウム−（クロール＋重炭酸）】","あにおんぎゃっぷは なとりうむ ひく くろーる たす じゅうたんさん"],
+["腎前性急性腎障害は、FENa【1%未満】","じんぜんせい きゅうせいじんしょうがいは ふぇな いっぱーせんと みまん"],
+["尿路結石はカルシウム結石が最多、【X線】に写る","にょうろけっせきは かるしうむけっせきが さいた えっくすせんに うつる"],
+["前立腺癌のマーカーは【PSA】、骨転移は造骨性","ぜんりつせんがんの まーかーは ぴーえすえー こつてんいは ぞうこつせい"]],
+h:[["溶連菌後は【低補体】、IgAは補体正常","ようれんきんごは ていほたい あいじーえーは ほたい せいじょう"],["高カリウム、まず【心筋保護】","こうかりうむ まず しんきんほご"]]},
+"内分泌・代謝":{v:[
+["Basedow病はTRAb陽性、眼球突出と【頻脈】","ばせどうびょうは とらぶ ようせい がんきゅうとっしゅつと ひんみゃく"],
+["甲状腺クリーゼは抗甲状腺薬・ヨウ素・β遮断薬・【ステロイド】","こうじょうせん くりーぜは こうこうじょうせんやく ようそ べーたしゃだんやく すてろいど"],
+["橋本病は抗TPO抗体、【甲状腺機能低下】","はしもとびょうは こう てぃーぴーおー こうたい こうじょうせん きのう ていか"],
+["Cushing症候群は満月様顔貌、診断は【デキサメタゾン抑制試験】","くっしんぐ しょうこうぐんは まんげつよう がんぼう しんだんは できさめたぞん よくせい しけん"],
+["原発性アルドステロン症は高血圧・低カリウム、【ARR】高値","げんぱつせい あるどすてろんしょうは こうけつあつ ていかりうむ あーるあーるあーる こうち"],
+["褐色細胞腫は頭痛・発汗・動悸、尿中【メタネフリン】","かっしょくさいぼうしゅは ずつう はっかん どうき にょうちゅう めたねふりん"],
+["Addison病は色素沈着、低ナトリウムと【高カリウム】","あじそんびょうは しきそちんちゃく ていなとりうむと こうかりうむ"],
+["SIADHは低ナトリウムで尿は濃い、治療は【水制限】","えすあいえーでぃーえいちは ていなとりうむで にょうは こい ちりょうは みずせいげん"],
+["糖尿病性ケトアシドーシスは、まず【生理食塩液】","とうにょうびょうせい けとあしどーしすは まず せいりしょくえんえき"],
+["高カルシウム血症、入院患者なら【悪性腫瘍】を考える","こうかるしうむけっしょう にゅういんかんじゃなら あくせいしゅようを かんがえる"]],
+h:[["Addisonは【高カリウム】、Cushingは【低カリウム】","あじそんは こうかりうむ くっしんぐは ていかりうむ"],["クリーゼは【4剤併用】で抑えこめ","くりーぜは よんざい へいようで おさえこめ"]]},
+"血液":{v:[
+["鉄欠乏性貧血はフェリチン低下、【TIBC上昇】","てつけつぼうせいひんけつは ふぇりちん ていか てぃーあいびーしー じょうしょう"],
+["ビタミンB12欠乏は【亜急性連合性脊髄変性症】","びたみん びーじゅうに けつぼうは あきゅうせい れんごうせい せきずい へんせいしょう"],
+["溶血は間接ビリルビン・LD上昇、【ハプトグロビン低下】","ようけつは かんせつびりるびん えるでぃー じょうしょう はぷとぐろびん ていか"],
+["再生不良性貧血は汎血球減少、骨髄は【低形成】","さいせいふりょうせいひんけつは はんけっきゅうげんしょう こつずいは ていけいせい"],
+["急性前骨髄球性白血病はDIC、治療は【ATRA】","きゅうせい ぜんこつずいきゅうせい はっけつびょうは でぃーあいしー ちりょうは あとら"],
+["慢性骨髄性白血病はPh染色体、【イマチニブ】","まんせい こつずいせい はっけつびょうは ぴーえいち せんしょくたい いまちにぶ"],
+["多発性骨髄腫は高Ca・腎障害・貧血・骨病変、【M蛋白】","たはつせい こつずいしゅは こうかるしうむ じんしょうがい ひんけつ こつびょうへん えむたんぱく"],
+["特発性血小板減少性紫斑病、ピロリ陽性なら【除菌】","とくはつせい けっしょうばん げんしょうせい しはんびょう ぴろり ようせいなら じょきん"],
+["血栓性血小板減少性紫斑病はADAMTS13低下、【血漿交換】","けっせんせい けっしょうばん げんしょうせい しはんびょうは あだむつ さーてぃーん ていか けっしょうこうかん"],
+["血友病Aは第Ⅷ因子欠乏、【APTT延長】でPTは正常","けつゆうびょう えーは だいはちいんし けつぼう えーぴーてぃーてぃー えんちょうで ぴーてぃーは せいじょう"]],
+h:[["APLには【ATRA】、CMLには【イマチニブ】","えーぴーえるには あとら しーえむえるには いまちにぶ"],["溶血ならハプトグロビンが【下がる】","ようけつなら はぷとぐろびんが さがる"]]},
+"神経":{v:[
+["脳梗塞は発症4.5時間以内なら【rt-PA】","のうこうそくは はっしょう よじかんはん いないなら あーるてぃーぴーえー"],
+["突然の激しい頭痛はくも膜下出血、まず【頭部CT】","とつぜんの はげしい ずつうは くもまっかしゅっけつ まず とうぶ しーてぃー"],
+["Parkinson病は振戦・筋強剛・無動・【姿勢反射障害】","ぱーきんそんびょうは しんせん きんきょうごう むどう しせいはんしゃしょうがい"],
+["重症筋無力症は抗AChR抗体、【胸腺腫】の合併","じゅうしょうきんむりょくしょうは こう えーしーいーあーる こうたい きょうせんしゅの がっぺい"],
+["Guillain-Barré症候群は先行感染、髄液の【蛋白細胞解離】","ぎらん ばれー しょうこうぐんは せんこうかんせん ずいえきの たんぱく さいぼう かいり"],
+["ALSは上位と下位の運動ニューロン、【感覚障害】はない","えーえるえすは じょういと かいの うんどう にゅーろん かんかくしょうがいは ない"],
+["多発性硬化症は時間的・空間的多発、【視神経炎】","たはつせい こうかしょうは じかんてき くうかんてき たはつ ししんけいえん"],
+["細菌性髄膜炎は髄液の【糖低下】と好中球増加","さいきんせい ずいまくえんは ずいえきの とう ていかと こうちゅうきゅう ぞうか"],
+["てんかん重積には、まず【ベンゾジアゼピン】静注","てんかん じゅうせきには まず べんぞじあぜぴん じょうちゅう"],
+["Wernicke脳症はビタミン【B1】欠乏、眼球運動障害と失調","うぇるにっけのうしょうは びたみん びーわん けつぼう がんきゅううんどうしょうがいと しっちょう"]],
+h:[["4.5時間以内なら【rt-PA】","よじかんはん いないなら あーるてぃーぴーえー"],["Guillain-Barréは【蛋白細胞解離】","ぎらん ばれーは たんぱく さいぼう かいり"]]},
+"感染症":{v:[
+["結核は空気感染、【N95マスク】と陰圧個室","けっかくは くうきかんせん えぬきゅうじゅうご ますくと いんあつこしつ"],
+["空気感染は結核・麻疹・【水痘】","くうきかんせんは けっかく ましん すいとう"],
+["HIVはCD4が200未満で【ニューモシスチス肺炎】","えいちあいぶいは しーでぃーふぉーが にひゃく みまんで にゅーもしすちす はいえん"],
+["梅毒の第1期は硬性下疳、治療は【ペニシリン】","ばいどくの だいいっきは こうせいげかん ちりょうは ぺにしりん"],
+["帰国後の発熱は【マラリア】、熱帯熱は重症化","きこくごの はつねつは まらりあ ねったいねつは じゅうしょうか"],
+["破傷風は開口障害、【トキソイド】と免疫グロブリン","はしょうふうは かいこうしょうがい ときそいどと めんえき ぐろぶりん"],
+["MRSAには【バンコマイシン】","えむあーるえすえーには ばんこまいしん"],
+["抗菌薬のあとの下痢は【Clostridioides difficile】","こうきんやくの あとの げりは くろすとりでぃおいです でぃふぃしる"],
+["伝染性単核球症にアンピシリン、【皮疹】が出る","でんせんせい たんかくきゅうしょうに あんぴしりん ひしんが でる"],
+["一類感染症はエボラ・ペスト・【痘そう】など","いちるい かんせんしょうは えぼら ぺすと とうそう など"]],
+h:[["CD4が200で【ニューモシスチス】","しーでぃーふぉーが にひゃくで にゅーもしすちす"],["空気感染、結核・麻疹・【水痘】","くうきかんせん けっかく ましん すいとう"]]},
+"小児":{v:[
+["川崎病は5日以上の発熱、【冠動脈瘤】予防にIVIG","かわさきびょうは いつか いじょうの はつねつ かんどうみゃくりゅう よぼうに あいびっぐ"],
+["肥厚性幽門狭窄症は噴水状嘔吐、【低Cl性代謝性アルカローシス】","ひこうせい ゆうもんきょうさくしょうは ふんすいじょう おうと ていくろーるせい たいしゃせい あるかろーしす"],
+["腸重積は間欠的啼泣とイチゴゼリー状便、【高圧浣腸】","ちょうじゅうせきは かんけつてき ていきゅうと いちごぜりーじょうべん こうあつかんちょう"],
+["熱性けいれんは6か月から5歳、単純型は【予後良好】","ねつせい けいれんは ろっかげつから ごさい たんじゅんがたは よご りょうこう"],
+["乳児の細気管支炎、原因の代表は【RSウイルス】","にゅうじの さいきかんしえん げんいんの だいひょうは あーるえす ういるす"],
+["クループは犬吠様咳嗽、X線で【steeple sign】","くるーぷは けんばいよう がいそう えっくすせんで すてぃーぷる さいん"],
+["生後24時間以内の黄疸は【病的黄疸】","せいご にじゅうよじかん いないの おうだんは びょうてき おうだん"],
+["Down症候群は21トリソミー、【心内膜床欠損】","だうん しょうこうぐんは にじゅういち とりそみー しんないまくしょう けっそん"],
+["生ワクチンはMR・水痘・おたふくかぜ・【BCG】など","なまわくちんは えむあーる すいとう おたふくかぜ びーしーじー など"],
+["小児の急性中耳炎、原因の代表は【肺炎球菌】","しょうにの きゅうせい ちゅうじえん げんいんの だいひょうは はいえんきゅうきん"]],
+h:[["Fallotは肺動脈狭窄・VSD・大動脈騎乗・【右室肥大】","ふぁろーは はいどうみゃく きょうさく ぶいえすでぃー だいどうみゃく きじょう うしつひだい"],["川崎病には【IVIGとアスピリン】","かわさきびょうには あいびっぐと あすぴりん"]]},
+"産婦人科":{v:[
+["妊娠高血圧症候群、子癇の予防に【硫酸マグネシウム】","にんしん こうけつあつ しょうこうぐん しかんの よぼうに りゅうさん まぐねしうむ"],
+["妊婦の降圧に、ACE阻害薬は【禁忌】","にんぷの こうあつに えーすそがいやくは きんき"],
+["前置胎盤は無痛性の出血、【内診は禁忌】","ぜんちたいばんは むつうせいの しゅっけつ ないしんは きんき"],
+["常位胎盤早期剥離は腹痛と板状硬、【DIC】に注意","じょうい たいばん そうき はくりは ふくつうと ばんじょうこう でぃーあいしーに ちゅうい"],
+["異所性妊娠の最多は【卵管膨大部】","いしょせい にんしんの さいたは らんかん ぼうだいぶ"],
+["子宮頸癌は【HPV】感染、ワクチンで予防","しきゅうけいがんは えいちぴーぶい かんせん わくちんで よぼう"],
+["子宮内膜症は月経困難症、卵巣に【チョコレート嚢胞】","しきゅうないまくしょうは げっけいこんなんしょう らんそうに ちょこれーと のうほう"],
+["多嚢胞性卵巣症候群はLH高値と【排卵障害】","たのうほうせい らんそう しょうこうぐんは えるえいち こうちと はいらんしょうがい"],
+["Rh陰性の妊婦には、28週と分娩後に【抗Dグロブリン】","あーるえいち いんせいの にんぷには にじゅうはっしゅうと ぶんべんごに こう でぃー ぐろぶりん"],
+["分娩後の弛緩出血は、まず【子宮収縮薬】","ぶんべんごの しかんしゅっけつは まず しきゅう しゅうしゅくやく"]],
+h:[["前置は【無痛】、早剥は【有痛】","ぜんちは むつう そうはくは ゆうつう"],["子癇には【マグネシウム】","しかんには まぐねしうむ"]]},
+"精神":{v:[
+["統合失調症の陽性症状は幻聴と【妄想】","とうごうしっちょうしょうの ようせいしょうじょうは げんちょうと もうそう"],
+["悪性症候群は高熱・筋強剛・CK上昇、【ダントロレン】","あくせいしょうこうぐんは こうねつ きんきょうごう しーけー じょうしょう だんとろれん"],
+["うつ病では、必ず【自殺念慮】を確認","うつびょうでは かならず じさつねんりょを かくにん"],
+["双極性障害には【炭酸リチウム】、血中濃度を測る","そうきょくせい しょうがいには たんさん りちうむ けっちゅう のうどを はかる"],
+["パニック障害は予期不安、治療は【SSRI】と認知行動療法","ぱにっく しょうがいは よきふあん ちりょうは えすえすあーるあいと にんち こうどう りょうほう"],
+["振戦せん妄は、断酒して【2〜3日後】","しんせん せんもうは だんしゅして にからみっかご"],
+["神経性やせ症の再栄養、【refeeding症候群】に注意","しんけいせい やせしょうの さいえいよう りふぃーでぃんぐ しょうこうぐんに ちゅうい"],
+["せん妄は急に始まり変動する、まず【原因を除く】","せんもうは きゅうに はじまり へんどうする まず げんいんを のぞく"],
+["Alzheimer型認知症に【コリンエステラーゼ阻害薬】","あるつはいまーがた にんちしょうに こりんえすてらーぜ そがいやく"],
+["Lewy小体型は幻視・パーキンソニズム・【抗精神病薬に過敏】","れびー しょうたいがたは げんし ぱーきんそにずむ こうせいしんびょうやくに かびん"]],
+h:[["悪性症候群には【ダントロレン】","あくせいしょうこうぐんには だんとろれん"],["Lewyは【幻視】、Alzheimerはもの忘れ","れびーは げんし あるつはいまーは ものわすれ"]]},
+"公衆衛生":{v:[
+["感度は病気の人を陽性にする力、特異度は【健康な人を陰性】に","かんどは びょうきの ひとを ようせいに する ちから とくいどは けんこうな ひとを いんせいに"],
+["有病率が上がれば【陽性的中率】も上がる","ゆうびょうりつが あがれば ようせい てきちゅうりつも あがる"],
+["コホート研究は【相対危険】、症例対照研究はオッズ比","こほーと けんきゅうは そうたい きけん しょうれい たいしょう けんきゅうは おっずひ"],
+["無作為化比較試験で【交絡】を減らす","むさくいか ひかく しけんで こうらくを へらす"],
+["年齢調整死亡率は【直接法】と間接法","ねんれい ちょうせい しぼうりつは ちょくせつほうと かんせつほう"],
+["結核は感染症法で【二類】、全数を届け出","けっかくは かんせんしょうほうで にるい ぜんすうを とどけで"],
+["介護保険の第1号被保険者は【65歳以上】","かいご ほけんの だいいちごう ひほけんしゃは ろくじゅうごさい いじょう"],
+["ストレスチェックは【50人以上】の事業場で義務","すとれす ちぇっくは ごじゅうにん いじょうの じぎょうじょうで ぎむ"],
+["健康日本21の目標は【健康寿命】の延伸","けんこう にっぽん にじゅういちの もくひょうは けんこう じゅみょうの えんしん"],
+["異状死体は【24時間以内】に警察へ、医師法21条","いじょうしたいは にじゅうよじかん いないに けいさつへ いしほう にじゅういちじょう"]],
+h:[["感度は【見逃さない】、特異度は【誤らない】","かんどは みのがさない とくいどは あやまらない"],["コホートは【相対危険】、症例対照は【オッズ比】","こほーとは そうたい きけん しょうれい たいしょうは おっずひ"]]},
+};
+const lyrClip=(si,k)=>`L${si}_${k}`;
+function examLyrics(rap){
+  const subs=SG.subjs.filter(x=>LYR[x]);if(!subs.length)return null;
+  const pools=subs.map(sub=>{const si=SUBJECTS.indexOf(sub);return shuffle(LYR[sub].v.map((l,i)=>({text:l[0],yomi:l[1],clip:lyrClip(si,i)})))});
+  const pick=[];for(let r=0;pick.length<8&&r<10;r++)pools.forEach(pl=>{if(pl[r]&&pick.length<8)pick.push(pl[r])});
+  const sub0=subs[0],si0=SUBJECTS.indexOf(sub0);
+  const hook=LYR[sub0].h.map((l,j)=>({sec:"サビ",text:l[0],yomi:l[1],clip:lyrClip(si0,"h"+j)}));
+  const A=pick.slice(0,4).map(x=>({sec:"A",...x})),B=pick.slice(4,8).map(x=>({sec:"B",...x}));
+  return {title:subs.join("・")+(rap?" 国試ラップ":" 国試ソング"),lines:[...A,...hook,...B,...hook.map(x=>({...x}))],src:"auto",level:"exam"};
+}
 function rapLyrics(){
   const qs=shuffle(Q.filter(q=>SG.subjs.includes(q.s)&&RAP[q.id])).slice(0,4);
   const pair=(q,sec)=>RAP[q.id].map(([text,yomi],i)=>({sec,text,yomi,clip:`r${q.id}_${i}`}));
@@ -600,6 +769,7 @@ function rapLyrics(){
   return {title:SG.subjs.join("・")+" 暗記ラップ",lines:lines.slice(0,18),src:"auto",rap:true};
 }
 function autoLyrics(){
+  if((SG.level||"exam")==="exam"){const e=examLyrics(SG.vocal==="rap");if(e)return e}
   if(SG.vocal==="rap")return rapLyrics();
   const qs=shuffle(Q.filter(q=>SG.subjs.includes(q.s))).slice(0,6);
   const chunks=[];
@@ -616,9 +786,11 @@ function newSong(ly){SG.song={id:Date.now(),title:ly.title,lines:ly.lines,src:ly
 async function claudeLyrics(){
   if(!caps.sample||SG.busy)return;
   SG.busy=true;SG.err="";render();
-  const facts=shuffle(Q.filter(q=>SG.subjs.includes(q.s))).slice(0,12).map(q=>`- ${q.p}（${q.e}）`).join("\n");
+  const lv=(SG.level||"exam")==="exam";
+  const factList=lv?SG.subjs.flatMap(sub=>LYR[sub]?[...LYR[sub].v,...LYR[sub].h].map(l=>"- "+l[0].replace(/[【】]/g,"")):[]):[];
+  const facts=[...shuffle(factList).slice(0,16),...shuffle(Q.filter(q=>SG.subjs.includes(q.s))).slice(0,lv?4:12).map(q=>`- ${q.p}（${q.e}）`)].join("\n");
   const style=SG.vocal==="rap"?"ラップ。韻を踏み、リズムよく言い切る。各行16〜28字":SG.vocal==="read"?"語りかけるような歌詞。各行12〜24字":"歌もの。各行10〜20字";
-  const prompt=`あなたは医師国家試験の暗記ソングの作詞家です。下の「事実」だけを材料に、覚えやすい日本語の歌詞を書いてください。
+  const prompt=`あなたは医師国家試験の暗記ソングの作詞家です。下の「事実」だけを材料に、覚えやすい日本語の歌詞を書いてください。${lv?"国試の本番で問われるレベルの内容にし、疾患名・所見・検査・治療の対応関係を1行に詰める（簡単な一般論に薄めない）。":""}
 分野: ${SG.subjs.join("、")}
 ジャンル: ${G_().name} / ムード: ${M_().name}
 歌い方: ${style}
@@ -1157,6 +1329,7 @@ function clipList(){
   Object.keys(YOMI).forEach((raw,i)=>L.push({id:"y"+i,text:raw,yomi:YOMI[raw],kind:"read"}));
   Object.entries(RAP).forEach(([q,pr])=>pr.forEach(([t,y],i)=>L.push({id:`r${q}_${i}`,text:t,yomi:y,kind:"rap"})));
   ADLIBS.concat(["禁忌だぞ！"]).forEach((a,i)=>L.push({id:"a"+i,text:a,yomi:"",kind:"adlib"}));
+  SUBJECTS.forEach((sub,si)=>{const d=LYR[sub];if(!d)return;d.v.forEach((l,i)=>L.push({id:lyrClip(si,i),text:l[0],yomi:l[1],kind:"exam"}));d.h.forEach((l,j)=>L.push({id:lyrClip(si,"h"+j),text:l[0],yomi:l[1],kind:"exam"}))});
   return L;
 }
 const adlibClipId=a=>{const i=ADLIBS.concat(["禁忌だぞ！"]).indexOf(a);return i>=0?"a"+i:null};
@@ -1209,8 +1382,8 @@ function clipSpeech(c){
 }
 async function recordAll(){
   if(VREC.busy||VREC.main==null)return;VREC.busy=true;VREC.msg="";
-  const MAIN=VREC.main,HYPE=VREC.hype,range=VREC.range||"all";render();
-  const list=clipList().filter(c=>range==="all"||(range==="read"?c.kind==="read":c.kind!=="read"));
+  const MAIN=VREC.main,HYPE=VREC.hype,range=VREC.range||"exam";render();
+  const list=clipList().filter(c=>range==="all"||(range==="exam"?c.kind==="exam"||c.kind==="adlib":range==="read"?c.kind==="read":c.kind==="rap"||c.kind==="adlib"));
   const files=[],man={credit:"",made:new Date().toISOString().slice(0,10),range,voices:{},clips:{},text:{}};
   const name=id=>(VREC.speakers.find(s=>s.id===id)||{}).ch||"";
   const used=range==="read"?[MAIN]:[MAIN,HYPE];
@@ -1226,7 +1399,7 @@ async function recordAll(){
       files.push({name:c.id+".wav",data:new Uint8Array(await w.arrayBuffer())});man.clips[c.id]=c.id+".wav";man.text[c.id]=c.text;
     }
     files.push({name:"clips.json",data:new TextEncoder().encode(JSON.stringify(man,null,1))});
-    saveBlob(zipMany(files),range==="all"?"kokushi-voice.zip":range==="read"?"kokushi-voice-read.zip":"kokushi-voice-rap.zip");VREC.prog="";VREC.msg=`録音できました（${list.length}本・${man.credit}）。保存したZIPを Claude に送ってください。アプリに組み込みます。`;
+    saveBlob(zipMany(files),"kokushi-voice-"+range+".zip");VREC.prog="";VREC.msg=`録音できました（${list.length}本・${man.credit}）。保存したZIPを Claude に送ってください。アプリに組み込みます。`;
   }catch(e){VREC.prog="";VREC.msg="録音できませんでした（"+String(e.message||e).slice(0,100)+"）。"}
   VREC.busy=false;render();
 }
@@ -1243,11 +1416,11 @@ function zipMany(files){
 function recPanelHTML(){
   if(!CAN_VV)return "";const st=VREC.speakers;
   return `<details class="exp" id="rec-det" ${VREC.open?"open":""}><summary><b>アプリに入れる人の声を録音する（VOICEVOX）</b></summary>
-    <p>内蔵の歌詞（読み上げ ${Object.keys(YOMI).length}・ラップ ${Object.values(RAP).length*2}・合いの手 ${ADLIBS.length+1}）を、このPCの VOICEVOX でまとめて録音し、ZIPで保存します。iPhone アプリと Pages 版の「読み上げ」「ラップ」が人の声になります。数分かかります。</p>
+    <p>内蔵の歌詞（国試レベル ${clipList().filter(c=>c.kind==="exam").length}・基礎の読み上げ ${Object.keys(YOMI).length}・基礎のラップ ${Object.values(RAP).length*2}・合いの手 ${ADLIBS.length+1}）を、このPCの VOICEVOX でまとめて録音し、ZIPで保存します。iPhone アプリと Pages 版の「読み上げ」「ラップ」が人の声になります。数分かかります。</p>
     <p class="note">使うキャラクターの利用規約（アプリでの配布・公開ができるか）を、VOICEVOX 公式サイトで確認してから選んでください。</p>
     <div class="toggles"><button class="btn${st?" ghost":""}" id="rec-conn">${st?"つなぎ直す":"VOICEVOX につなぐ"}</button>${st&&st.length?`<button class="btn" id="rec-go" ${VREC.busy?"disabled":""}>${VREC.busy?"録音中…":"まとめて録音"}</button>`:""}</div>
     ${st&&st.length?`<div class="grid2"><div class="field"><label class="label" for="rec-main">歌詞を読む声</label><select id="rec-main" ${VREC.busy?"disabled":""}>${st.map(s=>`<option value="${s.id}" ${s.id===VREC.main?"selected":""}>${esc(s.name)}</option>`).join("")}</select></div>
-      <div class="field"><label class="label" for="rec-range">録音する範囲</label><select id="rec-range" ${VREC.busy?"disabled":""}>${[["all","すべて（111本）"],["read",`読み上げだけ（${Object.keys(YOMI).length}本）`],["rap",`ラップと合いの手だけ（${Object.values(RAP).length*2+ADLIBS.length+1}本）`]].map(([v,n])=>`<option value="${v}" ${(VREC.range||"all")===v?"selected":""}>${n}</option>`).join("")}</select></div>
+      <div class="field"><label class="label" for="rec-range">録音する範囲</label><select id="rec-range" ${VREC.busy?"disabled":""}>${[["exam",`国試レベルの歌詞と合いの手（${clipList().filter(c=>c.kind==="exam"||c.kind==="adlib").length}本）`],["all",`すべて（${clipList().length}本）`],["read",`基礎の読み上げだけ（${Object.keys(YOMI).length}本）`],["rap",`基礎のラップと合いの手だけ（${Object.values(RAP).length*2+ADLIBS.length+1}本）`]].map(([v,n])=>`<option value="${v}" ${(VREC.range||"exam")===v?"selected":""}>${n}</option>`).join("")}</select></div>
       <div class="field"><label class="label" for="rec-hype">合いの手の声</label><select id="rec-hype" ${VREC.busy?"disabled":""}>${st.map(s=>`<option value="${s.id}" ${s.id===VREC.hype?"selected":""}>${esc(s.name)}</option>`).join("")}</select></div></div>`:""}
     <p class="note" id="rec-prog">${esc(VREC.prog)}</p>${VREC.msg?`<p class="note">${esc(VREC.msg)}</p>`:""}
   </details>`;
@@ -1312,6 +1485,7 @@ function songHTML(){
   <section class="panel" aria-label="作曲の設定">
     <div class="row"><h2>分野 × 音楽で暗記ソングを作る</h2><span class="note">分野は複数選べます</span></div>
     <div class="field"><span class="label">分野</span><div class="opts">${optBtns("subj",subjItems,SG.subjs,true)}</div></div>
+    <div class="field"><span class="label">内容</span><div class="opts">${optBtns("level",{exam:"国試レベル（各分野の頻出事項）",basic:"基礎（要点のおさらい）"},SG.level||"exam")}</div></div>
     <div class="field"><span class="label">ジャンル</span><div class="opts">${optBtns("genre",Object.fromEntries(Object.entries(GENRES).map(([k,g])=>[k,g.name])),SG.genre)}</div></div>
     <div class="field"><span class="label">ムード</span><div class="opts">${optBtns("mood",Object.fromEntries(Object.entries(MOODS).map(([k,m])=>[k,m.name])),SG.mood)}</div></div>
     <div class="field"><span class="label">ボーカル</span><div class="opts">${optBtns("vocal",VOCALS,SG.vocal)}</div>${CLIP.err&&window.KOKUSHI_IOS?`<p class="err">録音した人の声を読み込めませんでした（${esc(CLIP.err)}）。</p>`:""}<p class="note">${SG.vocal==="vv"?(vvReady()?"VOICEVOX が作った歌声で歌います。":CAN_VV?"プレーヤーの下の「VOICEVOX が直接歌う」で歌声を作ってください。できるまではアプリの合成の声で歌います。":"VOICEVOX が直接歌う機能は GitHub Pages 版で使えます。ここではアプリの合成の声で歌います。"):SG.vocal==="vox"?(SG.vox?"歌声ソフトで作った歌声（"+esc(SG.vox.name)+"）を伴奏に合わせて流します。":"まだ歌声ファイルがありません。プレーヤーの「歌声ソフト用に書き出す」から手順に沿って作ってください。"):SG.vocal==="sing"?"合成した歌声が、歌詞の読み（ひらがな）を一音ずつメロディに乗せて歌います。機械っぽい声です。本格的な歌声は、下の「歌声ソフト用に書き出す」から。":SG.vocal==="chorus"?"人の声（コーラス）の音色がメロディを歌い、歌詞は画面に流れます。":SG.vocal==="none"?"楽器だけで演奏し、歌詞は画面に流れます。":CLIP.man&&SG.useClips!==false?"録音した人の声（"+esc(CLIP.man.credit||"VOICEVOX")+"）で"+(SG.vocal==="rap"?"ラップ":"読み上げ")+"します。内蔵の歌詞以外は"+esc(voiceName())+"になります。":canVoice()?"歌詞を"+esc(voiceName())+"で"+(SG.vocal==="rap"?"ラップ":"読み上げ")+"します。":"この画面では読み上げを使えません。歌詞はカラオケ表示で流れます。"}</p></div>
@@ -1373,6 +1547,7 @@ function songHTML(){
 function bindSong(){
   const q=s=>document.querySelectorAll(s),on=(id,f,ev)=>{const e=document.getElementById(id);if(e)e.addEventListener(ev||"click",f)};
   q("[data-subj]").forEach(b=>b.onclick=()=>{const k=b.dataset.subj;SG.subjs=SG.subjs.includes(k)?SG.subjs.filter(x=>x!==k):[...SG.subjs,k];if(!SG.subjs.length)SG.subjs=[k];render()});
+  q("[data-level]").forEach(b=>b.onclick=()=>{SG.level=b.dataset.level;const keep=SG.song&&SG.song.seed;newSong(autoLyrics());if(keep)SG.song.seed=keep;if(P.on)play();render()});
   q("[data-genre]").forEach(b=>b.onclick=()=>{SG.genre=b.dataset.genre;SG.rowScroll=null;applyAuto();SG.bpm=null;preload();melCache.clear();if(P.on)swapBus();render()});
   q("[data-mood]").forEach(b=>b.onclick=()=>{SG.mood=b.dataset.mood;SG.bpm=null;melCache.clear();render()});
   q("[data-vocal]").forEach(b=>b.onclick=()=>{const was=SG.vocal;SG.vocal=b.dataset.vocal;if(SG.song&&SG.song.src==="auto"&&((was==="rap")!==(SG.vocal==="rap"))){const keepSeed=SG.song.seed;newSong(autoLyrics());SG.song.seed=keepSeed;if(P.on)play()}SG.melody=SG.vocal!=="rap";applyAuto();preload();if(P.bus)P.bus.lead.gain.value=leadGain();if(SG.vocal!=="read"&&SG.vocal!=="rap")stopVoice();render()});
