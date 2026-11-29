@@ -2612,7 +2612,7 @@ async function showCountry(a2) {
   fillCallout();
   const panel = $("#panel");
   const info = state.index?.countries?.[a2];
-  panel.replaceChildren(
+  panel.replaceChildren(...[
     el("div", { class: "panel-head" },
       el("div", {},
         el("h2", {}, cname(c)),
@@ -2630,7 +2630,7 @@ async function showCountry(a2) {
     vaccineSection(c),
     tripSection(c),
     el("p", { class: "muted" }, L("読み込み中…", "Loading…")),
-  );
+  ].filter(Boolean));   // replaceChildren は null を「null」という文字にするので除く
   panel.scrollTop = 0;
 
   let data = { news: [], videos: [] };

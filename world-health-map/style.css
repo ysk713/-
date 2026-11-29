@@ -397,3 +397,14 @@ body[data-video="s"] .videos li:nth-child(n+3), body[data-video="m"] .videos li:
 .mission-key[hidden] { display: none; }
 /* 横長の地図 */
 .flat-map #map { cursor: grab; }
+
+/* スマホ（1000人テストの指摘）: 上の操作部分を詰め、ボタンを指で押しやすい大きさにする */
+@media (max-width: 600px) {
+  header h1 { font-size: 19px; }
+  #regions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  #regions::-webkit-scrollbar { display: none; }
+  #regions .chip { flex: 0 0 auto; }
+  .chip { min-height: 32px; padding: 5px 12px; }
+  .video-size .chip { min-height: 30px; }
+  .legend { font-size: 11px; padding: 6px 8px; max-width: 170px; }
+}

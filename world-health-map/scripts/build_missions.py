@@ -44,6 +44,12 @@ CITY_POS = {"ヌメア": (-22.27, 166.45, "NC"), "サンタクルス": (-17.78, 
             "ハガッニャ": (13.48, 144.75, "GU"), "ユジノサハリンスク": (46.96, 142.73, "RU"), "ハバロフスク": (48.48, 135.08, "RU"),
             "ジュネーブ": (46.20, 6.14, "CH"), "サイパン": (15.18, 145.75, "MP")}
 # Wikidata にホームページがない総領事館（在外公館のアドレスの決まりから）
+# 首都以外にある大使館で、地名データにない都市
+EMB_POS = {"Kolonia": (6.96, 158.21)}
+# 首都でない都市の日本語名（地名データは英語名だけのことが多い）
+CITY_JA = {"Tel Aviv": "テルアビブ", "Abidjan": "アビジャン", "Dar es Salaam": "ダルエスサラーム", "Yangon": "ヤンゴン", "Cotonou": "コトヌー",
+           "The Hague": "ハーグ", "Kolonia": "コロニア", "Koror": "コロール", "Oslo": "オスロ", "La Paz": "ラパス",
+           "Tarawa": "タラワ", "Nur-Sultan": "アスタナ", "Ulan Bator": "ウランバートル", "Kota Kinabalu": "コタキナバル", "Nuku‘alofa": "ヌクアロファ", "Nukuʻalofa": "ヌクアロファ", "D.C.": "ワシントンD.C."}
 SITE_FIX = {"在ドバイ日本国総領事館": "https://www.dubai.uae.emb-japan.go.jp/", "在ジッダ日本国総領事館": "https://www.jeddah.ksa.emb-japan.go.jp/"}
 JA_KIND = {"embassy": "大使館", "consulate_general": "総領事館", "consulate": "領事館", "consular_office": "領事事務所", "legation": "公使館"}
 # 政府代表部（国際機関）
@@ -60,6 +66,48 @@ MISSIONS = [
 def point(s: str | None):
     m = re.match(r"Point\(([-\d.]+) ([-\d.]+)\)", s or "")
     return (round(float(m.group(2)), 4), round(float(m.group(1)), 4)) if m else None
+
+
+CAP_QUERY = """SELECT ?a2 ?ja ?en WHERE { ?c wdt:P297 ?a2; wdt:P36 ?cap.
+  ?cap rdfs:label ?ja FILTER(lang(?ja)="ja"). ?cap rdfs:label ?en FILTER(lang(?en)="en") }"""
+
+
+def fold(s: str) -> str:
+    import unicodedata
+    return "".join(ch for ch in unicodedata.normalize("NFKD", s.lower()) if ch.isalpha())
+
+
+def capital_ja(final: list) -> None:
+    """都市名が英語のままの公館（首都の大使館など）に、Wikidata の首都の日本語名を入れる"""
+    url = "https://query.wikidata.org/sparql?" + urllib.parse.urlencode({"query": CAP_QUERY})
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/sparql-results+json"})
+    rows = None
+    for attempt in range(4):
+        try:
+            rows = json.loads(urllib.request.urlopen(req, timeout=120).read())["results"]["bindings"]
+            break
+        except Exception as e:   # 混んでいるときは1分待つ。取れなくても公館の一覧はそのまま使う
+            print(f"  首都の日本語名を取れませんでした（{attempt + 1}回目）: {e}", file=sys.stderr)
+            time.sleep(65)
+    if rows is None:
+        return
+    caps: dict[str, list] = {}
+    for r in rows:
+        caps.setdefault(r["a2"]["value"], []).append((r["en"]["value"], r["ja"]["value"]))
+    for m in final:
+        if m["city_en"] in CITY_JA:
+            m["city_ja"] = CITY_JA[m["city_en"]]
+            continue
+        if m["city_ja"] and not re.match(r"^[A-Za-z]", m["city_ja"]):
+            continue
+        cands = caps.get(m["a2"], [])
+        key = fold(m["city_en"] or m["city_ja"])
+        hit = next((ja for en, ja in cands if key and (fold(en) == key or fold(en).startswith(key) or key.startswith(fold(en)))), None)
+        hit = hit or CITY_JA.get(m["city_en"])
+        if not hit and m["type"] == "embassy" and len(cands) == 1 and not m["city_en"]:
+            hit = cands[0][1]
+        if hit:
+            m["city_ja"] = re.sub(r"(都|市)$", "", hit) if m["a2"] == "JP" else hit
 
 
 def main() -> None:
@@ -103,9 +151,15 @@ def main() -> None:
         pos = point(o.get("coord")) or point(o.get("cityCoord"))
         gaz = places(a2)
         if not pos and gaz:
-            if kind == "embassy":
+            names = {x.lower() for x in [city_en, city_ja] if x}
+            hit = next((p for p in gaz["places"] if {p["en"].lower(), p["ja"].lower(), *map(str.lower, p["aliases_en"] + p["aliases_ja"])} & names), None)
+            if kind == "embassy" and hit:   # 首都以外にある大使館（テルアビブ、ハーグなど）は名前の都市に置く
+                pos = (hit["lat"], hit["lon"])
+            elif kind == "embassy" and city_en in EMB_POS:
+                pos = EMB_POS[city_en]
+            elif kind == "embassy":   # 都市がわからないときは首都に置く
                 home = next((p for p in gaz["places"] if p["id"] == gaz["home"]), gaz["places"][0])
-                pos, city_en, city_ja = (home["lat"], home["lon"]), city_en or home["en"], city_ja or home["ja"]
+                pos, city_en, city_ja = (home["lat"], home["lon"]), home["en"], home["ja"]
             else:
                 names = {x.lower() for x in [city_en, city_ja] if x}
                 hit = next((p for p in gaz["places"] if {p["en"].lower(), p["ja"].lower(), *map(str.lower, p["aliases_en"] + p["aliases_ja"])} & names), None)
@@ -133,6 +187,7 @@ def main() -> None:
         seen[key] = True
         final.append(m)
     final.sort(key=lambda m: (m["a2"], m["type"] != "embassy", m["ja"]))
+    capital_ja(final)
     data = {"source": "Wikidata (CC0) + 政府代表部は手で追加", "missions": final}
     (ROOT / "data/missions.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n")
     kinds = {}
