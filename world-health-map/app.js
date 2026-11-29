@@ -2533,7 +2533,10 @@ function myPlacesFeed() {
       for (const n of placeNews(e, data, types)) rows.push({ ...n, _place: alertName(e) });
     }
     const seen = new Set();
-    const items = rows.sort((a, b) => (b.date || "").localeCompare(a.date || "")).filter((n) => !seen.has(n.link) && seen.add(n.link)).slice(0, 20);
+    const sorted = rows.sort((a, b) => (b.date || "").localeCompare(a.date || "")).filter((n) => !seen.has(n.link) && seen.add(n.link));
+    // 医療のニュースを先に（最大15件）、そのあとにほかの種類（最大10件）
+    const isHealth = (n) => !n.cats?.length;
+    const items = [...sorted.filter(isHealth).slice(0, 15), ...sorted.filter((n) => !isHealth(n)).slice(0, 10)];
     const body = items.length ? newsList(items) : el("p", { class: "muted" }, L("登録した場所の新しいニュースはまだありません。", "No recent news for your places yet."));
     if (items.length) body.querySelectorAll(":scope > li").forEach((li, i) => {
       const meta = li.querySelector(".meta");
