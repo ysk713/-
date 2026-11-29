@@ -21,7 +21,8 @@
         "q": "\"{name}\" (outbreak OR epidemic OR hospital OR \"health ministry\" OR vaccine OR disease) when:7d",
         "params": "hl=en-US&gl=US&ceid=US:en",
         "max_items": 60
-      }
+      },
+      {"lang": "en", "q": "\"{name}\" (site:who.int OR site:unicef.org OR site:paho.org OR site:africacdc.org OR site:ecdc.europa.eu OR site:cdc.gov OR site:gavi.org OR site:news.un.org) when:30d", "params": "hl=en-US&gl=US&ceid=US:en", "max_items": 15}
     ]
   },
 
@@ -92,6 +93,15 @@
     {"name": "WHO 感染症アウトブレイク情報 (DON)", "name_en": "WHO Disease Outbreak News", "url": "https://news.google.com/rss/search?q=site%3Awho.int/emergencies/disease-outbreak-news%20when%3A30d&hl=en-US&gl=US&ceid=US:en", "lang": "en", "official": true},
     {"name": "CDC 渡航者向け健康情報", "name_en": "CDC Travelers' Health notices", "url": "https://wwwnc.cdc.gov/travel/rss/notices.xml", "lang": "en", "official": true},
     {"name": "ECDC ニュース", "name_en": "ECDC news", "url": "https://news.google.com/rss/search?q=site%3Aecdc.europa.eu%20when%3A14d&hl=en-US&gl=US&ceid=US:en", "lang": "en", "official": true},
+    {"name": "WHO 地域事務局・各国事務所", "name_en": "WHO regional & country offices", "url": "https://news.google.com/rss/search?q=site%3Awho.int%20-site%3Awho.int/emergencies/disease-outbreak-news%20when%3A3d&hl=en-US&gl=US&ceid=US:en", "lang": "en", "official": true},
+    {"name": "PAHO（汎米保健機構）", "name_en": "PAHO", "url": "https://news.google.com/rss/search?q=site%3Apaho.org%20when%3A14d&hl=en-US&gl=US&ceid=US:en", "lang": "en", "official": true},
+    {"name": "アフリカCDC", "name_en": "Africa CDC", "url": "https://news.google.com/rss/search?q=site%3Aafricacdc.org%20when%3A30d&hl=en-US&gl=US&ceid=US:en", "lang": "en", "official": true},
+    {"name": "UNICEF（保健）", "name_en": "UNICEF (health)", "url": "https://news.google.com/rss/search?q=site%3Aunicef.org%20%28health%20OR%20outbreak%20OR%20vaccine%20OR%20cholera%20OR%20measles%20OR%20malnutrition%29%20when%3A14d&hl=en-US&gl=US&ceid=US:en", "lang": "en", "official": true},
+    {"name": "米国CDC", "name_en": "US CDC", "url": "https://news.google.com/rss/search?q=site%3Acdc.gov%20%28outbreak%20OR%20travel%20OR%20health%20advisory%29%20when%3A14d&hl=en-US&gl=US&ceid=US:en", "lang": "en", "official": true},
+    {"name": "英国 UKHSA", "name_en": "UK Health Security Agency", "url": "https://news.google.com/rss/search?q=site%3Agov.uk%20UKHSA%20when%3A14d&hl=en-US&gl=US&ceid=US:en", "lang": "en", "official": true},
+    {"name": "厚生労働省検疫所（FORTH）", "name_en": "MHLW Quarantine (FORTH)", "url": "https://news.google.com/rss/search?q=site%3Aforth.go.jp%20when%3A60d&hl=ja&gl=JP&ceid=JP:ja", "lang": "ja", "official": true},
+    {"name": "厚生労働省（感染症）", "name_en": "MHLW (infectious diseases)", "url": "https://news.google.com/rss/search?q=site%3Amhlw.go.jp%20%E6%84%9F%E6%9F%93%E7%97%87%20when%3A30d&hl=ja&gl=JP&ceid=JP:ja", "lang": "ja", "official": true},
+    {"name": "国立健康危機管理研究機構（JIHS）", "name_en": "JIHS", "url": "https://news.google.com/rss/search?q=site%3Ajihs.go.jp%20when%3A60d&hl=ja&gl=JP&ceid=JP:ja", "lang": "ja", "official": true},
     {"name": "Googleニュース (感染症・国際)", "name_en": "Google News (Japanese: outbreaks)", "url": "https://news.google.com/rss/search?q=(%E6%84%9F%E6%9F%93%E7%97%87%20OR%20%E3%82%A2%E3%82%A6%E3%83%88%E3%83%96%E3%83%AC%E3%82%A4%E3%82%AF%20OR%20WHO)%20when:2d&hl=ja&gl=JP&ceid=JP:ja", "lang": "ja"},
     {"name": "Google News (global health)", "url": "https://news.google.com/rss/search?q=(outbreak%20OR%20epidemic%20OR%20%22global%20health%22)%20when:2d&hl=en-US&gl=US&ceid=US:en", "lang": "en"}
   ],

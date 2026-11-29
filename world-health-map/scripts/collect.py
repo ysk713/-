@@ -259,6 +259,24 @@ def disease_tags(text: str) -> list[str]:
     return [label for label, rx in _DISEASE_RE if rx.search(text)]
 
 
+# 媒体名から「公的機関（政府・保健当局・国際機関）の発表」とわかるもの。通信社（国営を含む）は報道として扱う
+OFFICIAL_SOURCE = re.compile(
+    r"\(\.gov\)|(?:^|[\s.])gov\.[a-z]{2}\b|\.gov\b|\bgo\.(?:jp|kr|th|id|ke|tz|ug)\b"
+    r"|World Health Organi[sz]ation|\bWHO\b|Centers? for Disease Control|\bCDC\b|\bECDC\b|European Centre for Disease"
+    r"|Pan American Health|\bPAHO\b|\bUNICEF\b|\bUNHCR\b|\bUNDP\b|\bUNFPA\b|\bUNAIDS\b|\bIAEA\b|\bWFP\b|World Food Programme"
+    r"|United Nations|\bUN News\b|World Bank|Gavi|Global Fund|\bFAO\b|\bWOAH\b|World Organisation for Animal Health"
+    r"|Ministry of|Ministère|Ministerio|Department of Health|Health Department|Public Health Agency|Health Agency|\bUKHSA\b"
+    r"|Health Canada|Health Protection|\bNHS\b|National Institutes? of Health|Government of|State Government|Western Cape Government"
+    r"|\bU\.S\. Embassy|Embassy of"
+    r"|厚生労働省|外務省|検疫所|国立健康危機管理研究機構|国立感染症研究所|政府広報|首相官邸|内閣府|保健所|都庁|県庁",
+    re.I)
+NOT_OFFICIAL_SOURCE = re.compile(r"News Agency|Open Access Government|\bTimes\b|Post\b|Herald|Tribune", re.I)
+
+
+def is_official_source(src: str) -> bool:
+    return bool(src) and bool(OFFICIAL_SOURCE.search(src)) and not NOT_OFFICIAL_SOURCE.search(src)
+
+
 def to_news(f: dict, source_name: str, lang: str, official: bool = False) -> dict:
     title = clean_text(f.get("title"), 300)
     src = clean_text(f.get("source")) or source_name
@@ -275,7 +293,7 @@ def to_news(f: dict, source_name: str, lang: str, official: bool = False) -> dic
         "lang": lang,
         "summary": summary,
         "tags": disease_tags(title + " " + summary),
-        **({"official": True} if official else {}),
+        **({"official": True} if official or is_official_source(src) else {}),
     }
 
 

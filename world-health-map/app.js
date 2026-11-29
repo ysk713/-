@@ -492,6 +492,9 @@ function syncFlatBtn() {
   const label = flatMap ? L("地球儀にする", "Show as globe") : L("横長の地図にする", "Show flat map");
   b.title = label;
   b.setAttribute("aria-label", label);
+  // 上の操作部分にも文字付きのボタンを置く（地図の左の小さな印だけでは気づきにくいため）
+  const chip = $("#flat-chip");
+  if (chip) { chip.textContent = flatMap ? L("🌐 地球儀にする", "🌐 Globe") : L("🗺 横長の地図", "🗺 Flat map"); chip.setAttribute("aria-pressed", String(flatMap)); }
 }
 
 function drawMap(world) {
@@ -583,6 +586,7 @@ function drawMap(world) {
   wrap.addEventListener("touchcancel", endPinch, { capture: true, passive: true });
 
   $("#flat-btn").onclick = () => setFlat(!flatMap);
+  $("#flat-chip").onclick = () => setFlat(!flatMap);
   syncFlatBtn();
   $("#zoom-in").onclick = () => animateTo(null, zoomK * 1.6);
   $("#zoom-out").onclick = () => animateTo(null, zoomK / 1.6);

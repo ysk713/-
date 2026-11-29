@@ -437,3 +437,4 @@ body[data-video="s"] .videos li:nth-child(n+3), body[data-video="m"] .videos li:
 .intro-actions button { min-height: 40px; padding: 8px 16px; border-radius: 999px; font: inherit; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 .intro-actions .intro-skip { margin-right: auto; border-color: transparent; color: var(--muted); }
 .intro-actions .intro-next { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.chip.flat[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
