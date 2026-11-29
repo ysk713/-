@@ -2672,15 +2672,48 @@ function alertBox() {
     el("p", { class: "muted" }, list.length
       ? L("登録した場所のニュースを、下で選んだ種類だけ通知します（医療は国なら病名の付いた記事、都市はその都市の名前が出た記事）。アプリを開くと登録した場所のニュースを先に取りに行き、下の「登録した場所の新着」に並べます。",
         "You get alerts for the news types chosen below (health: disease news for countries, news naming the city for cities). When you open the app, news for your places is fetched first and listed below.")
-      : L("今いる国・都市や気になる国（最大10か所）を登録すると、新しい感染症ニュースを通知します。都市は国の画面から登録できます。",
-        "Register where you are or any country (up to 10 places) to get notified about new outbreak news. Add cities from a country's page.")),
+      : L("気になる国や都市（最大10か所）を下で選んで登録すると、新しいニュースを通知します。国の画面からも登録できます。",
+        "Choose countries or cities below (up to 10 places) to get notified about new news. You can also register from a country's page.")),
     list.length ? el("div", { class: "chips" }, list.map((e) => el("span", { class: "chip alert-country" },
       el("button", { type: "button", class: "linkish", onclick: () => { location.hash = e.a2; } }, (e.city ? "🏙 " : "") + alertName(e)),
       el("button", { type: "button", class: "alert-remove", "aria-label": L("登録をやめる", "Remove"), onclick: () => toggleEntry(e) }, "×")))) : null,
-    capPlugin("Geolocation")
-      ? el("button", { type: "button", class: "chip", onclick: (ev) => alertHere(ev.currentTarget) }, L("📍 今いる場所を登録", "📍 Register where I am"))
-      : null,
+    list.length < MAX_ALERTS ? placePicker() : null,
     alertTypeChips());
+}
+
+// 登録する場所を選ぶ（国 → 必要なら都市。日本・中国は都道府県・省、米国は州、ほかは人口100万人以上の都市）
+function placePicker() {
+  const countrySel = el("select", { class: "alert-pick", "aria-label": L("国を選ぶ", "Choose a country") },
+    el("option", { value: "" }, L("国を選ぶ…", "Choose a country…")),
+    ...[...state.countries].sort((a, b) => cname(a).localeCompare(cname(b), L("ja", "en"))).map((c) => el("option", { value: c.a2 }, cname(c))));
+  const citySel = el("select", { class: "alert-pick", "aria-label": L("都市を選ぶ", "Choose a city"), hidden: "" });
+  const add = el("button", { type: "button", class: "chip alert", disabled: "" }, L("＋ 登録する", "+ Register"));
+  let cities = [];
+  countrySel.onchange = async () => {
+    const a2 = countrySel.value;
+    add.disabled = !a2;
+    citySel.hidden = true;
+    citySel.replaceChildren();
+    if (!a2) return;
+    cities = await bigCities(a2);
+    if (countrySel.value !== a2 || !cities.length) return;
+    citySel.replaceChildren(el("option", { value: "" }, L("国全体", "Whole country")),
+      ...cities.map((c) => el("option", { value: c.id }, L(c.ja, c.en))));
+    citySel.hidden = false;
+  };
+  add.onclick = async () => {
+    const a2 = countrySel.value;
+    if (!a2) return;
+    const city = cities.find((c) => c.id === citySel.value);
+    const entry = city ? { a2, city } : { a2 };
+    if (alertEntries().some((e) => alertKey(e) === alertKey(entry))) {
+      window.alert(L("その場所はもう登録されています。", "That place is already registered."));
+      return;
+    }
+    await toggleEntry(entry);
+  };
+  return el("div", { class: "place-picker" },
+    el("span", { class: "muted" }, L("登録する場所：", "Add a place: ")), countrySel, citySel, add);
 }
 
 // 通知するニュースの種類を選ぶ（複数可。最低1つ）

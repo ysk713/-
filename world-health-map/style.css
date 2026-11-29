@@ -446,3 +446,8 @@ body[data-video="s"] .videos li:nth-child(n+3), body[data-video="m"] .videos li:
 /* iPhone: ボタンを続けて押したときに画面が拡大しないようにし、入力欄を押したときの自動拡大も防ぐ（16px 以上） */
 button, a, select, input, label, .chip { touch-action: manipulation; }
 @media (max-width: 860px) { input, select, textarea { font-size: 16px; } }
+.place-picker { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.place-picker select { max-width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.place-picker button:disabled { opacity: .5; }
+.alert-box { max-width: 100%; box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; }
+.place-picker select { min-width: 0; flex: 1 1 160px; width: 100%; }
