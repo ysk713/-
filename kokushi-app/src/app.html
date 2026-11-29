@@ -1164,8 +1164,10 @@ const VREC={speakers:null,main:null,hype:null,busy:false,msg:"",prog:""};
 async function recSpeakers(){
   VREC.msg="VOICEVOX を探しています…";render();
   try{const r=await fetch(VV.base+"/speakers");if(!r.ok)throw 0;const list=await r.json();const st=[];
-    list.forEach(ch=>(ch.styles||[]).forEach(s=>{if(!s.type||s.type==="talk")st.push({id:s.id,name:`${ch.name}（${s.name}）`,ch:ch.name})}));
-    VREC.speakers=st;VREC.main=VREC.main??st[0]?.id;VREC.hype=VREC.hype??(st[1]||st[0])?.id;VREC.msg=`話す声が ${st.length} 種類見つかりました。`}
+    const SINGT=["singing_teacher","frame_decode","sing"],types={};
+    (Array.isArray(list)?list:[]).forEach(ch=>(ch.styles||[]).forEach(s=>{types[s.type||"（なし）"]=(types[s.type||"（なし）"]||0)+1;if(!SINGT.includes(s.type)&&s.id!=null)st.push({id:s.id,name:`${ch.name}（${s.name}）`,ch:ch.name})}));
+    VREC.speakers=st;if(!st.some(x=>x.id===VREC.main))VREC.main=st[0]?.id;if(!st.some(x=>x.id===VREC.hype))VREC.hype=(st[1]||st[0])?.id;
+    VREC.msg=st.length?`話す声が ${st.length} 種類見つかりました。`:`話す声が見つかりませんでした。（調査用：キャラクター ${Array.isArray(list)?list.length:"?"} 人、声の種類 ${JSON.stringify(types)}、受け取った内容の先頭 ${JSON.stringify(list).slice(0,120)}）`}
   catch(e){VREC.speakers=null;VREC.msg="VOICEVOX につながりません。上の「はじめての設定」を確認してください。"}
   render();
 }
