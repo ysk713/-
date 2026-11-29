@@ -318,6 +318,7 @@ function quizHTML(){
       ${q.e?`<p>${esc(q.e)}</p>`:""}
       ${q.p?`<div class="point"><b>要点</b>　${esc(q.p)}</div>`:""}
       ${past?`<div class="point" id="ai-ex">${st.ex&&st.ex[q.id]?`<b>Claudeの解説</b>（AIの解説です。誤りがありえます）<br>${esc(st.ex[q.id]).replace(/\n/g,"<br>")}`:typeof caps!=="undefined"&&caps.sample?'<button class="btn ghost" id="ai-go">Claudeに解説してもらう</button>':'解説は付いていません。'}</div>`:""}
+      <div class="row" style="justify-content:flex-start"><button class="btn ghost" id="q-song">♪ この問題で歌を作る</button></div>
       <div class="row"><span class="note"><span class="kbd">Enter</span> で次へ</span><button class="btn" id="next">${s.i+1<s.list.length?"次の問題":"結果を見る"}</button></div>
     </div>`:need===1?`<p class="note"><span class="kbd">a</span>〜<span class="kbd">e</span> または <span class="kbd">1</span>〜<span class="kbd">5</span> キーでも回答できます</p>`:""}
   </section>`;
@@ -394,7 +395,7 @@ function bind(){
     on("reset-no",render);on("reset-yes",()=>{st.rec={};st.log=[];save();render()})});
   document.querySelectorAll("[data-subj]").forEach(b=>b.addEventListener("click",()=>start(shuffle(Q.filter(q=>q.s===b.dataset.subj)),b.dataset.subj)));
   document.querySelectorAll(".choice").forEach(b=>b.addEventListener("click",()=>pick(+b.dataset.i)));
-  on("multigo",()=>answer(session.sel.slice()));on("numgo",()=>{const v=document.getElementById("numans").value.trim();if(v)answer(v)});on("ai-go",aiExplain);
+  on("multigo",()=>answer(session.sel.slice()));on("numgo",()=>{const v=document.getElementById("numans").value.trim();if(v)answer(v)});on("ai-go",aiExplain);on("q-song",()=>{if(typeof songFromQuestion==="function")songFromQuestion(session.list[session.i])});
   const ni=document.getElementById("numans");if(ni&&!ni.disabled){ni.focus();ni.addEventListener("keydown",e=>{if(e.key==="Enter"&&ni.value.trim()){e.preventDefault();answer(ni.value.trim())}})}
   on("past-file",null);const pf=document.getElementById("past-file");if(pf)pf.addEventListener("change",()=>importPast(pf.files&&pf.files[0]));
   on("m-past-h",()=>startPast(q=>q.s==="必修","過去問 必修"));on("m-past-r",()=>startPast(()=>true,"過去問 ランダム20問",20));on("m-past-all",()=>startPast(()=>true,"過去問 全問",0,true));
@@ -583,12 +584,9 @@ const RAP={
 29:[["死体を検案 異状を認めたら","したいを けんあん いじょうを みとめたら"],["【24時間以内】に【警察】へ届け出だ","にじゅうよじかん いないに けいさつへ とどけでだ"]],
 30:[["説明して理解 本人の自発的な同意","せつめいして りかい ほんにんの じはつてきな どうい"],["同意はいつでも【撤回】できる 忘れんな大事","どういは いつでも てっかい できる わすれんな だいじ"]],
 };
-const ADLIBS=["Yeah!","チェック！","覚えとけ！","ここ出るぞ！","Say!","ここ大事！","もう一回！","Let's go!","そこ！","間違えんな！"];
+const ADLIBS=["ヨー！","カモン！","イェー！","チェケラ！","ワンツー！","ヘイ！","アゲてけ！","レッツゴー！","フゥー！","ブチ上げ！"];
 function adlibFor(l,i){
   if(l.adlib)return l.adlib;
-  const kws=(l.text.match(/【(.+?)】/g)||[]).map(x=>x.slice(1,-1));
-  if(/禁忌/.test(l.text))return "禁忌だぞ！";
-  if(/サビ/.test(l.sec)&&kws.length)return kws[0]+"！"+kws[0]+"！";
   const r=mulberry((SG.song?SG.song.seed:1)+i*13)();return ADLIBS[Math.floor(r*ADLIBS.length)];
 }
 /* ---- 歌詞の材料（国試レベル）。分野ごとに本文10行・サビ2行。[本文, 読み] ---- */
@@ -760,6 +758,105 @@ function examLyrics(rap){
   const A=pick.slice(0,4).map(x=>({sec:"A",...x})),B=pick.slice(4,8).map(x=>({sec:"B",...x}));
   return {title:subs.join("・")+(rap?" 国試ラップ":" 国試ソング"),lines:[...A,...hook,...B,...hook.map(x=>({...x}))],src:"auto",level:"exam"};
 }
+/* ---- 問題から歌詞を作る（Claude なしでも、その場で作詞） ---- */
+const SUBJ_KW={
+ "循環器":/心筋梗塞|狭心症|心不全|不整脈|心房細動|心室|心電図|弁膜|弁狭窄|弁閉鎖|大動脈|心膜|心筋|冠動脈|心エコー|心雑音|期外収縮|房室ブロック|頻拍|徐脈/,
+ "呼吸器":/肺炎|肺癌|肺気腫|間質性|喘息|気管支|胸膜|胸水|気胸|COPD|呼吸機能|喀痰|喀血|縦隔|肺動脈|胸部エックス線|咳嗽/,
+ "消化器":/胃|十二指腸|食道|小腸|大腸|結腸|直腸|肝|胆|膵|腹痛|黄疸|吐血|下血|血便|腸閉塞|虫垂|腹水|内視鏡/,
+ "腎・泌尿器":/腎|尿蛋白|尿路|膀胱|前立腺|ネフローゼ|透析|糸球体|カリウム|ナトリウム|アシドーシス|アルカローシス|血尿|尿管|陰嚢|精巣/,
+ "内分泌・代謝":/甲状腺|副腎|下垂体|糖尿病|インスリン|HbA1c|Cushing|Basedow|副甲状腺|アルドステロン|褐色細胞腫|脂質異常|痛風|骨粗鬆症|低血糖|ホルモン/,
+ "血液":/貧血|白血病|リンパ腫|骨髄|血小板|凝固|DIC|血友病|輸血|ヘモグロビン|紫斑|多発性骨髄腫|好中球減少|赤血球/,
+ "神経":/脳梗塞|脳出血|くも膜下|髄膜|けいれん|てんかん|麻痺|Parkinson|脊髄|筋力低下|しびれ|頭痛|意識障害|神経|筋萎縮|眼振|失語|髄液/,
+ "感染症":/感染|ウイルス|細菌|抗菌薬|結核|HIV|梅毒|ワクチン|マラリア|真菌|寄生虫|敗血症|培養|伝染/,
+ "小児":/男児|女児|乳児|新生児|生後|か月の|小児|幼児|学童|予防接種|発達/,
+ "産婦人科":/妊娠|妊婦|分娩|子宮|卵巣|月経|胎児|胎盤|産褥|不妊|帝王切開|羊水|乳汁|閉経/,
+ "精神":/うつ|統合失調|不安|せん妄|認知症|アルコール|躁|パニック|精神|睡眠|幻覚|妄想|自殺|強迫|摂食/,
+ "公衆衛生":/法律|法で|法に|制度|保険|統計|率|疫学|届出|労働|検診|保健所|介護|医療法|感度|特異度|コホート|人口|死因|医療費|倫理/
+};
+const SUBJ_W={"小児":3,"産婦人科":2,"公衆衛生":1};
+function classifyQ(q){
+  if(q._sub)return q._sub;
+  if(!q.blk&&SUBJECTS.includes(q.s))return q._sub=q.s;
+  const t=(q.case||"")+q.q+" "+(q.c||[]).join(" ");let best=null,bs=0;
+  for(const [sub,re] of Object.entries(SUBJ_KW)){const m=t.match(new RegExp(re.source,"g"));const sc=(m?m.length:0)*(SUBJ_W[sub]||1);if(sc>bs){bs=sc;best=sub}}
+  return q._sub=best||"公衆衛生";
+}
+const trimA=s=>String(s).replace(/[。\s]+$/,"").replace(/(?<=[^\x00-\x7f]) +| +(?=[^\x00-\x7f])/g,"").replace(/　/g," ").slice(0,28);
+function ansText(q){
+  if(q.num!=null)return `${q.num}${q.unit||""}`;
+  const c=(Array.isArray(q.a)?q.a:[q.a]).map(i=>q.c[i]).filter(Boolean);
+  return c.map(trimA).join("と");
+}
+const NEGQ=/誤って|誤り|含まれない|みられない|適切でない|必要性が低い|関係がない|該当しない|可能性が低い|行わない|禁忌|正しくない|有用でない|頻度が低い|ないのは|ないもの/;
+function askWord(t){
+  if(NEGQ.test(t))return "NGなのは";
+  if(/診断|考えられる疾患|最も考えられるのは|疑われる|病名/.test(t))return "診断は";
+  if(/副作用|有害事象/.test(t))return "副作用は";
+  if(/原因|起因|病原体|微生物/.test(t))return "原因は";
+  if(/検査/.test(t))return "検査は";
+  if(/対応|とるべき|行うべき/.test(t))return "対応は";
+  if(/治療|投与|処方|処置|手術|薬/.test(t))return "治療は";
+  if(/所見|みられる|認める|症状/.test(t))return "所見は";
+  return "答えは";
+}
+function qTopic(askS){
+  let t=askS.replace(/^\d+\s*/,"").replace(/どれか.*$/,"").replace(/[\s　]+$/,"");
+  for(let k=0;k<3;k++){
+    t=t.replace(/(のは|ものは|もの|の)$/,"")
+     .replace(/(最も|まず|次に|直ちに)?(正しい|誤っている|誤り|適切な|適切でない|考えられる|可能性が高い|可能性が低い|有用な|有用でない|重要な|多い|少ない|みられる|みられない|認められる|行うべき|必要な|必要性が低い|頻度が高い|頻度が低い|関連が強い|特徴的な|特徴的|典型的な|有効な|含まれる|含まれない|該当する|関係がない|用いられる|行う|高い|低い)$/,"")
+     .replace(/(について|に関して|に関する記述で|に関する説明で|の説明で|の記述で|として|では|で|に|は|を|が|と)$/,"").trim();
+  }
+  if(t.length>24){const u=t.split(/[、，]/).pop().trim();t=u.length>=4&&u.length<=24?u:""}
+  return t.length>=4&&!/^(次に|まず|最初に|直ちに|現時点で|この|本症例|本患者|身体診察|患者|治療方針|今後)/.test(t)?t:"";
+}
+function qParts(q){
+  const all=((q.case||"")+" "+q.q).replace(/　/g," ").replace(/\s+/g," ");
+  const who=(all.match(/(\d+)\s*(歳|か月|日|週)の\s*(男性|女性|男児|女児|初妊婦|経産婦|乳児|新生児|男子|女子|妊婦|褥婦)/)||[]).slice(1).join("");
+  const cc=((all.match(/([^。、]{2,14}?)を主訴に/)||[])[1]||"").replace(/と$/,"");
+  const sents=((q.case||"").replace(/\s+/g," ")).split(/[。]/).map(s=>s.trim()).filter(Boolean);
+  const finds=[];
+  for(const s of sents){for(const part of s.split(/[、，]/)){let p=part.trim().replace(/(を認める|を認めた|を認めるが|となり|が|で)$/,"").replace(/^[0-9]+\s*/,"");
+    if(p.length>=4&&p.length<=18&&/認め|陽性|上昇|高値|低値|低下|亢進|減弱|増加|著明|腫大|聴取|怒張|浮腫|発熱/.test(part)&&!/ない|なし|異常を|基準|正常|既往|主訴|来院|入院/.test(part)&&!finds.includes(p))finds.push(p)}
+    if(finds.length>=2)break}
+  const qs=q.q.replace(/\s+/g," ");
+  const askS=qs.split("。").reverse().find(s=>/どれか|求めよ/.test(s))||qs;
+  return {who,cc,finds:finds.slice(0,2),ask:askWord(askS),neg:NEGQ.test(askS),topic:qTopic(askS)};
+}
+const okAns=a=>a&&!/[①-⑳]/.test(a)&&!/^[\s①-⑳0-9０-９a-zA-Zａ-ｚ（）()・、]{1,4}$/.test(a)&&!/^（図/.test(a);
+// 1問 → 歌詞（2〜4行）
+function qToLines(q,sec){
+  const p=qParts(q),ans=ansText(q),L=[];
+  if(p.who){L.push({sec,text:`${p.who}${p.cc?"、"+p.cc:""}`});if(p.finds.length)L.push({sec,text:p.finds.join("、")})}
+  if(p.topic)L.push({sec,text:p.topic});
+  L.push({sec,text:`${p.ask}【${ans}】`});
+  return L.map(l=>({...l,yomi:"",qid:q.id}));
+}
+const hookOf=(q,p,ans)=>p.neg?[{sec:"サビ",text:`これはNG【${ans}】`,yomi:""},{sec:"サビ",text:`選んじゃダメだ【${ans}】`,yomi:""}]:[{sec:"サビ",text:`${p.ask}【${ans}】`,yomi:""},{sec:"サビ",text:`過去問に出た【${ans}】`,yomi:""}];
+function questionSong(q){
+  const p=qParts(q),ans=ansText(q);
+  const body=qToLines(q,"A"),hook=hookOf(q,p,ans);
+  const yr=q.blk?`第${String(q.id).slice(0,3)}回 ${q.blk}-${q.n}`:"演習";
+  return {title:`${yr} の歌`,lines:[...body,...hook,...body.map(x=>({...x,sec:"B"})),...hook.map(x=>({...x}))],src:"question",srcQ:[q.id]};
+}
+function pastLyrics(){
+  if(!PAST.length)return null;
+  const subs=SG.subjs;
+  const cand=PAST.filter(q=>!q.chk&&!q.img&&(q.a||q.num!=null)&&okAns(ansText(q))&&ansText(q).length<=24&&(subs.includes("必修")&&q.s==="必修"||subs.includes(classifyQ(q))));
+  if(!cand.length)return null;
+  const sh=shuffle(cand),pos=sh.find(q=>!qParts(q).neg)||sh[0];
+  const pick=[pos,...sh.filter(q=>q!==pos)].slice(0,4);
+  const A=[...qToLines(pick[0],"A"),...(pick[1]?qToLines(pick[1],"A"):[])];
+  const B=[...(pick[2]?qToLines(pick[2],"B"):[]),...(pick[3]?qToLines(pick[3],"B"):[])];
+  const hook=hookOf(pick[0],qParts(pick[0]),ansText(pick[0]));
+  return {title:`${subs.join("・")} 過去問ソング（${PASTMETA&&PASTMETA.title?PASTMETA.title.replace(/医師国家試験.*$/,""):"過去問"}）`,lines:[...A,...hook,...B,...hook.map(x=>({...x}))].slice(0,22),src:"past",srcQ:pick.map(q=>q.id)};
+}
+// 演習画面の「この問題で歌を作る」
+function songFromQuestion(q){
+  const sub=classifyQ(q);if(!SG.subjs.includes(sub))SG.subjs=[sub];
+  newSong(questionSong(q));SG.song.srcQ=[q.id];setView("song");
+  if(SG.vocal==="sing"||SG.vocal==="chorus"||SG.vocal==="vv")SG.vocal="rap";SG.melody=SG.vocal!=="rap";applyAuto();
+  render();play();
+}
 function rapLyrics(){
   const qs=shuffle(Q.filter(q=>SG.subjs.includes(q.s)&&RAP[q.id])).slice(0,4);
   const pair=(q,sec)=>RAP[q.id].map(([text,yomi],i)=>({sec,text,yomi,clip:`r${q.id}_${i}`}));
@@ -769,7 +866,8 @@ function rapLyrics(){
   return {title:SG.subjs.join("・")+" 暗記ラップ",lines:lines.slice(0,18),src:"auto",rap:true};
 }
 function autoLyrics(){
-  if((SG.level||"exam")==="exam"){const e=examLyrics(SG.vocal==="rap");if(e)return e}
+  if(SG.level==="past"){const p=pastLyrics();if(p)return p;SG.err="選んだ分野の過去問が見つからないため、国試レベルの歌詞にしました。"}
+  if(SG.level!=="basic"){const e=examLyrics(SG.vocal==="rap");if(e)return e}
   if(SG.vocal==="rap")return rapLyrics();
   const qs=shuffle(Q.filter(q=>SG.subjs.includes(q.s))).slice(0,6);
   const chunks=[];
@@ -781,16 +879,18 @@ function autoLyrics(){
   const lines=[...chunks.slice(0,half).map(c=>L(c,"A")),...hook.map(c=>L(c,"サビ")),...chunks.slice(half).map(c=>L(c,"B")),...hook.map(c=>L(c,"サビ"))];
   return {title:SG.subjs.join("・")+" 暗記ソング",lines:lines.slice(0,18),src:"auto"};
 }
-function newSong(ly){SG.song={id:Date.now(),title:ly.title,lines:ly.lines,src:ly.src,seed:Math.floor(Math.random()*1e9),subjs:SG.subjs.slice()};melCache.clear();if(typeof preloadClips==="function"&&CLIP.man)preloadClips()}
+function newSong(ly){SG.song={id:Date.now(),title:ly.title,lines:ly.lines,src:ly.src,srcQ:ly.srcQ||null,seed:Math.floor(Math.random()*1e9),subjs:SG.subjs.slice()};melCache.clear();if(typeof preloadClips==="function"&&CLIP.man)preloadClips()}
 
 async function claudeLyrics(){
   if(!caps.sample||SG.busy)return;
   SG.busy=true;SG.err="";render();
-  const lv=(SG.level||"exam")==="exam";
+  const srcQs=SG.song&&SG.song.srcQ&&(SG.song.src==="question"||SG.song.src==="past")?SG.song.srcQ.map(id=>PAST.concat(Q).find(x=>x.id===id)).filter(Boolean):[];
+  const lv=srcQs.length||(SG.level||"exam")==="exam";
+  const qFact=q=>`- 問題：${((q.case?q.case+" ":"")+q.q).replace(/\s+/g," ").slice(0,400)}\n  選択肢：${q.c.map((c,i)=>"abcdefghijk"[i]+" "+c).join(" ／ ")}\n  正答：${ansText(q)}${q.p?"\n  要点："+q.p:""}`;
   const factList=lv?SG.subjs.flatMap(sub=>LYR[sub]?[...LYR[sub].v,...LYR[sub].h].map(l=>"- "+l[0].replace(/[【】]/g,"")):[]):[];
-  const facts=[...shuffle(factList).slice(0,16),...shuffle(Q.filter(q=>SG.subjs.includes(q.s))).slice(0,lv?4:12).map(q=>`- ${q.p}（${q.e}）`)].join("\n");
+  const facts=srcQs.length?srcQs.map(qFact).join("\n"):[...shuffle(factList).slice(0,16),...shuffle(Q.filter(q=>SG.subjs.includes(q.s))).slice(0,lv?4:12).map(q=>`- ${q.p}（${q.e}）`)].join("\n");
   const style=SG.vocal==="rap"?"ラップ。韻を踏み、リズムよく言い切る。各行16〜28字":SG.vocal==="read"?"語りかけるような歌詞。各行12〜24字":"歌もの。各行10〜20字";
-  const prompt=`あなたは医師国家試験の暗記ソングの作詞家です。下の「事実」だけを材料に、覚えやすい日本語の歌詞を書いてください。${lv?"国試の本番で問われるレベルの内容にし、疾患名・所見・検査・治療の対応関係を1行に詰める（簡単な一般論に薄めない）。":""}
+  const prompt=`あなたは医師国家試験の暗記ソングの作詞家です。下の「事実」だけを材料に、覚えやすい日本語の歌詞を書いてください。${srcQs.length?"事実は医師国家試験の過去問と正答です。問題の要点（患者の特徴・決め手の所見・正答と、正答になる理由）を歌詞にし、正答は必ず【】で囲んでサビで繰り返す。正答以外の選択肢を正しいことのように書かない。":""}${lv?"国試の本番で問われるレベルの内容にし、疾患名・所見・検査・治療の対応関係を1行に詰める（簡単な一般論に薄めない）。":""}
 分野: ${SG.subjs.join("、")}
 ジャンル: ${G_().name} / ムード: ${M_().name}
 歌い方: ${style}
@@ -802,7 +902,7 @@ async function claudeLyrics(){
 - 既存の曲の歌詞やフレーズは使わず、特定のアーティストを真似しない。
 - 構成は A（4行）→ サビ（2〜4行。最重要ポイントを反復）→ B（4行）→ サビ。合計10〜16行。${SG.vocal==="rap"?`
 - ラップの決まり：行末の母音を2行または4行ごとにそろえて脚韻を踏む（例：「…きょうつう」「…ききょう」）。行の途中にも韻（中韻）を入れる。体言止めや言い切りでリズムよく。サビは決めのフレーズ（パンチライン）を反復する。
-- 各行に adlib（合いの手。8字以内。例「Yeah!」「出るぞ!」「禁忌!」「もう一回!」。サビでは決めの用語を繰り返す）を付ける。`:""}
+- 各行に adlib（合いの手。カタカナで6字以内の掛け声。例「ヨー！」「カモン！」「イェー！」「チェケラ！」「ヘイ！」「フゥー！」。用語は入れない）を付ける。`:""}
 - 各行に yomi（その行の読みをひらがなで。英字の略語・数字・記号も読みに直す。例：RCA→あーるしーえー、3.5→さんてんご、→は省く。言葉の切れ目は半角スペース）を付ける。歌うときにこの読みを使う。
 - 出力はJSONのみ: {"title":"曲名","lines":[{"section":"A","text":"…","yomi":"…"${SG.vocal==="rap"?',"adlib":"…"':""}}]}
 
@@ -1323,16 +1423,16 @@ function bindVV(){
   on("vv-style",e=>{VV.style=+e.target.value;vvSave();render()},"change");on("vv-oct",e=>{VV.oct=+e.target.value;vvSave();render()},"change");
 }
 /* ---- 事前に録った人の声（VOICEVOX）。voice/clips.json があれば読み上げ・ラップで使う ---- */
-const ADLIB_KANA={"Yeah!":"イェー！","Say!":"セイ！","Let's go!":"レッツゴー！"};
+const ADLIB_KANA={};
 function clipList(){
   const L=[];
   Object.keys(YOMI).forEach((raw,i)=>L.push({id:"y"+i,text:raw,yomi:YOMI[raw],kind:"read"}));
   Object.entries(RAP).forEach(([q,pr])=>pr.forEach(([t,y],i)=>L.push({id:`r${q}_${i}`,text:t,yomi:y,kind:"rap"})));
-  ADLIBS.concat(["禁忌だぞ！"]).forEach((a,i)=>L.push({id:"a"+i,text:a,yomi:"",kind:"adlib"}));
+  ADLIBS.forEach((a,i)=>L.push({id:"b"+i,text:a,yomi:"",kind:"adlib"}));
   SUBJECTS.forEach((sub,si)=>{const d=LYR[sub];if(!d)return;d.v.forEach((l,i)=>L.push({id:lyrClip(si,i),text:l[0],yomi:l[1],kind:"exam"}));d.h.forEach((l,j)=>L.push({id:lyrClip(si,"h"+j),text:l[0],yomi:l[1],kind:"exam"}))});
   return L;
 }
-const adlibClipId=a=>{const i=ADLIBS.concat(["禁忌だぞ！"]).indexOf(a);return i>=0?"a"+i:null};
+const adlibClipId=a=>{const i=ADLIBS.indexOf(a);return i>=0?"b"+i:null};
 const CLIP={man:null,buf:{},loading:{},tried:false};
 async function loadClipManifest(){
   if(CLIP.tried)return CLIP.man;CLIP.tried=true;
@@ -1485,10 +1585,10 @@ function songHTML(){
   <section class="panel" aria-label="作曲の設定">
     <div class="row"><h2>分野 × 音楽で暗記ソングを作る</h2><span class="note">分野は複数選べます</span></div>
     <div class="field"><span class="label">分野</span><div class="opts">${optBtns("subj",subjItems,SG.subjs,true)}</div></div>
-    <div class="field"><span class="label">内容</span><div class="opts">${optBtns("level",{exam:"国試レベル（各分野の頻出事項）",basic:"基礎（要点のおさらい）"},SG.level||"exam")}</div></div>
+    <div class="field"><span class="label">内容</span><div class="opts">${optBtns("level",{past:"過去問から（実際の問題と正答）",exam:"国試レベル（各分野の頻出事項）",basic:"基礎（要点のおさらい）"},SG.level||"exam")}</div></div>
     <div class="field"><span class="label">ジャンル</span><div class="opts">${optBtns("genre",Object.fromEntries(Object.entries(GENRES).map(([k,g])=>[k,g.name])),SG.genre)}</div></div>
     <div class="field"><span class="label">ムード</span><div class="opts">${optBtns("mood",Object.fromEntries(Object.entries(MOODS).map(([k,m])=>[k,m.name])),SG.mood)}</div></div>
-    <div class="field"><span class="label">ボーカル</span><div class="opts">${optBtns("vocal",VOCALS,SG.vocal)}</div>${CLIP.err&&window.KOKUSHI_IOS?`<p class="err">録音した人の声を読み込めませんでした（${esc(CLIP.err)}）。</p>`:""}<p class="note">${SG.vocal==="vv"?(vvReady()?"VOICEVOX が作った歌声で歌います。":CAN_VV?"プレーヤーの下の「VOICEVOX が直接歌う」で歌声を作ってください。できるまではアプリの合成の声で歌います。":"VOICEVOX が直接歌う機能は GitHub Pages 版で使えます。ここではアプリの合成の声で歌います。"):SG.vocal==="vox"?(SG.vox?"歌声ソフトで作った歌声（"+esc(SG.vox.name)+"）を伴奏に合わせて流します。":"まだ歌声ファイルがありません。プレーヤーの「歌声ソフト用に書き出す」から手順に沿って作ってください。"):SG.vocal==="sing"?"合成した歌声が、歌詞の読み（ひらがな）を一音ずつメロディに乗せて歌います。機械っぽい声です。本格的な歌声は、下の「歌声ソフト用に書き出す」から。":SG.vocal==="chorus"?"人の声（コーラス）の音色がメロディを歌い、歌詞は画面に流れます。":SG.vocal==="none"?"楽器だけで演奏し、歌詞は画面に流れます。":CLIP.man&&SG.useClips!==false?"録音した人の声（"+esc(CLIP.man.credit||"VOICEVOX")+"）で"+(SG.vocal==="rap"?"ラップ":"読み上げ")+"します。内蔵の歌詞以外は"+esc(voiceName())+"になります。":canVoice()?"歌詞を"+esc(voiceName())+"で"+(SG.vocal==="rap"?"ラップ":"読み上げ")+"します。":"この画面では読み上げを使えません。歌詞はカラオケ表示で流れます。"}</p></div>
+    <div class="field"><span class="label">ボーカル</span><div class="opts">${optBtns("vocal",VOCALS,SG.vocal)}</div>${CLIP.err&&window.KOKUSHI_IOS?`<p class="err">録音した人の声を読み込めませんでした（${esc(CLIP.err)}）。</p>`:""}<p class="note">${SG.vocal==="vv"?(vvReady()?"VOICEVOX が作った歌声で歌います。":CAN_VV?"プレーヤーの下の「VOICEVOX が直接歌う」で歌声を作ってください。できるまではアプリの合成の声で歌います。":"VOICEVOX が直接歌う機能は GitHub Pages 版で使えます。ここではアプリの合成の声で歌います。"):SG.vocal==="vox"?(SG.vox?"歌声ソフトで作った歌声（"+esc(SG.vox.name)+"）を伴奏に合わせて流します。":"まだ歌声ファイルがありません。プレーヤーの「歌声ソフト用に書き出す」から手順に沿って作ってください。"):SG.vocal==="sing"?"合成した歌声が、歌詞の読み（ひらがな）を一音ずつメロディに乗せて歌います。機械っぽい声です。本格的な歌声は、下の「歌声ソフト用に書き出す」から。":SG.vocal==="chorus"?"人の声（コーラス）の音色がメロディを歌い、歌詞は画面に流れます。":SG.vocal==="none"?"楽器だけで演奏し、歌詞は画面に流れます。":CLIP.man&&SG.useClips!==false?"録音した人の声（"+esc(CLIP.man.credit||"VOICEVOX")+"）で"+(SG.vocal==="rap"?"ラップ":"読み上げ")+"します。内蔵の歌詞以外は"+esc(voiceName())+"になります。":canVoice()?"歌詞を"+esc(voiceName())+"で"+(SG.vocal==="rap"?"ラップ":"読み上げ")+"します。":"この画面では読み上げを使えません。歌詞はカラオケ表示で流れます。"}</p>${s&&(SG.vocal==="sing"||SG.vocal==="vv"||SG.vocal==="vox")&&s.lines.some(l=>!l.yomi)?'<p class="note" style="color:var(--warn)">この歌詞（問題・過去問から作ったもの）には読みがないため、歌う声は「ら」で歌います。ボーカルは「読み上げ」か「ラップ」がおすすめです。</p>':""}</div>
     <div class="field"><span class="label">楽器（「おすすめ」はジャンルに合うもの。横にずらすとほかの楽器も選べます）</span></div>
     ${pickRow("lead","メロディ")}${pickRow("comp","伴奏")}${pickRow("bass","ベース")}${pickRow("kit","ドラム")}
     <div class="grid2">
@@ -1499,12 +1599,12 @@ function songHTML(){
     <div class="field"><label class="label" for="s-vibe">好きな雰囲気（Claudeに作詞を頼むときに使います）</label><input type="text" id="s-vibe" maxlength="80" value="${esc(SG.vibe)}" placeholder="例：夏の夜のドライブ、疾走感のあるサビ、語呂合わせ多め"></div>
     <div class="row"><span class="note"><span id="s-load"></span>。設定は再生中でも次の小節から反映されます</span><span style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn ghost" id="s-auto">かんたん作詞で作曲</button>
-      ${caps.sample?`<button class="btn" id="s-claude" ${SG.busy?"disabled":""}>${SG.busy?"作詞中…":"Claudeに作詞を頼む"}</button>`:""}</span></div>
+      ${caps.sample?`<button class="btn" id="s-claude" ${SG.busy?"disabled":""}>${SG.busy?"作詞中…":s&&(s.src==="question"||s.src==="past")?"この問題でClaudeに作詞を頼む":"Claudeに作詞を頼む"}</button>`:""}</span></div>
     ${SG.err?`<p class="err">${esc(SG.err)}</p>`:""}
   </section>
   ${s?`<section class="panel" aria-label="プレイヤー">
     <div class="player-head">
-      <div style="min-width:0"><span class="label">${s.src==="claude"?"Claude作詞":"かんたん作詞"}・${esc(G_().name)}・${esc(M_().name)}・${VOCALS[SG.vocal].replace(/（.*）/,"")}</span><p class="song-title">${esc(s.title)}</p></div>
+      <div style="min-width:0"><span class="label">${s.src==="claude"?"Claude作詞":s.src==="question"?"問題から作詞":s.src==="past"?"過去問から作詞":"かんたん作詞"}・${esc(G_().name)}・${esc(M_().name)}・${VOCALS[SG.vocal].replace(/（.*）/,"")}</span><p class="song-title">${esc(s.title)}</p></div>
       <button class="playbtn" id="s-play" aria-label="${P.on?"停止":"再生"}">${P.on?"■":"▶"}</button>
     </div>
     <canvas id="viz" aria-hidden="true"></canvas>
@@ -1547,7 +1647,7 @@ function songHTML(){
 function bindSong(){
   const q=s=>document.querySelectorAll(s),on=(id,f,ev)=>{const e=document.getElementById(id);if(e)e.addEventListener(ev||"click",f)};
   q("[data-subj]").forEach(b=>b.onclick=()=>{const k=b.dataset.subj;SG.subjs=SG.subjs.includes(k)?SG.subjs.filter(x=>x!==k):[...SG.subjs,k];if(!SG.subjs.length)SG.subjs=[k];render()});
-  q("[data-level]").forEach(b=>b.onclick=()=>{SG.level=b.dataset.level;const keep=SG.song&&SG.song.seed;newSong(autoLyrics());if(keep)SG.song.seed=keep;if(P.on)play();render()});
+  q("[data-level]").forEach(b=>b.onclick=async()=>{SG.level=b.dataset.level;SG.err="";if(SG.level==="past"&&!PAST.length)await loadBuiltinPast();const keep=SG.song&&SG.song.seed;newSong(autoLyrics());if(keep)SG.song.seed=keep;if(P.on)play();render()});
   q("[data-genre]").forEach(b=>b.onclick=()=>{SG.genre=b.dataset.genre;SG.rowScroll=null;applyAuto();SG.bpm=null;preload();melCache.clear();if(P.on)swapBus();render()});
   q("[data-mood]").forEach(b=>b.onclick=()=>{SG.mood=b.dataset.mood;SG.bpm=null;melCache.clear();render()});
   q("[data-vocal]").forEach(b=>b.onclick=()=>{const was=SG.vocal;SG.vocal=b.dataset.vocal;if(SG.song&&SG.song.src==="auto"&&((was==="rap")!==(SG.vocal==="rap"))){const keepSeed=SG.song.seed;newSong(autoLyrics());SG.song.seed=keepSeed;if(P.on)play()}SG.melody=SG.vocal!=="rap";applyAuto();preload();if(P.bus)P.bus.lead.gain.value=leadGain();if(SG.vocal!=="read"&&SG.vocal!=="rap")stopVoice();render()});
@@ -1560,7 +1660,7 @@ on("s-voice",e=>{SG.voice=e.target.value},"change");on("s-singer",e=>{SG.singer=
   on("s-bpm",e=>{SG.bpm=+e.target.value;document.getElementById("s-bpmv").textContent=SG.bpm},"input");
   on("s-bpm",()=>{melCache.clear();render()},"change");
   on("s-vibe",e=>{SG.vibe=e.target.value},"input");
-  on("s-auto",()=>{newSong(autoLyrics());SG.err="";render()});
+  on("s-auto",async()=>{SG.err="";if(SG.level==="past"&&!PAST.length)await loadBuiltinPast();newSong(autoLyrics());render()});
   on("s-claude",claudeLyrics);
   on("s-play",()=>{P.on?stopPlay():play()});
   on("s-loop",()=>{SG.loop=!SG.loop;if(SG.loop&&P.end)P.end=0;render()});
