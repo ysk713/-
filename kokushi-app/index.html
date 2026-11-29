@@ -222,11 +222,17 @@ document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()
 
 function start(list,name){if(!list.length)return;session={name,list,i:0,answers:[],picked:null,sel:[]};setView("quiz")}
 /* 過去問（利用者が取り込んだデータ。このブラウザ内だけに保存） */
-const PKEY="kokushi-past-v1";let PAST=[],PASTMETA=null;
-try{const v=JSON.parse(localStorage.getItem(PKEY)||"null");if(v){PAST=v.questions||[];PASTMETA={title:v.title,source:v.source}}}catch(e){}
+const PKEY="kokushi-past-v1";let PAST=[],PASTMETA=null,PASTSRC="";
+const PAST_CREDIT="出典：厚生労働省ホームページ「第119回医師国家試験問題および正答について」（https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp250428-01.html）を加工して作成（問題文・選択肢の文字起こしと正答の付記。別冊の画像は含まない）。このアプリは厚生労働省が作成したものではありません。";
+try{const v=JSON.parse(localStorage.getItem(PKEY)||"null");if(v){PAST=v.questions||[];PASTMETA={title:v.title,source:v.source};PASTSRC="import"}}catch(e){}
+async function loadBuiltinPast(){
+  if(PAST.length)return;let v=null;
+  try{if(window.EMBED_PAST)v=window.EMBED_PAST;else{const r=await fetch("data/kokushi119.json");if(r.ok)v=await r.json()}}catch(e){}
+  if(v&&Array.isArray(v.questions)&&!PAST.length){PAST=v.questions;PASTMETA={title:v.title,source:v.source};PASTSRC="builtin";if(view==="home")render()}
+}
 async function importPast(file){
   if(!file)return;try{const v=JSON.parse(await file.text());const qs=(v.questions||[]).filter(q=>q&&q.id&&q.q&&Array.isArray(q.c));if(!qs.length)throw 0;
-    PAST=qs;PASTMETA={title:v.title,source:v.source};try{localStorage.setItem(PKEY,JSON.stringify({title:v.title,source:v.source,questions:qs}))}catch(e){st.pastMsg="取り込みましたが、ブラウザに保存できませんでした（次に開いたときは取り込み直してください）。"}
+    PAST=qs;PASTMETA={title:v.title,source:v.source};PASTSRC="import";try{localStorage.setItem(PKEY,JSON.stringify({title:v.title,source:v.source,questions:qs}))}catch(e){st.pastMsg="取り込みましたが、ブラウザに保存できませんでした（次に開いたときは取り込み直してください）。"}
     st.pastMsg=st.pastMsg||`${qs.length}問を取り込みました。`}catch(e){st.pastMsg="このファイルは過去問データとして読み込めませんでした。"}
   render();
 }
@@ -266,8 +272,9 @@ function homeHTML(){
       <button class="mode" id="m-past-h"><b>必修</b><span>${PAST.filter(q=>q.s==="必修"&&(st.pastImg||!q.img)).length}問</span></button>
       <button class="mode" id="m-past-r"><b>ランダム20問</b><span>一般・臨床・必修から</span></button>
       <button class="mode" id="m-past-all"><b>全問を順番に</b><span>${PAST.filter(q=>st.pastImg||!q.img).length}問</span></button></div>
-      <div class="row"><label class="note"><input type="checkbox" id="past-img" ${st.pastImg?"checked":""}> 画像（別冊）が必要な問題も出す（${PAST.filter(q=>q.img).length}問）</label><button class="btn ghost" id="past-del">取り込んだ過去問を消す</button></div>`:
-    `<p class="note" style="font-size:.88rem">Claude が作った過去問データ（.json）を取り込むと、ここで解けます。過去問は公開しているアプリには入れず、このブラウザの中だけに保存します。</p>
+      <div class="row"><label class="note"><input type="checkbox" id="past-img" ${st.pastImg?"checked":""}> 画像（別冊）が必要な問題も出す（${PAST.filter(q=>q.img).length}問）</label>${PASTSRC==="import"?'<button class="btn ghost" id="past-del">取り込んだ過去問を消す</button>':""}</div>
+      <p class="note">${esc(PAST_CREDIT)}</p>`:
+    `<p class="note" style="font-size:.88rem">過去問を読み込んでいます…。表示されないときは、Claude が作った過去問データ（.json）を取り込んでください。</p>
       <label class="btn ghost" for="past-file" style="align-self:flex-start">過去問データを取り込む</label><input type="file" id="past-file" accept=".json,application/json" hidden>`}
     ${st.pastMsg?`<p class="note">${esc(st.pastMsg)}</p>`:""}
   </section>
@@ -295,6 +302,7 @@ function quizHTML(){
     ${q.case?`<p class="stem case">${esc(q.case)}</p>`:""}
     <p class="stem">${esc(q.q)}</p>
     ${q.img?`<div class="alert" style="color:var(--warn);border-color:var(--warn);background:none">この問題は別冊の画像${q.bessatsu?`（No.${esc(q.bessatsu.join("・"))}）`:""}を見て解く問題です。厚生労働省の「${q.blk}問題 別冊」PDFで確認してください。</div>`:""}
+    ${q.th?`<p class="note">表の列：${esc(q.th)}</p>`:""}
     ${q.num!=null?`<div class="row" style="justify-content:flex-start"><input type="text" id="numans" inputmode="numeric" ${done?"disabled":""} value="${done?esc(ans):""}" aria-label="答えの数値" style="width:8em"> <span>${esc(q.unit||"")}</span>${done?"":'<button class="btn" id="numgo">答える</button>'}</div>`:
     `<ul class="choices">${q.c.map((c,i)=>{let cls="",tag="";if(done){if(corr.includes(i)){cls="correct";tag="正解"}else if(ans.includes(i)){cls="wrong";tag=i===q.kinki?"禁忌":"不正解"}}else if(sel.includes(i))cls="sel";
       return `<li><button class="choice ${cls}" data-i="${i}" ${done?"disabled":""}><span class="k">${"abcde"[i]}</span><span>${esc(c)}</span><span class="tag">${tag}</span></button></li>`}).join("")}</ul>
@@ -387,7 +395,7 @@ function bind(){
   const ni=document.getElementById("numans");if(ni&&!ni.disabled){ni.focus();ni.addEventListener("keydown",e=>{if(e.key==="Enter"&&ni.value.trim()){e.preventDefault();answer(ni.value.trim())}})}
   on("past-file",null);const pf=document.getElementById("past-file");if(pf)pf.addEventListener("change",()=>importPast(pf.files&&pf.files[0]));
   on("m-past-h",()=>startPast(q=>q.s==="必修","過去問 必修"));on("m-past-r",()=>startPast(()=>true,"過去問 ランダム20問",20));on("m-past-all",()=>startPast(()=>true,"過去問 全問",0,true));
-  on("past-img",()=>{st.pastImg=!st.pastImg;save();render()});on("past-del",()=>{PAST=[];try{localStorage.removeItem(PKEY)}catch(e){}render()});
+  on("past-img",()=>{st.pastImg=!st.pastImg;save();render()});on("past-del",()=>{PAST=[];PASTSRC="";try{localStorage.removeItem(PKEY)}catch(e){}loadBuiltinPast();render()});
   const ex=document.getElementById("exam");if(ex)ex.addEventListener("change",()=>{st.exam=ex.value;save();render()});
 }
 document.addEventListener("keydown",e=>{
@@ -397,6 +405,7 @@ document.addEventListener("keydown",e=>{
 });
 function setNav(){document.querySelectorAll("nav button").forEach(b=>{if(b.dataset.view===view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")})}
 setView=function(v){view=v;setNav();render()};
+loadBuiltinPast();
 </script>
 <script>
 /* ===== 暗記ソング：分野 × 音楽 ===== */
@@ -1238,6 +1247,8 @@ async function buildOffline(){
     const meta=await (await fetch("snd/meta.json")).json();const names=Object.keys(meta.instruments),files={};
     for(let i=0;i<names.length;i++){say(`音源をまとめています… ${i+1}/${names.length}`);const b=new Uint8Array(await (await fetch("snd/"+names[i]+".mp3")).arrayBuffer());let s="";for(let j=0;j<b.length;j+=32768)s+=String.fromCharCode.apply(null,b.subarray(j,j+32768));files[names[i]]=btoa(s)}
     let voice="";if(CLIP.man){const vf={};const ids=Object.keys(CLIP.man.clips);for(let i=0;i<ids.length;i++){say(`人の声をまとめています… ${i+1}/${ids.length}`);const b=new Uint8Array(await (await fetch("voice/"+CLIP.man.clips[ids[i]])).arrayBuffer());let s="";for(let j=0;j<b.length;j+=32768)s+=String.fromCharCode.apply(null,b.subarray(j,j+32768));vf[ids[i]]=btoa(s)}voice=`window.EMBED_VOICE=${JSON.stringify({man:CLIP.man,files:vf}).replace(/</g,"\\u003c")};`}
+    let pastJs="";try{const pv=await (await fetch("data/kokushi119.json")).json();pastJs=`window.EMBED_PAST=${JSON.stringify(pv).replace(/</g,"\\u003c")};`}catch(e){}
+    voice+=pastJs;
     const inj=`<script>window.KOKUSHI_OFFLINE=1;window.KOKUSHI_PAGES=0;window.EMBED_SND=${JSON.stringify({meta,files}).replace(/</g,"\\u003c")};${voice}<\/script>`;
     html=html.replace(/<script>window\.KOKUSHI_PAGES=1;?<\/script>/,inj);
     saveBlob(new Blob([html],{type:"text/html"}),"kokushi-drill-offline.html");say("保存しました（約30MB）。保存したファイルをダブルクリックすると、インターネットなしで開けます。")
