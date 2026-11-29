@@ -152,6 +152,7 @@ async function init() {
   fillDiseaseSelect();
   bindSearch();
   window.addEventListener("hashchange", () => {
+    closeMissionCard();
     if (tour) endTour({ silent: true }); // ツアー中に国や地域を選んだらツアーを終えてそちらを表示する
     fromHash();
   });
@@ -161,6 +162,7 @@ async function init() {
     if (ctx) { toggleTourMenu(false); startTour(ctx.kind); } else toggleTourMenu();
   };
   $("#aqi-btn").onclick = () => { location.hash = state.aqiMode ? "" : "aqi"; };
+  initMissions();
   document.querySelectorAll("#mode button").forEach((b) => {
     b.onclick = () => { location.hash = b.dataset.mode === "air" ? "air" : ""; };
   });
@@ -213,6 +215,8 @@ function setLang(lang) {
   if (alertRunner() && alertEntries().length) saveAlerts(alertEntries()).catch(() => {});   // 通知の文言も切り替える
   applyStaticText();
   tourButtonLabel();
+  syncMissionBtn();
+  if (mis.open) openMissionCard(mis.open);
   buildRegionChips();
   showUpdated();
   fillCountryList();
@@ -299,6 +303,7 @@ function render() {
   graticule.attr("d", path);
   paths.attr("d", path);
   if (tour) drawTour();
+  drawMissions();
   if (air.layer) {
     // 拡大・縮小で中くらいの空港を出し入れするときだけ点を作り直す
     if (air.band !== zoomK >= 2.2) { air.band = zoomK >= 2.2; drawAirDots(); } else drawAir();
@@ -1039,6 +1044,119 @@ function vaccineSection(c) {
         `A guide only — needs vary with age, health, length of stay and area. See a travel clinic or doctor 4–8 weeks before you go.${vaccines.generated_at ? ` (from each site as of ${fmtDate(vaccines.generated_at)})` : ""}`))].filter(Boolean));
   })();
   return box;
+}
+
+/* ---------- 在外公館（大使館・総領事館・領事事務所・政府代表部）を地図に描き、押すとカードを出す ---------- */
+// data/missions.json は scripts/build_missions.py で作る（Wikidata の公館と、政府代表部は手で追加）
+const MISSION_KEY = "whm-missions";
+const MISSION_TYPES = {
+  embassy: { ja: "大使館", en: "Embassy", sym: "symbolSquare", size: 46, color: "#1f3a93" },
+  consulate_general: { ja: "総領事館", en: "Consulate-General", sym: "symbolDiamond", size: 44, color: "#0f7b6c" },
+  consulate: { ja: "領事館", en: "Consulate", sym: "symbolDiamond", size: 34, color: "#0f7b6c" },
+  consular_office: { ja: "領事事務所", en: "Consular office", sym: "symbolCircle", size: 30, color: "#5b6b7a" },
+  legation: { ja: "公使館", en: "Legation", sym: "symbolSquare", size: 36, color: "#1f3a93" },
+  permanent_mission: { ja: "政府代表部", en: "Permanent mission", sym: "symbolStar", size: 70, color: "#b7791f" },
+};
+const mis = { list: null, on: true, layer: null, open: null };
+
+async function initMissions() {
+  try { mis.on = localStorage.getItem(MISSION_KEY) !== "0"; } catch { /* 保存できない環境 */ }
+  const btn = $("#missions-btn");
+  btn.onclick = () => { mis.on = !mis.on; try { localStorage.setItem(MISSION_KEY, mis.on ? "1" : "0"); } catch { /* */ } if (!mis.on) closeMissionCard(); syncMissionBtn(); drawMissions(); };
+  syncMissionBtn();
+  const data = await loadJSON("data/missions.json").catch(() => null);
+  mis.list = (data?.missions || []).map((m) => ({ ...m, center: [m.lon, m.lat] }));
+  mis.layer = svg.append("g").attr("class", "mission-layer");
+  const g = mis.layer.selectAll("g").data(mis.list).join("g").attr("class", (m) => `mission ${m.type}`)
+    .on("click", (ev, m) => { ev.stopPropagation(); openMissionCard(m); })
+    .on("mouseenter", (ev, m) => { if (!matchMedia("(hover: none)").matches) { const tip = $("#tooltip"); tip.replaceChildren(el("strong", {}, L(m.ja, m.en)), el("div", { class: "muted" }, L(MISSION_TYPES[m.type].ja, MISSION_TYPES[m.type].en))); tip.hidden = false; const box = svg.node().parentNode.getBoundingClientRect(); tip.style.left = Math.min(ev.clientX - box.left + 14, box.width - 200) + "px"; tip.style.top = ev.clientY - box.top + 14 + "px"; } })
+    .on("mouseleave", () => { $("#tooltip").hidden = true; });
+  g.append("circle").attr("r", 11).attr("class", "mission-hit");   // 指で押しやすいよう、見えない大きめの的
+  g.append("path").attr("d", (m) => d3.symbol(d3[MISSION_TYPES[m.type].sym], MISSION_TYPES[m.type].size)())
+    .attr("fill", (m) => MISSION_TYPES[m.type].color);
+  drawMissions();
+}
+
+function syncMissionBtn() {
+  const btn = $("#missions-btn");
+  if (btn) btn.setAttribute("aria-pressed", String(mis.on));
+  // 凡例に印の意味を出す
+  let key = $("#mission-key");
+  if (!key) { key = el("div", { id: "mission-key", class: "mission-key" }); $(".legend").append(key); }
+  key.hidden = !mis.on;
+  const t = MISSION_TYPES;
+  key.replaceChildren(...[["■", t.embassy], ["◆", t.consulate_general], ["●", t.consular_office], ["★", t.permanent_mission]].map(([sym, x]) =>
+    el("span", {}, el("b", { style: `color:${x.color}` }, sym), " " + L(x.ja, x.en))));
+}
+
+function drawMissions() {
+  if (!mis.layer) return;
+  const show = mis.on && state.mode !== "air" && !tour;
+  mis.layer.attr("display", show ? null : "none");
+  if (!show) return;
+  const [lon, lat] = projection.rotate();
+  const k = Math.max(0.8, Math.min(1.6, zoomK * 0.7));
+  mis.layer.selectAll("g.mission")
+    .attr("display", (m) => (d3.geoDistance(m.center, [-lon, -lat]) < Math.PI / 2 - 0.03 ? null : "none"))
+    .attr("transform", (m) => { const [x, y] = projection(m.center); return `translate(${x},${y}) scale(${k})`; });
+  placeMissionCard();
+}
+
+const wikiUrl = (name, lang) => `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(name.replace(/ /g, "_"))}`;
+const MEDI_INDEX = "https://www.mofa.go.jp/mofaj/toko/medi/index.html";
+
+function openMissionCard(m) {
+  mis.open = m;
+  let card = $("#mission-card");
+  if (!card) { card = el("div", { id: "mission-card", class: "callout mission-card", role: "dialog" }); $(".map-wrap").append(card); }
+  const c = state.byA2.get(m.a2);
+  const t = MISSION_TYPES[m.type];
+  const city = L(m.city_ja || m.city_en, m.city_en || m.city_ja);
+  const medi = `https://www.google.com/search?q=${encodeURIComponent(`site:mofa.go.jp/mofaj/toko/medi 世界の医療事情 ${c ? c.ja : ""}`)}`;
+  const link = (href, text) => el("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
+  // ホームページが分からない公館は、その国の大使館のホームページを出す
+  const embSite = !m.site ? mis.list.find((x) => x.a2 === m.a2 && x.type === "embassy" && x.site)?.site : "";
+  card.replaceChildren(...[
+    el("button", { type: "button", class: "callout-close", "aria-label": L("閉じる", "Close"), onclick: closeMissionCard }, "×"),
+    el("div", { class: "mc-type", style: `color:${t.color}` }, L(t.ja, t.en)),
+    el("strong", {}, L(m.ja, m.en)),
+    el("div", { class: "muted" }, [city, c ? cname(c) : ""].filter(Boolean).join(L("・", ", "))),
+    el("div", { class: "mc-links" },
+      m.site ? link(m.site, L("🏛 ホームページ ↗", "🏛 Website ↗"))
+        : embSite ? link(embSite, L("🏛 大使館のホームページ ↗", "🏛 Embassy website ↗")) : null,
+      c ? link(wikiUrl(L(c.ja, c.en), L("ja", "en")), L(`📖 Wikipedia「${c.ja}」↗`, `📖 Wikipedia: ${c.en} ↗`)) : null,
+      m.type !== "embassy" && m.type !== "permanent_mission" && city ? link(wikiUrl(city, L("ja", "en")), L(`📖 Wikipedia「${city}」↗`, `📖 Wikipedia: ${city} ↗`)) : null,
+      c ? link(medi, L(`🩺 世界の医療事情（${c.ja}）↗`, `🩺 MOFA medical info: ${c.en} (Japanese) ↗`)) : null,
+      link(MEDI_INDEX, L("世界の医療事情・国の一覧 ↗", "MOFA medical info index ↗"))),
+    c ? el("button", { type: "button", class: "callout-tour", onclick: () => { closeMissionCard(); location.hash = m.a2; } }, L(`📰 ${cname(c)}のニュースを見る`, `📰 ${cname(c)} news`)) : null,
+    el("p", { class: "muted small mc-note" }, L("「世界の医療事情」は外務省のサイト内をその国名で検索した結果を開きます。", "The MOFA link searches the ministry's site for this country.")),
+  ].filter(Boolean));
+  card.hidden = false;
+  placeMissionCard();
+}
+
+function closeMissionCard() {
+  mis.open = null;
+  const card = $("#mission-card");
+  if (card) card.hidden = true;
+}
+
+function placeMissionCard() {
+  const card = $("#mission-card");
+  const m = mis.open;
+  if (!card || !m || card.hidden) return;
+  const [lon, lat] = projection.rotate();
+  if (d3.geoDistance(m.center, [-lon, -lat]) > Math.PI / 2 - 0.05) { card.style.visibility = "hidden"; return; }
+  card.style.visibility = "";
+  const [x, y] = projection(m.center);
+  const wrap = card.parentNode.getBoundingClientRect();
+  const below = y - card.offsetHeight - 16 < 4;
+  card.classList.toggle("below", below);
+  const half = card.offsetWidth / 2;
+  const left = Math.max(half + 6, Math.min(wrap.width - half - 6, x));
+  card.style.left = left + "px";
+  card.style.top = (below ? y + 14 : y - card.offsetHeight - 14) + "px";
+  card.style.setProperty("--tail", `${x - left + half}px`);
 }
 
 /* ---------- 旅行の見積もり（航空券・ホテルの検索サイトを開く。送られるのは空港コードと都市名だけ） ---------- */
