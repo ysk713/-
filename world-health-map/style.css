@@ -360,3 +360,6 @@ body[data-video="s"] .videos li:nth-child(n+3), body[data-video="m"] .videos li:
 .air-dates .air-field { grid-template-columns: 3.5em auto auto; justify-content: start; }
 .air-dates p { margin: 0; }
 .air-clear { font-size: 12.5px; }
+.travel-block { display: grid; gap: 8px; margin: 8px 0; }
+.travel-row { display: grid; gap: 4px; }
+.travel-label { font-size: 12px; color: var(--muted); }

@@ -868,7 +868,7 @@ function showAirPanel() {
         el("dt", {}, L("直行便の飛行時間の目安", "Typical nonstop flight time")), el("dd", {}, hm)),
       el("p", { class: "muted" }, L("距離と時間は地図上の計算による目安です。実際の便の有無・経由地・時刻・運賃は、下の検索サイトで確かめてください。",
         "Distance and time are estimates from the map. Check the sites below for actual flights, connections, times and fares.")),
-      el("div", { class: "links" }, travelLinks({ from: f, to: t, city: air.to.city || air.to.en, dep: air.dep, ret: air.ret })),
+      travelBlock({ from: f, to: t, city: air.to.city || air.to.en, dep: air.dep, ret: air.ret }),
       el("div", { class: "tour-controls" },
         el("button", { type: "button", class: "chip", onclick: () => { [air.from, air.to] = [air.to, air.from]; updateAirHash(); } }, L("⇄ 出発と到着を入れ替える", "⇄ Swap")),
         el("button", { type: "button", class: "chip quiet", onclick: () => { air.from = air.to = null; updateAirHash(); } }, L("選び直す", "Clear"))));
@@ -1028,7 +1028,8 @@ function vaccineSection(c) {
 const TRIP_FROM = "NRT";   // 出発は東京（成田）
 const extLink = (href, text) => el("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
 // dep・ret は "YYYY-MM-DD"（空なら日付なしで検索。ret が空なら片道）
-function travelLinks({ from, to, city, dep = "", ret = "" }, { flights = ["google", "expedia", "skyscanner"], hotels = true, map = false } = {}) {
+const FLIGHT_SITES = ["google", "skyscanner", "expedia", "kayak", "tripcom", "momondo", "cheapflights"];
+function travelLinks({ from, to, city, dep = "", ret = "" }, { flights = FLIGHT_SITES, hotels = true, map = false } = {}) {
   const out = [];
   const exp = L("https://www.expedia.co.jp", "https://www.expedia.com");
   const ymd = (d) => d.replace(/-/g, "").slice(2);                       // 261210（スカイスキャナー）
@@ -1044,6 +1045,17 @@ function travelLinks({ from, to, city, dep = "", ret = "" }, { flights = ["googl
       out.push(extLink(`${exp}/Flights-Search?trip=${oneWay ? "oneway" : "roundtrip"}&leg1=${leg(from, to, dep)}${oneWay ? "" : `&leg2=${leg(to, from, ret)}`}&passengers=adults:1`, L("✈ Expedia 航空券", "✈ Expedia flights")));
     }
     if (flights.includes("skyscanner")) out.push(extLink(`https://www.skyscanner.${L("jp", "net")}/transport/flights/${from.toLowerCase()}/${to.toLowerCase()}/${dep ? `${ymd(dep)}/${ret ? `${ymd(ret)}/` : ""}` : ""}`, L("✈ スカイスキャナー", "✈ Skyscanner")));
+    // KAYAK の仲間（KAYAK・momondo・Cheapflights）は /NRT-NBO/行きの日/帰りの日 の形
+    const kayakPath = `${from}-${to}${dep ? `/${dep}${ret ? `/${ret}` : ""}` : ""}`;
+    if (flights.includes("kayak")) out.push(extLink(`https://www.${L("kayak.co.jp", "kayak.com")}/flights/${kayakPath}`, "✈ KAYAK"));
+    if (flights.includes("tripcom")) {
+      const q = new URLSearchParams({ dcity: from.toLowerCase(), acity: to.toLowerCase(), triptype: dep && !ret ? "ow" : "rt", class: "y", quantity: "1" });
+      if (dep) q.set("ddate", dep);
+      if (ret) q.set("rdate", ret);
+      out.push(extLink(`https://${L("jp", "www")}.trip.com/flights/showfarefirst?${q}`, "✈ Trip.com"));
+    }
+    if (flights.includes("momondo")) out.push(extLink(`https://www.momondo.${L("co.jp", "com")}/flight-search/${kayakPath}`, "✈ momondo"));
+    if (flights.includes("cheapflights")) out.push(extLink(`https://www.cheapflights.com/flight-search/${kayakPath}`, "✈ Cheapflights"));
   }
   if (hotels && city) {
     // ホテルは到着日から帰る日まで（帰りがなければ1泊）
@@ -1052,9 +1064,19 @@ function travelLinks({ from, to, city, dep = "", ret = "" }, { flights = ["googl
     const ex = dep ? `&startDate=${dep}&endDate=${out2}` : "";
     out.push(extLink(`https://www.booking.com/searchresults.${L("ja", "en-gb")}.html?ss=${encodeURIComponent(city)}${bk}`, L(`🏨 Booking.com（${city}のホテル）`, `🏨 Booking.com (hotels in ${city})`)));
     out.push(extLink(`${exp}/Hotel-Search?destination=${encodeURIComponent(city)}${ex}`, L("🏨 Expedia ホテル", "🏨 Expedia hotels")));
+    out.push(extLink(`https://${L("jp", "www")}.hotels.com/Hotel-Search?destination=${encodeURIComponent(city)}${ex}`, "🏨 Hotels.com"));
   }
   if (map && city) out.push(extLink(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(city)}`, L("📍 Google マップ", "📍 Google Maps")));
   return out;
+}
+
+// 航空券とホテル・地図を分けて2段に並べる
+function travelBlock(args, opts) {
+  const links = travelLinks(args, opts);
+  const fl = links.filter((a) => a.textContent.startsWith("✈")), other = links.filter((a) => !a.textContent.startsWith("✈"));
+  return el("div", { class: "travel-block" },
+    fl.length ? el("div", { class: "travel-row" }, el("span", { class: "travel-label" }, L("航空券", "Flights")), el("div", { class: "links" }, fl)) : null,
+    other.length ? el("div", { class: "travel-row" }, el("span", { class: "travel-label" }, L("ホテル・地図", "Hotels & map")), el("div", { class: "links" }, other)) : null);
 }
 
 // 国の画面の「旅行の見積もり」: 首都の玄関口の空港までの航空券と、首都のホテル
@@ -1072,7 +1094,7 @@ function tripSection(c) {
         ? L(`東京（成田）→ ${airportName(ap)}（${ap.iata}）の往復と、${home ? L(home.ja, home.en) : cname(c)}のホテルを検索サイトで開きます。`,
           `Round trip Tokyo (NRT) → ${airportName(ap)} (${ap.iata}), and hotels in ${city}, on booking sites.`)
         : L(`${home ? L(home.ja, home.en) : cname(c)}のホテルを検索サイトで開きます。`, `Hotels in ${city} on booking sites.`)),
-      el("div", { class: "links" }, travelLinks({ from: TRIP_FROM, to: ap?.iata, city }, { map: true })),
+      travelBlock({ from: TRIP_FROM, to: ap?.iata, city }, { map: true }),
       el("p", { class: "muted small" }, L("料金・空席は各サイトで確かめてください。検索サイトに送られるのは空港コードと都市名だけです。",
         "Check prices and availability on each site. Only airport codes and the city name are sent.")));
   })();
