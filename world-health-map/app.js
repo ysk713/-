@@ -854,7 +854,8 @@ function showAirPanel() {
         "Distance and time are estimates from the map. Check the sites below for actual flights, connections, times and fares.")),
       el("div", { class: "links" },
         el("a", { href: `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${f} to ${t}`)}&hl=${L("ja", "en")}`, target: "_blank", rel: "noopener noreferrer" }, L("Google フライトで便を探す", "Search on Google Flights")),
-        el("a", { href: `https://www.skyscanner.${L("jp", "net")}/transport/flights/${f.toLowerCase()}/${t.toLowerCase()}/`, target: "_blank", rel: "noopener noreferrer" }, L("スカイスキャナーで探す", "Search on Skyscanner"))),
+        el("a", { href: `https://www.skyscanner.${L("jp", "net")}/transport/flights/${f.toLowerCase()}/${t.toLowerCase()}/`, target: "_blank", rel: "noopener noreferrer" }, L("スカイスキャナーで探す", "Search on Skyscanner")),
+        ...travelLinks({ from: f, to: t, city: air.to.city || air.to.en }, { flights: ["expedia"], hotels: true })),
       el("div", { class: "tour-controls" },
         el("button", { type: "button", class: "chip", onclick: () => { [air.from, air.to] = [air.to, air.from]; updateAirHash(); } }, L("⇄ 出発と到着を入れ替える", "⇄ Swap")),
         el("button", { type: "button", class: "chip quiet", onclick: () => { air.from = air.to = null; updateAirHash(); } }, L("選び直す", "Clear"))));
@@ -953,6 +954,47 @@ function videoSizeControl() {
         document.querySelectorAll(".video-size").forEach((g) => g.querySelectorAll("button").forEach((b, i) =>
           b.setAttribute("aria-pressed", String(VIDEO_SIZES[i][0] === k))));
       } }, L(ja, en))));
+}
+
+/* ---------- 旅行の見積もり（航空券・ホテルの検索サイトを開く。送られるのは空港コードと都市名だけ） ---------- */
+const TRIP_FROM = "NRT";   // 出発は東京（成田）
+const extLink = (href, text) => el("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
+function travelLinks({ from, to, city }, { flights = ["google", "expedia", "skyscanner"], hotels = true, map = false } = {}) {
+  const out = [];
+  const exp = L("https://www.expedia.co.jp", "https://www.expedia.com");
+  if (to) {
+    if (flights.includes("google")) out.push(extLink(`https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${from} to ${to}`)}&hl=${L("ja", "en")}`, L("✈ Google フライト", "✈ Google Flights")));
+    if (flights.includes("expedia")) out.push(extLink(`${exp}/Flights-Search?trip=roundtrip&leg1=${encodeURIComponent(`from:${from},to:${to}`)}&leg2=${encodeURIComponent(`from:${to},to:${from}`)}`, L("✈ Expedia 航空券", "✈ Expedia flights")));
+    if (flights.includes("skyscanner")) out.push(extLink(`https://www.skyscanner.${L("jp", "net")}/transport/flights/${from.toLowerCase()}/${to.toLowerCase()}/`, L("✈ スカイスキャナー", "✈ Skyscanner")));
+  }
+  if (hotels && city) {
+    out.push(extLink(`https://www.booking.com/searchresults.${L("ja", "en-gb")}.html?ss=${encodeURIComponent(city)}`, L(`🏨 Booking.com（${city}のホテル）`, `🏨 Booking.com (hotels in ${city})`)));
+    out.push(extLink(`${exp}/Hotel-Search?destination=${encodeURIComponent(city)}`, L("🏨 Expedia ホテル", "🏨 Expedia hotels")));
+  }
+  if (map && city) out.push(extLink(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(city)}`, L("📍 Google マップ", "📍 Google Maps")));
+  return out;
+}
+
+// 国の画面の「旅行の見積もり」: 首都の玄関口の空港までの航空券と、首都のホテル
+function tripSection(c) {
+  const box = el("div", { class: "trip-box" }, el("h3", {}, L("🧳 旅行の見積もり", "🧳 Plan a trip")));
+  (async () => {
+    await loadAirports();
+    const gaz = await loadJSON(`data/places/${c.a2}.json`).catch(() => null);
+    const home = gaz && (gaz.places.find((p) => p.id === gaz.home) || gaz.places[0]);
+    const ap = airports?.[c.a2];
+    const city = home?.en || c.en;
+    if (c.a2 === "JP" || (!ap && !city)) { box.remove(); return; }
+    box.append(
+      el("p", { class: "muted" }, ap
+        ? L(`東京（成田）→ ${airportName(ap)}（${ap.iata}）の往復と、${home ? L(home.ja, home.en) : cname(c)}のホテルを検索サイトで開きます。`,
+          `Round trip Tokyo (NRT) → ${airportName(ap)} (${ap.iata}), and hotels in ${city}, on booking sites.`)
+        : L(`${home ? L(home.ja, home.en) : cname(c)}のホテルを検索サイトで開きます。`, `Hotels in ${city} on booking sites.`)),
+      el("div", { class: "links" }, travelLinks({ from: TRIP_FROM, to: ap?.iata, city }, { map: true })),
+      el("p", { class: "muted small" }, L("料金・空席は各サイトで確かめてください。検索サイトに送られるのは空港コードと都市名だけです。",
+        "Check prices and availability on each site. Only airport codes and the city name are sent.")));
+  })();
+  return box;
 }
 
 /* ---------- 空気の質（AQI）: 地図の色分けは毎朝の首都の値、国の画面ではその時点の主な都市の値 ---------- */
@@ -2139,6 +2181,7 @@ async function showCountry(a2) {
     // ニュースの種類はフィードのいちばん上（動画の上）に置く
     typeChips(),
     aqiSection(c),
+    tripSection(c),
     el("p", { class: "muted" }, L("読み込み中…", "Loading…")),
   );
   panel.scrollTop = 0;
