@@ -451,3 +451,8 @@ button, a, select, input, label, .chip { touch-action: manipulation; }
 .place-picker button:disabled { opacity: .5; }
 .alert-box { max-width: 100%; box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; }
 .place-picker select { min-width: 0; flex: 1 1 160px; width: 100%; }
+/* 吹き出しの中の通知の登録 */
+.callout .alert-ctl { margin-top: 6px; display: grid; gap: 6px; }
+.callout .alert-ctl .chip.alert { width: 100%; white-space: normal; }
+.callout .alert-ctl select { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
+.callout .alert-ctl .chip.alert-country { justify-self: start; }

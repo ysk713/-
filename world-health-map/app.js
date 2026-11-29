@@ -424,6 +424,8 @@ function fillCallout() {
       `${per(countOf(c), "", "article", "articles").trim()} · ${per(info?.videos || 0, "", "video", "videos").trim()}`)),
     NO_DOMESTIC_TOUR.has(c.a2) ? null : el("button", { type: "button", class: "callout-tour", onclick: () => startTour(c.a2) },
       L("🧭 国内ツアーを始める", "🧭 Start a tour of this country")),
+    // アプリ版: このカードから通知の登録（国・都市）ができる
+    alertButton(c.a2, { compact: true }),
     // スマホではニュースが地図の下にあるので、そこまで送るボタンを出す
     narrow() ? el("button", { type: "button", class: "callout-news", onclick: () => $("#panel").scrollIntoView({ behavior: "smooth", block: "start" }) },
       L("📰 ニュースと動画を見る ↓", "📰 Read the news & videos ↓")) : null].filter(Boolean));
@@ -446,7 +448,9 @@ function placeCallout() {
   const half = box.offsetWidth / 2;
   const left = Math.max(half + 6, Math.min(wrap.width - half - 6, x));
   box.style.left = left + "px";
-  box.style.top = (below ? y + 14 : y - box.offsetHeight - 14) + "px";
+  // 地図の枠からはみ出さないよう、上下の位置をおさめる
+  const top = below ? y + 14 : y - box.offsetHeight - 14;
+  box.style.top = Math.max(4, Math.min(wrap.height - box.offsetHeight - 4, top)) + "px";
   box.style.setProperty("--tail", `${x - left + half}px`);
 }
 
@@ -2629,23 +2633,28 @@ async function bigCities(a2) {
       aliases: [...new Set([p.ja, p.en, ...(p.aliases_ja || []), ...(p.aliases_en || [])])].filter((x) => x && x.length > 1) }));
 }
 
-function alertButton(a2) {
+function alertButton(a2, { compact = false } = {}) {
   if (!alertRunner()) return null;
   const list = alertEntries();
   const on = list.some((e) => !e.city && e.a2 === a2);
   const wrap = el("div", { class: "alert-ctl" },
     el("button", { type: "button", class: "chip alert" + (on ? " on" : ""), "aria-pressed": String(on), onclick: () => toggleAlert(a2) },
-      on ? L("🔔 通知を受け取り中（押すと止める）", "🔔 Alerts on (tap to stop)") : L("🔔 この国の感染症ニュースを通知", "🔔 Alert me about outbreaks here")));
+      compact ? (on ? L("🔔 通知に登録済み（押すと外す）", "🔔 Registered (tap to remove)") : L("🔔 通知に登録", "🔔 Register for alerts"))
+        : on ? L("🔔 通知を受け取り中（押すと止める）", "🔔 Alerts on (tap to stop)") : L("🔔 この国の感染症ニュースを通知", "🔔 Alert me about outbreaks here")));
   // 大都市も登録できる（その都市の名前が出たニュースを知らせる）
   bigCities(a2).then((cities) => {
     if (!cities.length) return;
     const mine = list.filter((e) => e.city && e.a2 === a2);
+    const isMine = (c) => mine.some((e) => e.city.id === c.id);
+    // 吹き出しでは場所をとらないよう、登録済みの都市も同じ一覧に「✓」を付けて並べる（選ぶと外す）
     const sel = el("select", { class: "alert-city", "aria-label": L("都市を登録", "Register a city") },
-      el("option", { value: "" }, L("＋ 都市も登録…", "+ Add a city…")),
-      ...cities.filter((c) => !mine.some((e) => e.city.id === c.id)).map((c) => el("option", { value: c.id }, L(c.ja, c.en))));
-    sel.onchange = () => { const c = cities.find((x) => x.id === sel.value); if (c) toggleEntry({ a2, city: c }); };
-    wrap.append(sel, ...mine.map((e) => el("span", { class: "chip alert-country on-city" }, "🔔 " + L(e.city.ja, e.city.en),
-      el("button", { type: "button", class: "alert-remove", "aria-label": L("登録をやめる", "Remove"), onclick: () => toggleEntry(e) }, "×"))));
+      el("option", { value: "" }, compact && mine.length ? L(`🏙 都市（登録 ${mine.length}）…`, `🏙 Cities (${mine.length} registered)…`) : L("＋ 都市も登録…", "+ Add a city…")),
+      ...cities.filter((c) => compact || !isMine(c)).map((c) => el("option", { value: c.id },
+        isMine(c) ? L(`✓ ${c.ja}（選ぶと外す）`, `✓ ${c.en} (select to remove)`) : L(c.ja, c.en))));
+    sel.onchange = () => { const c = cities.find((x) => x.id === sel.value); if (c) toggleEntry(mine.find((e) => e.city.id === c.id) || { a2, city: c }); };
+    wrap.append(sel, ...(compact ? [] : mine.map((e) => el("span", { class: "chip alert-country on-city" }, "🔔 " + L(e.city.ja, e.city.en),
+      el("button", { type: "button", class: "alert-remove", "aria-label": L("登録をやめる", "Remove"), onclick: () => toggleEntry(e) }, "×")))));
+    if (compact) placeCallout();   // 一覧が入って吹き出しが大きくなったので置き直す
   });
   return wrap;
 }
