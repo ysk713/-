@@ -11,7 +11,7 @@ from pypdf import PdfReader, PdfWriter
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sample"))
 from make_sample import kou_text, make_real_pdf, make_zip  # noqa: E402
 
-PASSWORD = "imukanmd"
+PASSWORD = "kakuu-test-pass-2026"   # テスト用の架空のパスワード（本物のパスワードはコードに書かない）
 
 # 公館の表記, 医務官, (職員, 家族, その他, 計), 乙表の病名と件数, 丙表
 REPORTS = {

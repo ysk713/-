@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 外部への送信を仕組みで止める：読み込み・通信はこのアプリの中（同じ場所）だけ。月報はPCの外に出ない -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; media-src 'self' data: blob:; frame-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'; manifest-src 'self'">
   <title>月報くん（医務官月報 取りまとめ）</title>
   <meta name="description" content="在外公館の医務官月報（甲表・乙表・丙表）を読み込み、集計・世界地図・公館別サマリー・PDFレポートを作成します。データはブラウザ内だけで処理されます。">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#1f3864">
-  <link rel="stylesheet" href="style.css?v=352">
+  <link rel="stylesheet" href="style.css?v=353">
 </head>
 <body>
   <header class="topbar">
@@ -23,7 +25,7 @@
       <button class="demo-btn" id="demoBtn" data-demo-start title="架空の公館による12か月分のデモを表示します（保存済みのデータはそのまま）">▶ デモを見る</button>
       <button class="demo-btn exit" id="demoExitBtn" data-demo-exit hidden>■ デモを終える</button>
       <button class="tut-btn" id="tutBtn" title="月報を取り込むまでの手順を、図で順に説明します">📘 使い方</button>
-      <button class="bug-btn" id="bugBtn" title="不具合をメールで知らせます（宛先：yusuke.hoshino@mofa.go.jp。月報の内容・個人情報は入れません）">🐞 不具合報告</button>
+      <button class="bug-btn" id="bugBtn" title="不具合をメールで知らせます（月報の内容・個人情報は入れません。宛先は設定で入れられます）">🐞 不具合報告</button>
       <button class="backup-btn" id="backupTop" data-backup-now title="データを暗号化してファイルに書き出します（医務官のみがアクセスできるフォルダに保存してください）">💾 バックアップ</button>
       <label class="month-pick">対象月
         <select id="month"></select>
@@ -114,11 +116,11 @@
   <script src="lib/xlsx.full.min.js"></script>
   <script src="lib/plotly.min.js"></script>
   <script src="lib/html2canvas.min.js"></script>
-  <script src="securepdf.js?v=352"></script>
-  <script src="docx.js?v=352"></script>
-  <script src="music.js?v=352"></script>
-  <script src="data.js?v=352"></script>
-  <script src="rosters.enc.js?v=352"></script>
-  <script src="app.js?v=352"></script>
+  <script src="securepdf.js?v=353"></script>
+  <script src="docx.js?v=353"></script>
+  <script src="music.js?v=353"></script>
+  <script src="data.js?v=353"></script>
+  <script src="rosters.enc.js?v=353"></script>
+  <script src="app.js?v=353"></script>
 </body>
 </html>

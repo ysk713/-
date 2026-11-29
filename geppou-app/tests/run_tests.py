@@ -78,8 +78,12 @@ class App:
         self.base = base
         self.external = []
         self.errors = []
-        self.ctx = browser.new_context(viewport={"width": 1300, "height": 900}, service_workers="block", accept_downloads=True)
+        # テストの道具（Playwright の wait_for_function）は文字列を JavaScript として評価するので、CSP を外して動かす（CSP そのものは t_security_basics で確かめる）
+        self.ctx = browser.new_context(viewport={"width": 1300, "height": 900}, service_workers="block", accept_downloads=True, bypass_csp=True)
         self.ctx.route("**/*", self._route)
+        # 月報のPDF・バックアップのパスワードは、利用者が最初に入れてこのPCに覚える（テストでは架空のパスワードを覚えた状態から始める）
+        if not getattr(self, "no_pass", False):
+            self.ctx.add_init_script(f"try {{ if (!sessionStorage.getItem('geppou.passInit')) {{ localStorage.setItem('geppou.pdfpass', {fixtures.PASSWORD!r}); sessionStorage.setItem('geppou.passInit', '1'); }} }} catch (e) {{}}")
         self.page = self.ctx.new_page()
         self.page.on("pageerror", lambda e: self.errors.append(str(e) + (" @ " + (e.stack or "").split("\n")[1].strip() if getattr(e, "stack", None) and len((e.stack or "").split("\n")) > 1 else "")))
         self.open(query)
@@ -550,7 +554,7 @@ def t_import(app):
             ok(any("合計が一致しません" in w for w in d["w"]), f"{f}: 合計不一致の警告が出ない {d['w']}")
         else:
             eq(d["w"], [], f"{f} の警告")
-    eq(drafts["フィリピン_202608_月報.pdf"]["post"], "フィリピン", "パスワード付きPDF（imukanmd）が開ける")
+    eq(drafts["フィリピン_202608_月報.pdf"]["post"], "フィリピン", "パスワード付きPDF（覚えたパスワード）が開ける")
     eq(drafts["2026年8月_ウガンダ.docx"]["month"], "2026-08", "Wordの対象月")
     eq(app.js("Object.keys(state.reports).sort()"),
        ["2026-07|ウガンダ", "2026-07|ケニア", "2026-07|タイ", "2026-08|ウガンダ", "2026-08|ケニア", "2026-08|フィリピン"], "保存された月報")
@@ -995,7 +999,7 @@ def t_ai_classify(app):
     eq(app.js("[classify('ナゾ熱'), groupOf('ほげほげ症')]"), ["感染症及び寄生虫症", "ほげ症候群"], "保存した分類・まとめ")
     app.js("delete state.overrides['ほげほげ症']; delete state.overrides['ナゾ熱']; delete state.groups['ほげほげ症']; for (const k of ['2026-07|ケニア']) state.reports[k].diseases = state.reports[k].diseases.filter(d => !['ほげほげ症','ナゾ熱'].includes(d.name)); clearCaches();")
     app.tab("import")
-    ok("imukanmd" not in app.js("document.querySelector('main').innerText"), "取り込み画面にパスワードが出ている")
+    ok(fixtures.PASSWORD not in app.js("document.querySelector('main').innerText"), "取り込み画面にパスワードが出ている")
 
 
 @test("AIでまとめる：病名の一覧を書き出し、AIの回答（病名⇥まとめ先）を読み込んで保存できる")
@@ -1062,7 +1066,7 @@ def t_disease_csv(app):
 
 @test("Edge で開いたとき（データがない）は、Chrome のタブで開くよう案内する")
 def t_edge_bar(browser, base):
-    ctx = browser.new_context(service_workers="block", user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0")
+    ctx = browser.new_context(bypass_csp=True, service_workers="block", user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0")
     try:
         pg = ctx.new_page()
         pg.goto(f"{base}/geppou/")
@@ -1544,7 +1548,12 @@ def t_bug_report(app):
         ok(w in body, f"本文に「{w}」がない")
     names = {o for _, o, *_ in fixtures.REPORTS.values()} | {n for _, n, _ in fixtures.ROSTER if n}
     ok(not any(nm in body or nm.replace(" ", "") in body for nm in names), "本文に氏名が入っている")
-    ok(app.js("BUG_TO") == "yusuke.hoshino@mofa.go.jp", "宛先")
+    # 宛先は公開ページに書かない（設定で入れた宛先をこのPCに覚える）
+    eq(app.js("BUG_TO()"), "", "宛先の初期値")
+    ok("@" not in app.page.get_attribute("#bugBtn", "title"), "ボタンの説明にメールアドレス")
+    app.js("(savePref('bugTo', 'kakuu@example.jp'), 0)")
+    eq(app.js("BUG_TO()"), "kakuu@example.jp", "設定した宛先")
+    app.js("(savePref('bugTo', ''), 0)")
 
 
 @test("使い方（チュートリアル）：同期→フォルダ→ドラッグ＆ドロップ→保存の順に説明し、画面の場所を光らせる")
@@ -1558,7 +1567,7 @@ def t_tutorial(app):
     ok("同期" in titles[0] and "エクスプローラ" in titles[1] and "ドラッグ" in titles[3] and "保存" in titles[4], f"手順の順番: {titles}")
     ok(not app.js("document.querySelector('#tut').open"), "おわりで閉じない")
     body = app.js("TUT_STEPS.map(s => s.html).join(' ')")
-    ok("imukanmd" not in body and "iims" not in body.lower() and "http" not in body, "公開のページに組織内の情報（パスワード・サーバー名・アドレス）が入っている")
+    ok(fixtures.PASSWORD not in body and "iims" not in body.lower() and "http" not in body, "公開のページに組織内の情報（パスワード・サーバー名・アドレス）が入っている")
     app.tab("settings"); app.page.click("#setTut"); app.page.click('[data-tut="3"]'); app.page.click("#tutShow")
     ok(app.js("page") == "import" and app.js("document.querySelector('#drop').classList.contains('tut-hl')"), "ドラッグの場所が光らない")
     app.page.click("#tutBack")
@@ -2267,6 +2276,56 @@ def t_missions_circuit(app):
     app.page.wait_for_selector("#ctTable")
     app.page.fill("#ctFilter", "チェコ")
     eq(app.js("[...document.querySelectorAll('#ctTable tbody tr')].filter(tr => !tr.hidden).map(tr => tr.children[1].textContent)"), ["フランス"], "別表の絞り込み")
+
+
+@test("守り：外部への送信を CSP で止める・パスワードとメールアドレスを公開コードに書かない・パスワードは利用者が入れてこのPCに覚える")
+def t_security_basics(browser, base):
+    # CSP を効かせたままのブラウザで確かめる
+    ctx = browser.new_context(service_workers="block")
+    ext = []
+    ctx.route("**/*", lambda r: (ext.append(r.request.url), r.abort()) if urlparse(r.request.url).netloc not in ("", urlparse(base).netloc) and urlparse(r.request.url).scheme in ("http", "https") else r.continue_())
+    pg = ctx.new_page(); errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto(f"{base}/geppou/?demo=1"); pg.wait_for_timeout(3000)
+    try:
+        ok(pg.evaluate("window.appReady === true && demoMode"), f"CSP があるとアプリが動かない: {errs}")
+        for t in ["dashboard", "map", "stats", "report", "junkai", "settings"]:
+            pg.evaluate(f"goPage('{t}')"); pg.wait_for_timeout(700)
+        eq(errs, [], "CSP があるときの画面のエラー")
+        r = pg.evaluate("async () => { let v = null; document.addEventListener('securitypolicyviolation', (e) => (v = e.violatedDirective), { once: true }); try { await fetch('https://example.com/x'); } catch (e) {} await new Promise(r => setTimeout(r, 300)); return v; }")
+        ok(r and r.startswith("connect-src"), f"外部への通信が CSP で止まらない: {r}")
+        eq(ext, [], "外部への通信が CSP の前に出た")
+    finally:
+        ctx.close()
+    app = App(browser, base, "")
+    try:
+        csp = app.js("(document.querySelector('meta[http-equiv=\"Content-Security-Policy\"]') || {}).content || ''")
+        ok("connect-src 'self'" in csp and "default-src 'self'" in csp and "object-src 'none'" in csp, f"CSP: {csp}")
+        src = app.page.evaluate("async () => (await (await fetch('app.js')).text()) + (await (await fetch('index.html')).text())")
+        ok("@mofa.go.jp" not in src and "PDF_PASSWORD" not in src and "IMPORT_PDF_PASSWORD" not in src, "公開コードにパスワード・メールアドレス")
+        eq(app.js("savedPass()"), fixtures.PASSWORD, "テストでは覚えたパスワードから始める")
+    finally:
+        app.close()
+    # パスワードを覚えていないPC：パスワード付きのPDFを開くと、アプリの中の欄で聞く。2回違えばそのファイルは飛ばす。正しければ覚える
+    class NoPass(App):
+        no_pass = True
+    b = NoPass(browser, base, "")
+    try:
+        ok(not b.js("savedPass()"), "覚えていないはず")
+        folder = tempfile.mkdtemp(prefix="geppou_pw_")
+        enc = [f for f, fm in fixtures.FORMATS.items() if fm == "enc"][0]
+        path = os.path.join(folder, enc); fixtures.make_real_pdf(fixtures.pages_of(enc), path); fixtures.encrypt_pdf(path, fixtures.PASSWORD)
+        b.tab("import"); b.page.check('input[name="mmode"][value="auto"]')
+        b.page.set_input_files("#files", [path]); b.page.click("#start")
+        b.page.wait_for_selector(".askpw"); b.page.fill("#askPwIn", "ちがうパスワード"); b.page.click(".askpw .askok")
+        b.page.wait_for_function("document.querySelector('.askpw .askmsg') && document.querySelector('.askpw .askmsg').textContent.includes('違います')", timeout=20000)
+        b.page.fill("#askPwIn", fixtures.PASSWORD); b.page.click(".askpw .askok")
+        b.page.wait_for_function("!importBusy && drafts.length === 1", timeout=60000)
+        ok(b.js("!!drafts[0].post"), "正しいパスワードで読めない")
+        eq(b.js("savedPass()"), fixtures.PASSWORD, "入れたパスワードを覚えない")
+        eq(b.external, [], "外部に通信した")
+    finally:
+        b.close()
 
 
 @test("開いた直後から上のタブが絵で出る：index.html のタブに色のタイルの絵が入っていて、アプリが付ける絵と同じ（sync_tabs.py）")
@@ -2991,8 +3050,18 @@ def t_backup(app):
         return [JSON.stringify(back) === JSON.stringify(state), txt]; }""")
     ok(same, "復号した内容が元と違う")
     ok("架空" not in enc and "ケニア" not in enc, "バックアップの中身が平文で読める")
-    msg = app.js("decryptBackup(JSON.stringify({format:'geppou-backup-encrypted', salt:'AAAA', iv:'AAAA', data:'AAAA'})).then(() => '', e => e.message)")
-    ok("復号できません" in msg, "壊れたバックアップでエラーにならない")
+    # 壊れた（または別のパスワードの）バックアップ：覚えたパスワードで開けなければ、アプリの中の欄で聞く。2回違えば「復号できません」、キャンセルで取りやめ
+    bad = "JSON.stringify({format:'geppou-backup-encrypted', salt:'AAAA', iv:'AAAA', data:'AAAA'})"
+    app.js(f"(window._bk = decryptBackup({bad}).then(() => '', e => e.message), 0)")
+    for _ in range(2):
+        app.page.wait_for_selector(".askpw"); app.page.fill("#askPwIn", "ちがう"); app.page.click(".askpw .askok"); app.page.wait_for_timeout(200)
+    ok("復号できません" in app.js("window._bk"), "壊れたバックアップでエラーにならない")
+    app.js(f"(window._bk = decryptBackup({bad}).then(() => '', e => e.message), 0)")
+    app.page.wait_for_selector(".askpw"); app.page.click(".askpw .askno")
+    ok("取りやめ" in app.js("window._bk"), "キャンセルで取りやめにならない")
+    # 自動のバックアップは、パスワードを覚えていなければ聞かずに見送る
+    r = app.js("(async () => { const keep = savedPass(); rememberPass(''); try { await encryptBackup(state, false); return 'made'; } catch (e) { return e.noPass ? 'skip' : e.message; } finally { rememberPass(keep); } })()")
+    eq(r, "skip", "パスワードがないときの自動バックアップ")
 
 
 # ----------------------------------------------------------------------- デモ・通信
