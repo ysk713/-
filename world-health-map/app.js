@@ -2475,16 +2475,18 @@ const ALERT_KEY = "whm-alert";
 const RUNNER_LABEL = "io.github.ysk713.worldhealthmap.newscheck";
 // iPhone の部品（Capacitor のプラグイン）を呼び出す。lib/capacitor.js の registerPlugin で、iPhone 側にあるものだけ使う
 const capCache = {};
+const KNOWN_NATIVE_PLUGINS = new Set(["CapacitorBackgroundRunner", "Geolocation", "Share"]);   // アプリに組み込んだ部品
 function capPlugin(name) {
   const cap = window.Capacitor;
   if (!cap) return null;
   if (cap.Plugins?.[name]) return cap.Plugins[name];
   if (cap.registerPlugin && cap.isPluginAvailable?.(name)) return (capCache[name] ??= cap.registerPlugin(name));
   // アプリ版なのに部品の一覧が届いていないときも、iPhone 側の部品を呼び出せるようにする
-  if (NATIVE && cap.registerPlugin && cap.isNativePlatform?.()) return (capCache[name] ??= cap.registerPlugin(name));
+  if (NATIVE && cap.registerPlugin && cap.isNativePlatform?.() && KNOWN_NATIVE_PLUGINS.has(name)) return (capCache[name] ??= cap.registerPlugin(name));
   return null;
 }
-const alertRunner = () => (NATIVE ? capPlugin("BackgroundRunner") : null);
+// 通知の見張り役の部品。iPhone 側での名前は「CapacitorBackgroundRunner」（@capacitor/background-runner 3）
+const alertRunner = () => (NATIVE ? capPlugin("CapacitorBackgroundRunner") : null);
 // 登録は国と大都市を合わせて最大10か所。{ a2 } は国、{ a2, city: {id, ja, en, aliases} } はその国の都市
 const MAX_ALERTS = 10;
 const alertKey = (e) => (e.city ? `${e.a2}:${e.city.id}` : e.a2);
