@@ -81,7 +81,83 @@ const fmtDate = (iso) => {
   const d = new Date(iso);
   return isNaN(d) ? "" : d.toLocaleDateString(L("ja-JP", "en-US"), { month: L("numeric", "short"), day: "numeric", weekday: "short" });
 };
+// 「今日」「3日前」のように、いつの記事かひと目でわかる言い方
+const relDate = (iso) => {
+  const d = new Date(iso);
+  if (!iso || isNaN(d)) return "";
+  const day0 = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((day0(new Date()) - day0(d)) / 864e5);   // 暦の上で何日前か
+  if (days <= 0) return L("今日", "Today");
+  if (days === 1) return L("昨日", "Yesterday");
+  return days < 31 ? L(`${days}日前`, `${days} days ago`) : "";
+};
 const fmtDateTime = (iso) => new Date(iso).toLocaleString(L("ja-JP", "en-US"), { dateStyle: "medium", timeStyle: "short" });
+
+/* ---------- 凡例をたたむ（地図の邪魔にならないように。スマホでは最初からたたむ） ---------- */
+const LEGEND_KEY = "whm-legend";
+function initLegendToggle() {
+  const legend = $(".legend"), btn = $("#legend-toggle");
+  let open = !matchMedia("(max-width: 600px)").matches;
+  try { const v = localStorage.getItem(LEGEND_KEY); if (v) open = v === "1"; } catch { /* 保存できない環境 */ }
+  const sync = () => {
+    legend.classList.toggle("collapsed", !open);
+    btn.setAttribute("aria-expanded", String(open));
+    btn.textContent = open ? "▾" : L("凡例 ▸", "Legend ▸");
+    btn.title = open ? L("凡例をたたむ", "Hide legend") : L("凡例を開く", "Show legend");
+  };
+  btn.onclick = () => { open = !open; try { localStorage.setItem(LEGEND_KEY, open ? "1" : "0"); } catch { /* */ } sync(); };
+  legend.syncToggle = sync;
+  sync();
+}
+
+/* ---------- 初めて開いた人への使い方案内 ---------- */
+const INTRO_KEY = "whm-intro";
+const INTRO_STEPS = [
+  ["🌍", "国を押すと、その国の医療ニュース", "Tap a country for its health news",
+    "地球儀（または横長の地図）の国を押すと、右（スマホでは下）にその国の感染症・医療ニュース、動画、空気の質、ワクチンガイド、旅行の見積もりが出ます。色が濃い国ほど最近の記事が多い国です。",
+    "Tap a country on the globe (or flat map) to see its outbreak and health news, videos, air quality, vaccine guide and travel links. Darker countries have more recent articles."],
+  ["🔎", "探す・しぼる", "Search and filter",
+    "上の検索欄に国名を入れても開けます。地域のボタンで地図をしぼり、「病気の分布」で病気ごとの広がりを地図で見られます。ニュースの種類（医療・外交・経済など）は複数選べます。",
+    "Type a country name in the search box, narrow the map by region, or pick a disease to see where it is being reported. You can choose several news types (health, diplomacy, economy…)."],
+  ["✈", "ツアー・空港・在外公館", "Tours, airports and embassies",
+    "「ワールドツアー」で今日の主なニュースを乗り物で巡れます。「空港・航空路線」では2つの空港の飛行時間の目安と航空券の検索、「在外公館」で日本の大使館・総領事館の場所とリンクが見られます。",
+    "\"World tour\" visits today's top stories. \"Airports & routes\" shows flight-time estimates and fare search links. \"Japanese embassies\" shows Japan's embassies and consulates with links."],
+  ["ℹ", "情報の見方", "About the information",
+    "ニュースは毎朝自動で集めた見出しです。「公的機関」は政府・保健当局などの発表、「報道」は報道機関の記事です。「自動翻訳」と付いた見出しは機械の訳なので、原文も確かめてください。大事な判断は公式情報や医師に確認してください。",
+    "News headlines are collected automatically every morning. \"Official\" means a government or health authority; \"Media\" means a news outlet. \"Machine-translated\" headlines show the original below. Check official sources or a doctor before important decisions."],
+];
+function showIntro() {
+  $("#intro")?.remove();
+  let i = 0;
+  const box = el("div", { class: "intro-card", role: "dialog", "aria-modal": "true", "aria-labelledby": "intro-title" });
+  const wrap = el("div", { id: "intro", class: "intro" }, box);
+  const close = () => { try { localStorage.setItem(INTRO_KEY, "1"); } catch { /* */ } wrap.remove(); document.removeEventListener("keydown", onKey); $("#help-btn")?.focus(); };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  const render = () => {
+    const [icon, ja, en, bodyJa, bodyEn] = INTRO_STEPS[i];
+    const last = i === INTRO_STEPS.length - 1;
+    box.replaceChildren(
+      el("div", { class: "intro-step" }, L(`${i + 1} / ${INTRO_STEPS.length}`, `${i + 1} of ${INTRO_STEPS.length}`)),
+      el("h2", { id: "intro-title" }, el("span", { class: "intro-icon", "aria-hidden": "true" }, icon), L(ja, en)),
+      el("p", {}, L(bodyJa, bodyEn)),
+      el("div", { class: "intro-lang" }, L("English is also available — ", "日本語でも使えます — "),
+        el("button", { type: "button", class: "linklike", onclick: () => { setLang(state.lang === "ja" ? "en" : "ja"); render(); } }, L("English", "日本語に切り替える"))),
+      el("div", { class: "intro-actions" },
+        el("button", { type: "button", class: "intro-skip", onclick: close }, L("閉じる", "Skip")),
+        i > 0 ? el("button", { type: "button", class: "intro-back", onclick: () => { i--; render(); } }, L("戻る", "Back")) : null,
+        el("button", { type: "button", class: "intro-next", onclick: () => { if (last) close(); else { i++; render(); } } }, last ? L("はじめる", "Start") : L("次へ", "Next"))));
+    box.querySelector(".intro-next").focus();
+  };
+  wrap.addEventListener("click", (e) => { if (e.target === wrap) close(); });
+  document.addEventListener("keydown", onKey);
+  document.body.append(wrap);
+  render();
+}
+function maybeShowIntro() {
+  let seen = false;
+  try { seen = localStorage.getItem(INTRO_KEY) === "1"; } catch { seen = true; /* 保存できないときは毎回出さない */ }
+  if (!seen && !location.hash) showIntro();
+}
 
 /* ---------- データ読み込み ---------- */
 // アプリ版: 公開サイトから読む。電波がないときは前に読んだものを使う（state.offline で画面に知らせる）
@@ -123,14 +199,21 @@ async function loadJSON(url) {
 }
 
 async function init() {
-  // ふだんは英語。日本語を選んだことがあれば日本語で開く
-  try { if (localStorage.getItem(LANG_KEY) === "ja") state.lang = "ja"; } catch { /* 保存できない環境 */ }
+  // 言語: 自分で選んだもの → リンクの ?lang= → ブラウザ（端末）の言語が日本語なら日本語。どれもなければ英語
+  let savedLang = null;
+  try { savedLang = localStorage.getItem(LANG_KEY); } catch { /* 保存できない環境 */ }
+  const urlLang = new URLSearchParams(location.search).get("lang");
+  if (urlLang === "ja" || urlLang === "en") state.lang = urlLang;
+  else if (savedLang === "ja" || savedLang === "en") state.lang = savedLang;
+  else if ((navigator.languages || [navigator.language || ""]).some((l) => /^ja\b/i.test(l))) state.lang = "ja";
   try {
     const saved = JSON.parse(localStorage.getItem(TYPES_KEY) || "null");
     const ok = Array.isArray(saved) ? saved.filter((k) => NEWS_TYPES.some((t) => t[0] === k)) : [];
     if (ok.length) state.types = new Set(ok);
   } catch { /* 保存できない環境 */ }
   document.querySelectorAll("#lang button").forEach((b) => { b.onclick = () => setLang(b.dataset.lang); });
+  initLegendToggle();
+  $("#help-btn").onclick = () => showIntro();
   applyStaticText();
   buildRegionChips();
   initLayout();
@@ -176,6 +259,7 @@ async function init() {
     if (!$("#tour-menu").hidden && !e.target.closest("#tour-menu, #tour-btn")) toggleTourMenu(false);
   });
   fromHash();
+  maybeShowIntro();
 }
 
 function showUpdated() {
@@ -218,6 +302,7 @@ function setLang(lang) {
   syncMissionBtn();
   if (mis.open) openMissionCard(mis.open);
   syncFlatBtn();
+  $(".legend").syncToggle?.();
   buildRegionChips();
   showUpdated();
   fillCountryList();
@@ -1513,13 +1598,13 @@ async function translateText(text, lang) {
 // node に見出しを表示し、表示言語と違う言語なら訳して差し替える。訳せたら原文を onOriginal で添える
 function setHeadline(node, item, onOriginal) {
   const isJa = item.lang === "ja" || hasKana(item.title);
-  if (state.lang === "ja" && item.title_ja) { node.textContent = item.title_ja; onOriginal?.(item.title); return; }
+  if (state.lang === "ja" && item.title_ja) { node.textContent = item.title_ja; onOriginal?.(item.title, true); return; }
   node.textContent = item.title;
   if (!tr.ready || (state.lang === "ja" ? isJa : !isJa)) return;
   const mine = tr;
   // 一度に大量に訳すと重くなるので順番に処理する
   tr.queue = tr.queue.then(() => translateText(item.title, isJa ? "ja" : item.lang)).then((out) => {
-    if (out && node.isConnected && mine === tr) { node.textContent = out; onOriginal?.(item.title); }
+    if (out && node.isConnected && mine === tr) { node.textContent = out; onOriginal?.(item.title, true); }
   });
 }
 
@@ -2565,19 +2650,25 @@ function newsList(items, { showCountries = false } = {}) {
   return el("ul", { class: "news" }, items.map((n) => {
     const link = el("a", { href: safeUrl(n.link), target: "_blank", rel: "noopener noreferrer" });
     // 訳した見出しには原文も小さく添える（固有名詞の確認用）
-    setHeadline(link, n, (orig) => link.after(el("div", { class: "original" }, orig)));
-    return el("li", {},
-    link,
-    el("div", { class: "meta" },
-      n.official ? el("span", { class: "tag official" }, L("公的機関", "Official")) : null,
+    const meta = el("div", { class: "meta" },
+      n.official ? el("span", { class: "tag official", title: L("政府・保健当局・国際機関などの発表", "Government, health authority or international organization") }, L("公的機関", "Official"))
+        : el("span", { class: "tag press", title: L("報道機関の記事（公的な発表ではありません）", "News media report (not an official announcement)") }, L("報道", "Media")),
       el("span", {}, n.source),
-      n.date ? el("span", {}, fmtDate(n.date)) : null,
+      n.date ? el("span", { class: "when", title: fmtDateTime(n.date) }, [relDate(n.date), fmtDate(n.date)].filter(Boolean).join(L("・", " · "))) : null,
       !onlyHealth() && !n.cats ? el("span", { class: "tag cat health" }, typeName("health")) : null,
       ...(n.cats || []).filter((k) => state.types.has(k)).map((k) => el("span", { class: `tag cat ${k}` }, typeName(k))),
       ...(n.tags || []).map((t) => el("span", { class: "tag" }, dname(t))),
       showCountries && n.countries?.length
         ? el("span", {}, n.countries.map((a2) => cname(state.byA2.get(a2))).filter(Boolean).slice(0, 4).join(L("・", ", ")))
-        : null),
+        : null);
+    // 訳した見出しには原文を小さく添え、「自動翻訳」と示す（訳の誤りに気づけるように）
+    setHeadline(link, n, (orig, translated) => {
+      link.after(el("div", { class: "original" }, orig));
+      if (translated && !meta.querySelector(".mt")) meta.prepend(el("span", { class: "tag mt", title: L("見出しは機械で訳しています。原文は下の小さな文字です", "Headline machine-translated; original shown below") }, L("自動翻訳", "Machine-translated")));
+    });
+    return el("li", {},
+    link,
+    meta,
     n.summary ? el("p", { class: "summary" }, n.summary) : null);
   }));
 }

@@ -18,7 +18,7 @@
   <meta property="og:locale:alternate" content="ja_JP">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://ysk713.github.io/-/world-health-map/">
-  <link rel="stylesheet" href="style.css?v=20261129t">
+  <link rel="stylesheet" href="style.css?v=20261129u">
 </head>
 <body>
   <header class="topbar">
@@ -29,6 +29,7 @@
         <button type="button" role="tab" data-lang="en" aria-selected="true">English</button>
         <button type="button" role="tab" data-lang="ja" aria-selected="false">日本語</button>
       </div>
+      <button type="button" id="help-btn" class="help-btn" aria-label="How to use" data-ja-label="使い方" data-en-label="How to use" title="How to use" data-ja-title="使い方" data-en-title="How to use">?</button>
       <div id="mode" class="lang-tabs mode-tabs" role="tablist" aria-label="View" data-ja-label="表示" data-en-label="View">
         <button type="button" role="tab" data-mode="news" aria-selected="true" data-en="🗺 News map" data-ja="🗺 ニュース地図">🗺 News map</button>
         <button type="button" role="tab" data-mode="air" aria-selected="false" data-en="🛫 Airports &amp; routes" data-ja="🛫 空港・路線">🛫 Airports &amp; routes</button>
@@ -59,6 +60,7 @@
         <button id="flat-btn" type="button" title="Show flat map" aria-label="Show flat map">🗺</button>
       </div>
       <div class="legend" aria-label="Legend" data-ja-label="凡例" data-en-label="Legend">
+        <button type="button" id="legend-toggle" class="legend-toggle" aria-expanded="true" title="Hide legend" data-ja-title="凡例をたたむ" data-en-title="Hide legend">▾</button>
         <span id="legend-title">Recent articles</span>
         <div id="legend-scale" class="legend-scale"></div>
         <div class="legend-labels"><span data-en="Fewer" data-ja="少">Fewer</span><span data-en="More" data-ja="多">More</span></div>
@@ -79,6 +81,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-  <script src="app.js?v=20261129t"></script>
+  <script src="app.js?v=20261129u"></script>
 </body>
 </html>
