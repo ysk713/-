@@ -865,9 +865,14 @@ function showAirPanel() {
       el("p", {}, `${airportName(air.from)} → ${airportName(air.to)}`),
       el("dl", { class: "air-facts" },
         el("dt", {}, L("距離（大圏航路）", "Great-circle distance")), el("dd", {}, L(`${km.toLocaleString()} km`, `${km.toLocaleString()} km (${Math.round(km * 0.6214).toLocaleString()} mi)`)),
-        el("dt", {}, L("直行便の飛行時間の目安", "Typical nonstop flight time")), el("dd", {}, hm)),
-      el("p", { class: "muted" }, L("距離と時間は地図上の計算による目安です。実際の便の有無・経由地・時刻・運賃は、下の検索サイトで確かめてください。",
-        "Distance and time are estimates from the map. Check the sites below for actual flights, connections, times and fares.")),
+        el("dt", {}, L("飛行時間の目安", "Flight time estimate")), el("dd", {}, hm, el("span", { class: "muted" }, L("（まっすぐ飛んだ場合）", " (if flown direct)")))),
+      // 直行便があるかどうかはこのアプリでは分からない。遠い区間・中くらいの空港は乗り継ぎになりやすいと知らせる
+      el("p", { class: "muted" }, (km > 11000 || air.from.size === 1 || air.to.size === 1)
+        ? L("この区間は直行便がないか少なく、乗り継ぎになることが多い区間です。乗り継ぎの待ち時間を含むと、上の時間より長くなります。",
+          "This route usually needs a connection; total travel time with layovers will be longer than shown.")
+        : L("直行便があるかどうかはこのアプリでは分かりません。乗り継ぎになると、待ち時間のぶん上の時間より長くなります。",
+          "This app can't tell whether nonstop flights exist; with a connection the trip takes longer."),
+        " ", L("実際の便・経由地・時刻・運賃は、下の検索サイトで確かめてください。", "Check the sites below for actual flights, connections, times and fares.")),
       travelBlock({ from: f, to: t, city: air.to.city || air.to.en, dep: air.dep, ret: air.ret }),
       el("div", { class: "tour-controls" },
         el("button", { type: "button", class: "chip", onclick: () => { [air.from, air.to] = [air.to, air.from]; updateAirHash(); } }, L("⇄ 出発と到着を入れ替える", "⇄ Swap")),
@@ -1036,13 +1041,22 @@ function travelLinks({ from, to, city, dep = "", ret = "" }, { flights = FLIGHT_
   const expDate = (d) => { const [y, m, dd] = d.split("-"); return L(`${y}/${m}/${dd}`, `${m}/${dd}/${y}`); };
   if (to) {
     if (flights.includes("google")) {
-      const when = dep ? ` on ${dep}${ret ? ` returning ${ret}` : " one way"}` : "";
-      out.push(extLink(`https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${from} to ${to}${when}`)}&hl=${L("ja", "en")}`, L("✈ Google フライト", "✈ Google Flights")));
+      // Google フライトが読み取れる英語の書き方「Flights to 行き先 from 出発地 on 行きの日 through 帰りの日」
+      const when = dep ? ` on ${dep}${ret ? ` through ${ret}` : " one way"}` : "";
+      out.push(extLink(`https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights to ${to} from ${from}${when}`)}&hl=${L("ja", "en")}&curr=${L("JPY", "USD")}`, L("✈ Google フライト", "✈ Google Flights")));
     }
     if (flights.includes("expedia")) {
-      const leg = (a, b, d) => encodeURIComponent(`from:${a},to:${b}${d ? `,departure:${expDate(d)}TANYT` : ""}`);
-      const oneWay = dep && !ret;
-      out.push(extLink(`${exp}/Flights-Search?trip=${oneWay ? "oneway" : "roundtrip"}&leg1=${leg(from, to, dep)}${oneWay ? "" : `&leg2=${leg(to, from, ret)}`}&passengers=adults:1`, L("✈ Expedia 航空券", "✈ Expedia flights")));
+      // Expedia は日付がないと検索結果を開けないので、日付がないときは航空券の検索画面を開く
+      if (!dep) {
+        out.push(extLink(`${exp}/Flights`, L("✈ Expedia 航空券（日付を入れると検索結果）", "✈ Expedia flights (add dates for results)")));
+      } else {
+        const us = (d) => { const [y, m, dd] = d.split("-"); return `${+m}/${+dd}/${y}`; };
+        const leg = (a, b, d) => encodeURIComponent(`from:${a},to:${b},departure:${us(d)}TANYT`);
+        const q = `flight-type=on&mode=search&trip=${ret ? "roundtrip" : "oneway"}&leg1=${leg(from, to, dep)}${ret ? `&leg2=${leg(to, from, ret)}` : ""}`
+          + `&options=${encodeURIComponent("cabinclass:economy")}&passengers=${encodeURIComponent("adults:1,infantinlap:N")}&fromDate=${encodeURIComponent(us(dep))}${ret ? `&toDate=${encodeURIComponent(us(ret))}` : ""}`
+          + `&d1=${dep}${ret ? `&d2=${ret}` : ""}`;
+        out.push(extLink(`${exp}/Flights-Search?${q}`, L("✈ Expedia 航空券", "✈ Expedia flights")));
+      }
     }
     if (flights.includes("skyscanner")) out.push(extLink(`https://www.skyscanner.${L("jp", "net")}/transport/flights/${from.toLowerCase()}/${to.toLowerCase()}/${dep ? `${ymd(dep)}/${ret ? `${ymd(ret)}/` : ""}` : ""}`, L("✈ スカイスキャナー", "✈ Skyscanner")));
     // KAYAK の仲間（KAYAK・momondo・Cheapflights）は /NRT-NBO/行きの日/帰りの日 の形
