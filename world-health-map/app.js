@@ -448,11 +448,14 @@ function makeProjection(flat) {
   if (!flat) return d3.geoOrthographic();
   const p = d3.geoNaturalEarth1();
   const rawRotate = p.rotate, rawCenter = p.center;
-  // 横長の地図は上下に動かさない（いつも赤道が真ん中）。左右（経度）だけ動く
+  // 横長の地図: 拡大していないときは上下に動かさない（赤道が真ん中）。拡大したときは倍率に応じて上下にも動ける
+  let lat = 0;
   p.rotate = function (r) {
-    if (!arguments.length) return [rawRotate()[0], 0, 0];
+    if (!arguments.length) return [rawRotate()[0], -lat, 0];
+    const lim = Math.max(0, (1 - 1 / Math.max(zoomK, 1)) * 75);
+    lat = Math.max(-lim, Math.min(lim, -(r[1] || 0)));
     rawRotate([r[0], 0, 0]);
-    rawCenter([0, 0]);
+    rawCenter([0, lat]);
     return p;
   };
   return p;
@@ -551,8 +554,8 @@ function drawMap(world) {
     .on("drag", (ev) => {
       const k = 75 / projection.scale();
       const [lon, lat] = projection.rotate();
-      // 横長の地図は指で上下に動かさない（左右だけ。国を選んだときの拡大では、その国が見える高さに合わせる）
-      projection.rotate([lon + ev.dx * k, flatMap ? lat : Math.max(-85, Math.min(85, lat - ev.dy * k))]);
+      // 横長の地図は、拡大していないときは上下に動かない（projection の rotate が倍率に応じて上下の幅を決める）
+      projection.rotate([lon + ev.dx * k, flatMap && zoomK <= 1 ? 0 : Math.max(-85, Math.min(85, lat - ev.dy * k))]);
       render();
     })
     .on("end", () => svg.classed("dragging", false)));
@@ -629,7 +632,7 @@ function legendEnds(lo, hi) {
 function setZoom(k) {
   zoomK = Math.max(MIN_K, Math.min(MAX_K, k));
   projection.scale(baseScale * zoomK);
-  if (flatMap) projection.rotate(projection.rotate());   // 横長: いつも赤道を真ん中に
+  if (flatMap) projection.rotate(projection.rotate());   // 横長: 倍率に合わせて上下の動ける幅を直す（縮小すると赤道に戻る）
   render();
 }
 
@@ -651,8 +654,6 @@ function stopSpin() {
 // 指定した地点が正面に来るよう回転し、倍率 k まで拡大する
 function animateTo(center, k, onEnd) {
   stopSpin();
-  // 横長の地図は上下に動かないので、北や南の国が画面から外れない倍率までにする
-  if (flatMap && center) k = Math.max(1, Math.min(k, 75 / Math.max(Math.abs(center[1]), 1)));
   const r0 = projection.rotate();
   const r1 = center ? [-center[0], -center[1], 0] : r0;
   // 経度は近い方向へ回す
