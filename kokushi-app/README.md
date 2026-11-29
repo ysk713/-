@@ -3,6 +3,7 @@
 医師国家試験の学習用アプリです。問題演習・復習と、分野×音楽で作る「暗記ソング」が使えます。ブラウザだけで動きます。
 
 - 公開URL（GitHub Pages）: https://ysk713.github.io/-/kokushi-app/
+- iPhone アプリ版: `app-ios/`（説明は [app-ios/README.md](app-ios/README.md)）
 - claude.ai 版: https://claude.ai/artifact/Vrqcr3xgQCx1hyEBDPzT4D
 
 ## できること

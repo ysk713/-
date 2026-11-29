@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.ysk713.kokushi",
+  "appName": "医師国試ドリル",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never"
+  }
+}

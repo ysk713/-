@@ -260,6 +260,7 @@ function homeHTML(){
       <div class="kpi"><span class="label">着手済み</span><span class="num">${o.done}<small style="font-size:.9rem"> / ${Q.length}</small></span><span class="sub">問題数</span></div>
     </div>
     <p class="note">試験日は初期値です。厚生労働省の公式発表に合わせて変更してください。</p>
+    <p class="note">このアプリは医師国家試験の学習用です。実際の診療や医学的な判断には使わないでください。問題・解説・歌詞の内容は、教科書や公式の資料で確認してください。</p>
   </section>
   <section class="modes" aria-label="演習モード">
     <button class="mode primary" id="m-mock"><b>ミニ模試 10問</b><span>全分野からランダム出題</span></button>
@@ -530,6 +531,7 @@ const NEWGENRES={
 };
 const VOCALS={vv:"VOICEVOXが歌う",vox:"歌声ソフトの歌声",sing:"歌う（合成・機械的）",chorus:"コーラスが歌う",read:"読み上げ",rap:"ラップ",none:"なし（楽器のみ）"};
 const SINGERS={f:"女性の声",m:"男性の声"};
+if(window.KOKUSHI_IOS)delete VOCALS.vv;
 const VOICES={buttery:"やわらか",airy:"軽やか",glassy:"クリア",rounded:"まろやか"};
 {const _c=GENRES.chip;delete GENRES.chip;Object.assign(GENRES,NEWGENRES,{chip:_c});for(const [k,g] of Object.entries(GENRES)){const r=REC[k];g.lead=r.lead[0];g.comp=r.comp[0];g.bass=r.bass[0];g.kit=r.kit[0]}}
 const scName=()=>G_().forceMin?"min":M_().scale;
@@ -1337,7 +1339,7 @@ function songHTML(){
       <b>人に近い歌声にする（無料の歌声ソフト VOICEVOX を使用）</b>
       <p>歌声ソフトが、楽譜から自動で人に近い歌声を作ります。作った歌声をここに戻すと、伴奏に合わせて流れます。ソフトはご自分のPCに入れて使います（職場PCでは使えません）。</p>
       <ol class="steps">
-        <li>楽譜を保存する：<span class="toggles" style="display:inline-flex">${caps.downloads||CAN_VV?'<button class="btn" id="s-zip">ZIPで保存</button>':""}<button class="btn ghost" id="s-copy">楽譜をコピー</button></span>（ZIPは展開して中の .musicxml を使います）</li>
+        <li>楽譜を保存する：<span class="toggles" style="display:inline-flex">${caps.downloads||(CAN_VV&&!window.KOKUSHI_IOS)?'<button class="btn" id="s-zip">ZIPで保存</button>':""}<button class="btn ghost" id="s-copy">楽譜をコピー</button></span>（ZIPは展開して中の .musicxml を使います）</li>
         <li>VOICEVOX を開き、上の「ソング」に切り替えて、「ファイル」→「インポート」で .musicxml を開く。歌わせたいキャラクターを選ぶ。</li>
         <li>「ファイル」→「音声書き出し」で WAV ファイルを保存する。</li>
         <li>その WAV をここで読み込む：<label class="btn ghost" for="s-voxfile" style="display:inline-block">歌声ファイルを選ぶ</label><input type="file" id="s-voxfile" accept="audio/*,.wav,.mp3" hidden></li>
