@@ -377,3 +377,6 @@ body[data-video="s"] .videos li:nth-child(n+3), body[data-video="m"] .videos li:
 .tour-overlay .to-news a { color: var(--text); font-weight: 600; text-decoration: none; }
 .tour-overlay .to-news .muted { font-size: 11.5px; }
 .tour-overlay .to-more { margin-top: 4px; font-size: 12px; }
+.alert-ctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.alert-city { padding: 5px 8px; border-radius: 999px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font: inherit; font-size: 13px; max-width: 100%; }
+.chip.on-city { border-color: var(--accent); color: var(--accent); }

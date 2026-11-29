@@ -210,7 +210,7 @@ function setLang(lang) {
   if (lang === state.lang) return;
   state.lang = lang;
   try { localStorage.setItem(LANG_KEY, lang); } catch { /* 保存できない環境 */ }
-  if (alertRunner() && alertCountries().length) saveAlerts(alertCountries()).catch(() => {});   // 通知の文言も切り替える
+  if (alertRunner() && alertEntries().length) saveAlerts(alertEntries()).catch(() => {});   // 通知の文言も切り替える
   applyStaticText();
   tourButtonLabel();
   buildRegionChips();
@@ -2216,14 +2216,24 @@ function capPlugin(name) {
   return null;
 }
 const alertRunner = () => (NATIVE ? capPlugin("BackgroundRunner") : null);
-const alertCountries = () => { try { return JSON.parse(localStorage.getItem(ALERT_KEY) || "[]"); } catch { return []; } };
+// 登録は国と大都市を合わせて最大10か所。{ a2 } は国、{ a2, city: {id, ja, en, aliases} } はその国の都市
+const MAX_ALERTS = 10;
+const alertKey = (e) => (e.city ? `${e.a2}:${e.city.id}` : e.a2);
+const alertEntries = () => {
+  let raw = [];
+  try { raw = JSON.parse(localStorage.getItem(ALERT_KEY) || "[]"); } catch { /* 保存できない環境 */ }
+  return raw.map((e) => (typeof e === "string" ? { a2: e } : e)).filter((e) => e && e.a2);   // 以前の形（国コードの文字列）も読む
+};
+const alertCountries = () => alertEntries().filter((e) => !e.city).map((e) => e.a2);
+const alertName = (e) => (e.city ? L(`${e.city.ja}（${cname(state.byA2.get(e.a2))}）`, `${e.city.en} (${cname(state.byA2.get(e.a2))})`) : cname(state.byA2.get(e.a2)));
 
 async function saveAlerts(list) {
   try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch { /* 保存できない環境 */ }
   const r = alertRunner();
   if (!r) return;
-  const countries = list.map((a2) => ({ a2, name: cname(state.byA2.get(a2)) }));
-  await r.dispatchEvent({ label: RUNNER_LABEL, event: "saveAlert", details: { countries, lang: state.lang } });
+  const entries = list.map((e) => ({ a2: e.a2, name: cname(state.byA2.get(e.a2)),
+    city: e.city ? { id: e.city.id, name: L(e.city.ja, e.city.en), aliases: e.city.aliases } : null }));
+  await r.dispatchEvent({ label: RUNNER_LABEL, event: "saveAlert", details: { entries, lang: state.lang } });
   // 登録した直後に一度見て、今ある記事を既読にしておく（次から新しい記事だけ知らせる）
   await r.dispatchEvent({ label: RUNNER_LABEL, event: "checkNews", details: {} }).catch(() => {});
 }
@@ -2234,30 +2244,68 @@ function refreshPanel() {
   else if (!state.disease) showOverview();
 }
 
-async function toggleAlert(a2) {
-  const list = alertCountries();
-  if (list.includes(a2)) {
-    await saveAlerts(list.filter((x) => x !== a2));
-  } else {
-    const perm = await alertRunner()?.requestPermissions({ apis: ["notifications"] }).catch(() => null);
-    if (perm?.notifications && perm.notifications !== "granted") {
-      window.alert(L("通知が許可されていません。iPhone の「設定」→「Health Map」→「通知」で許可してください。",
-        "Notifications are turned off. Turn them on in Settings > Health Map > Notifications."));
-      return;
-    }
-    await saveAlerts([...list, a2]);
+// 通知の許可を確かめる（断られていたら案内を出す）
+async function alertPermission() {
+  const perm = await alertRunner()?.requestPermissions({ apis: ["notifications"] }).catch(() => null);
+  if (perm?.notifications && perm.notifications !== "granted") {
+    window.alert(L("通知が許可されていません。iPhone の「設定」→「Health Map」→「通知」で許可してください。",
+      "Notifications are turned off. Turn them on in Settings > Health Map > Notifications."));
+    return false;
   }
-  refreshPanel();
+  return true;
+}
+
+// 登録を入れたり外したりする（entry が登録済みなら外す）
+async function toggleEntry(entry, { quiet = false } = {}) {
+  const list = alertEntries();
+  const key = alertKey(entry);
+  if (list.some((e) => alertKey(e) === key)) {
+    await saveAlerts(list.filter((e) => alertKey(e) !== key));
+  } else {
+    if (list.length >= MAX_ALERTS) {
+      window.alert(L(`登録できるのは ${MAX_ALERTS} か所までです。ほかの登録を外してから登録してください。`, `You can register up to ${MAX_ALERTS} places. Remove one first.`));
+      return false;
+    }
+    if (!(await alertPermission())) return false;
+    await saveAlerts([...list, entry]);
+  }
+  if (!quiet) refreshPanel();
+  return true;
+}
+const toggleAlert = (a2) => toggleEntry({ a2 });
+
+// 都市として登録できるところ: 日本・中国は都道府県・省、米国は州、ほかの国は人口100万人以上の都市
+async function bigCities(a2) {
+  const gaz = await loadJSON(`data/places/${a2}.json`).catch(() => null);
+  if (!gaz) return [];
+  const all = DOMESTIC[a2] || a2 === "US";
+  return gaz.places.filter((p) => all || (p.pop || 0) >= 1e6)
+    .map((p) => ({ id: p.id, ja: p.ja, en: p.en, lat: p.lat, lon: p.lon,
+      aliases: [...new Set([p.ja, p.en, ...(p.aliases_ja || []), ...(p.aliases_en || [])])].filter((x) => x && x.length > 1) }));
 }
 
 function alertButton(a2) {
   if (!alertRunner()) return null;
-  const on = alertCountries().includes(a2);
-  return el("button", { type: "button", class: "chip alert" + (on ? " on" : ""), "aria-pressed": String(on), onclick: () => toggleAlert(a2) },
-    on ? L("🔔 通知を受け取り中（押すと止める）", "🔔 Alerts on (tap to stop)") : L("🔔 この国の感染症ニュースを通知", "🔔 Alert me about outbreaks here"));
+  const list = alertEntries();
+  const on = list.some((e) => !e.city && e.a2 === a2);
+  const wrap = el("div", { class: "alert-ctl" },
+    el("button", { type: "button", class: "chip alert" + (on ? " on" : ""), "aria-pressed": String(on), onclick: () => toggleAlert(a2) },
+      on ? L("🔔 通知を受け取り中（押すと止める）", "🔔 Alerts on (tap to stop)") : L("🔔 この国の感染症ニュースを通知", "🔔 Alert me about outbreaks here")));
+  // 大都市も登録できる（その都市の名前が出たニュースを知らせる）
+  bigCities(a2).then((cities) => {
+    if (!cities.length) return;
+    const mine = list.filter((e) => e.city && e.a2 === a2);
+    const sel = el("select", { class: "alert-city", "aria-label": L("都市を登録", "Register a city") },
+      el("option", { value: "" }, L("＋ 都市も登録…", "+ Add a city…")),
+      ...cities.filter((c) => !mine.some((e) => e.city.id === c.id)).map((c) => el("option", { value: c.id }, L(c.ja, c.en))));
+    sel.onchange = () => { const c = cities.find((x) => x.id === sel.value); if (c) toggleEntry({ a2, city: c }); };
+    wrap.append(sel, ...mine.map((e) => el("span", { class: "chip alert-country on-city" }, "🔔 " + L(e.city.ja, e.city.en),
+      el("button", { type: "button", class: "alert-remove", "aria-label": L("登録をやめる", "Remove"), onclick: () => toggleEntry(e) }, "×"))));
+  });
+  return wrap;
 }
 
-// 現在地の国を調べて登録する（位置は国を決めるのに使うだけで、保存も送信もしない）
+// 現在地の国（と、大都市にいればその都市）を登録する。位置は場所を決めるのに使うだけで、保存も送信もしない
 async function alertHere(btn) {
   const geo = capPlugin("Geolocation");
   if (!geo) return;
@@ -2269,8 +2317,12 @@ async function alertHere(btn) {
     const f = paths.data().find((x) => countryOf(x) && d3.geoContains(x, pt));
     const c = f && countryOf(f);
     if (!c) throw new Error("no country");
-    if (!alertCountries().includes(c.a2)) await toggleAlert(c.a2);
-    else refreshPanel();
+    if (!alertCountries().includes(c.a2)) { if (!(await toggleEntry({ a2: c.a2 }, { quiet: true }))) { refreshPanel(); return; } }
+    const near = (await bigCities(c.a2)).map((x) => ({ x, km: d3.geoDistance(pt, [x.lon, x.lat]) * 6371 })).sort((a, b) => a.km - b.km)[0];
+    if (near && near.km < 40 && !alertEntries().some((e) => e.city && e.a2 === c.a2 && e.city.id === near.x.id)) {
+      await toggleEntry({ a2: c.a2, city: near.x }, { quiet: true });
+    }
+    refreshPanel();
   } catch (e) {
     window.alert(L("現在地の国が分かりませんでした。位置情報を許可するか、地図で国を選んで「通知」を押してください。",
       "Could not find your country. Allow location access, or pick a country on the map and tap the alert button."));
@@ -2280,18 +2332,19 @@ async function alertHere(btn) {
 
 function alertBox() {
   if (!alertRunner()) return null;
-  const list = alertCountries();
+  const list = alertEntries();
   return el("div", { class: "alert-box" },
-    el("strong", {}, L("🔔 感染症ニュースの通知", "🔔 Outbreak alerts")),
+    el("strong", {}, L(`🔔 感染症ニュースの通知（${list.length} / ${MAX_ALERTS}）`, `🔔 Outbreak alerts (${list.length} / ${MAX_ALERTS})`)),
     el("p", { class: "muted" }, list.length
-      ? L("登録した国で、病名の付いた新しいニュースが出たら通知します（毎朝の更新のあと、iPhone の都合のよいときに確認します）。",
-        "You will get a notification when new disease news appears for these countries (checked after the daily update, when your iPhone allows).")
-      : L("今いる国や気になる国を登録すると、その国の新しい感染症ニュースを通知します。", "Register where you are (or any country) to get notified about new outbreak news there.")),
-    list.length ? el("div", { class: "chips" }, list.map((a2) => el("span", { class: "chip alert-country" },
-      el("button", { type: "button", class: "linkish", onclick: () => { location.hash = a2; } }, cname(state.byA2.get(a2))),
-      el("button", { type: "button", class: "alert-remove", "aria-label": L("登録をやめる", "Remove"), onclick: () => toggleAlert(a2) }, "×")))) : null,
+      ? L("国は病名の付いた新しいニュース、都市はその都市の名前が出た新しい医療ニュースを通知します（毎朝の更新のあと、iPhone の都合のよいときに確認します）。",
+        "Countries: new disease news. Cities: new health news naming the city. Checked after the daily update, when your iPhone allows.")
+      : L("今いる国・都市や気になる国（最大10か所）を登録すると、新しい感染症ニュースを通知します。都市は国の画面から登録できます。",
+        "Register where you are or any country (up to 10 places) to get notified about new outbreak news. Add cities from a country's page.")),
+    list.length ? el("div", { class: "chips" }, list.map((e) => el("span", { class: "chip alert-country" },
+      el("button", { type: "button", class: "linkish", onclick: () => { location.hash = e.a2; } }, (e.city ? "🏙 " : "") + alertName(e)),
+      el("button", { type: "button", class: "alert-remove", "aria-label": L("登録をやめる", "Remove"), onclick: () => toggleEntry(e) }, "×")))) : null,
     capPlugin("Geolocation")
-      ? el("button", { type: "button", class: "chip", onclick: (ev) => alertHere(ev.currentTarget) }, L("📍 今いる国を登録", "📍 Register where I am"))
+      ? el("button", { type: "button", class: "chip", onclick: (ev) => alertHere(ev.currentTarget) }, L("📍 今いる場所を登録", "📍 Register where I am"))
       : null);
 }
 
