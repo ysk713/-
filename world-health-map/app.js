@@ -2480,6 +2480,8 @@ function capPlugin(name) {
   if (!cap) return null;
   if (cap.Plugins?.[name]) return cap.Plugins[name];
   if (cap.registerPlugin && cap.isPluginAvailable?.(name)) return (capCache[name] ??= cap.registerPlugin(name));
+  // アプリ版なのに部品の一覧が届いていないときも、iPhone 側の部品を呼び出せるようにする
+  if (NATIVE && cap.registerPlugin && cap.isNativePlatform?.()) return (capCache[name] ??= cap.registerPlugin(name));
   return null;
 }
 const alertRunner = () => (NATIVE ? capPlugin("BackgroundRunner") : null);
@@ -2658,7 +2660,10 @@ async function alertHere(btn) {
 }
 
 function alertBox() {
-  if (!alertRunner()) return null;
+  // ブラウザ版では登録できないので、その旨だけ知らせる
+  if (!alertRunner()) return NATIVE ? null : el("p", { class: "muted alert-hint" },
+    L("🔔 国や都市を登録して新しいニュースを通知で受け取る機能は、iPhone アプリ版（Health Map）で使えます。",
+      "🔔 Registering places for news alerts is available in the iPhone app (Health Map)."));
   const list = alertEntries();
   return el("div", { class: "alert-box" },
     el("strong", {}, L(`🔔 登録した場所のニュース通知（${list.length} / ${MAX_ALERTS}）`, `🔔 News alerts for your places (${list.length} / ${MAX_ALERTS})`)),
