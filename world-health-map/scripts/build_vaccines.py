@@ -26,11 +26,11 @@ CDC_PAGE = "https://wwwnc.cdc.gov/travel/destinations/traveler/none/{slug}"
 THP_LIST = "https://travelhealthpro.org.uk/countries"
 
 # 名前だけでは結びつかない国（国コード → CDC / TravelHealthPro のページ名）
-CDC_FIX = {"CI": "cote-d-ivoire", "CD": "democratic-republic-of-congo", "CG": "republic-of-the-congo", "KR": "south-korea",
-           "KP": "north-korea", "VA": "vatican-city", "PS": "palestinian-territories", "TL": "timor-leste", "CV": "cape-verde",
+CDC_FIX = {"CI": "ivory-coast", "PS": "israel", "CD": "democratic-republic-of-congo", "CG": "congo", "KR": "south-korea",
+           "KP": "north-korea", "TL": "east-timor", "BS": "the-bahamas", "GM": "the-gambia", "CV": "cape-verde",
            "SZ": "eswatini", "MK": "north-macedonia", "FM": "micronesia", "MM": "burma", "LA": "laos"}
-THP_FIX = {"CI": "cote-divoire", "CD": "democratic-republic-of-the-congo", "CG": "republic-of-the-congo", "KR": "south-korea",
-           "KP": "north-korea", "MM": "myanmar", "LA": "laos"}
+THP_FIX = {"CI": "cote-divoire", "CD": "democratic-republic-of-the-congo", "CG": "congo", "KR": "south-korea",
+           "KP": "north-korea", "MM": "myanmar-burma", "LA": "laos"}
 
 
 def get(url: str) -> str:
@@ -81,7 +81,7 @@ def level(name: str, paras: list[str]) -> str:
             return "consider"
         return "not" if "not recommended" in rec else "info"
     # 「Recommended for travelers who ...」は過ごし方しだい（長期滞在・農村部など）
-    if tl.startswith("consider") or "anticipates" in tl or re.match(r"recommended for (travelers|people|adults) who\b", tl):
+    if tl.startswith("consider") or "anticipates" in tl or "required for those traveling" in tl or re.match(r"recommended for (travelers|people|adults) who\b", tl):
         return "consider"
     if re.search(r"generally not recommended|\bnot recommended\b", tl) and not re.search(r"\brecommended for\b", tl):
         return "not"
