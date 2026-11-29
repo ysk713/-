@@ -173,7 +173,8 @@ async function loadRemote(url) {
     } catch {
       // 端末の保存場所がいっぱいなら、ほかの国の分を消して入れ直す
       try {
-        Object.keys(localStorage).filter((k) => k.startsWith(CACHE_PREFIX) && !k.endsWith("index.json")).forEach((k) => localStorage.removeItem(k));
+        const keep = new Set(alertEntries().map((e) => `${CACHE_PREFIX}data/news/${e.a2}.json`));   // 登録した国の分は残す
+        Object.keys(localStorage).filter((k) => k.startsWith(CACHE_PREFIX) && !k.endsWith("index.json") && !keep.has(k)).forEach((k) => localStorage.removeItem(k));
         localStorage.setItem(CACHE_PREFIX + url, text);
       } catch { /* 保存できなくても表示は続ける */ }
     }
@@ -228,6 +229,7 @@ async function init() {
     state.byTopoId.set(c.id, c);
   }
   state.index = index;
+  prefetchMyPlaces();   // アプリ版: 登録した国のニュースを先に取りに行く
   showUpdated();
   fillCountryList();
   drawMap(world);
@@ -446,13 +448,11 @@ function makeProjection(flat) {
   if (!flat) return d3.geoOrthographic();
   const p = d3.geoNaturalEarth1();
   const rawRotate = p.rotate, rawCenter = p.center;
-  let lat = 0;
+  // 横長の地図は上下に動かさない（いつも赤道が真ん中）。左右（経度）だけ動く
   p.rotate = function (r) {
-    if (!arguments.length) return [rawRotate()[0], -lat, 0];
-    const lim = Math.max(0, (1 - 1 / Math.max(zoomK, 1)) * 75);   // 拡大していないときは上下に動かさない
-    lat = Math.max(-lim, Math.min(lim, -(r[1] || 0)));
+    if (!arguments.length) return [rawRotate()[0], 0, 0];
     rawRotate([r[0], 0, 0]);
-    rawCenter([0, lat]);
+    rawCenter([0, 0]);
     return p;
   };
   return p;
@@ -629,7 +629,7 @@ function legendEnds(lo, hi) {
 function setZoom(k) {
   zoomK = Math.max(MIN_K, Math.min(MAX_K, k));
   projection.scale(baseScale * zoomK);
-  if (flatMap) projection.rotate(projection.rotate());   // 横長: 倍率に合わせて上下の動ける幅を直す
+  if (flatMap) projection.rotate(projection.rotate());   // 横長: いつも赤道を真ん中に
   render();
 }
 
@@ -651,6 +651,8 @@ function stopSpin() {
 // 指定した地点が正面に来るよう回転し、倍率 k まで拡大する
 function animateTo(center, k, onEnd) {
   stopSpin();
+  // 横長の地図は上下に動かないので、北や南の国が画面から外れない倍率までにする
+  if (flatMap && center) k = Math.max(1, Math.min(k, 75 / Math.max(Math.abs(center[1]), 1)));
   const r0 = projection.rotate();
   const r1 = center ? [-center[0], -center[1], 0] : r0;
   // 経度は近い方向へ回す
@@ -2487,6 +2489,62 @@ const alertEntries = () => {
   try { raw = JSON.parse(localStorage.getItem(ALERT_KEY) || "[]"); } catch { /* 保存できない環境 */ }
   return raw.map((e) => (typeof e === "string" ? { a2: e } : e)).filter((e) => e && e.a2);   // 以前の形（国コードの文字列）も読む
 };
+// 通知するニュースの種類（ふだんは医療だけ。外交・政治・経済なども選べる）
+const ALERT_TYPES_KEY = "whm-alert-types";
+const alertTypes = () => {
+  let t = null;
+  try { t = JSON.parse(localStorage.getItem(ALERT_TYPES_KEY) || "null"); } catch { /* 保存できない環境 */ }
+  const ok = Array.isArray(t) ? t.filter((k) => NEWS_TYPES.some((x) => x[0] === k)) : [];
+  return ok.length ? ok : ["health"];
+};
+// 登録した場所のニュース（通知と同じ選び方: 国は医療なら病名の付いた記事、都市は名前が見出しに出た記事）
+function placeNews(entry, data, types) {
+  const t = new Set(types);
+  const health = t.has("health") ? (data.news || []).filter((n) => (entry.city ? true : n.tags?.length)) : [];
+  const other = (data.other || []).filter((n) => n.cats?.some((k) => t.has(k)));
+  let list = [...health, ...other];
+  if (entry.city) {
+    const names = entry.city.aliases?.length ? entry.city.aliases : [entry.city.en, entry.city.ja].filter(Boolean);
+    const rx = names.map((a) => (/^[\x00-\x7f]+$/.test(a) ? new RegExp(`\\b${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i") : null));
+    list = list.filter((n) => { const tx = `${n.title || ""} ${n.title_ja || ""}`; return names.some((a, i) => (rx[i] ? rx[i].test(tx) : tx.includes(a))); });
+  }
+  return list;
+}
+// アプリ版: 開いたときに、登録した国のニュースを先に取りに行く（電波の弱い所でも自分の場所の分は先に手元に入る）
+async function prefetchMyPlaces() {
+  if (!NATIVE) return;
+  const a2s = [...new Set(alertEntries().map((e) => e.a2))];
+  await Promise.all(a2s.map((a2) => countryData(a2).catch(() => null)));
+}
+// 「登録した場所の新着」（全体の画面のいちばん上）
+function myPlacesFeed() {
+  const list = alertEntries();
+  if (!NATIVE || !list.length) return null;
+  const box = el("div", { class: "my-places" },
+    el("h3", {}, L("📌 登録した場所の新着", "📌 Latest for your places")),
+    el("p", { class: "muted" }, L("読み込み中…", "Loading…")));
+  (async () => {
+    const types = alertTypes();
+    const rows = [];
+    for (const e of list) {
+      const data = await countryData(e.a2).catch(() => null);
+      if (!data) continue;
+      for (const n of placeNews(e, data, types)) rows.push({ ...n, _place: alertName(e) });
+    }
+    const seen = new Set();
+    const items = rows.sort((a, b) => (b.date || "").localeCompare(a.date || "")).filter((n) => !seen.has(n.link) && seen.add(n.link)).slice(0, 20);
+    const body = items.length ? newsList(items) : el("p", { class: "muted" }, L("登録した場所の新しいニュースはまだありません。", "No recent news for your places yet."));
+    if (items.length) body.querySelectorAll(":scope > li").forEach((li, i) => {
+      const meta = li.querySelector(".meta");
+      if (!meta) return;
+      // 医療以外の記事には種類（外交・経済など）も添える
+      if (items[i].cats?.length && !meta.querySelector(".tag.cat")) meta.prepend(...items[i].cats.filter((k) => types.includes(k)).map((k) => el("span", { class: `tag cat ${k}` }, typeName(k))));
+      meta.prepend(el("span", { class: "tag place" }, items[i]._place));
+    });
+    box.lastElementChild.replaceWith(body);
+  })();
+  return box;
+}
 const alertCountries = () => alertEntries().filter((e) => !e.city).map((e) => e.a2);
 const alertName = (e) => (e.city ? L(`${e.city.ja}（${cname(state.byA2.get(e.a2))}）`, `${e.city.en} (${cname(state.byA2.get(e.a2))})`) : cname(state.byA2.get(e.a2)));
 
@@ -2496,7 +2554,8 @@ async function saveAlerts(list) {
   if (!r) return;
   const entries = list.map((e) => ({ a2: e.a2, name: cname(state.byA2.get(e.a2)),
     city: e.city ? { id: e.city.id, name: L(e.city.ja, e.city.en), aliases: e.city.aliases } : null }));
-  await r.dispatchEvent({ label: RUNNER_LABEL, event: "saveAlert", details: { entries, lang: state.lang } });
+  await r.dispatchEvent({ label: RUNNER_LABEL, event: "saveAlert", details: { entries, lang: state.lang, types: alertTypes(),
+    typeNames: Object.fromEntries(NEWS_TYPES.map(([k]) => [k, typeName(k)])) } });
   // 登録した直後に一度見て、今ある記事を既読にしておく（次から新しい記事だけ知らせる）
   await r.dispatchEvent({ label: RUNNER_LABEL, event: "checkNews", details: {} }).catch(() => {});
 }
@@ -2597,10 +2656,10 @@ function alertBox() {
   if (!alertRunner()) return null;
   const list = alertEntries();
   return el("div", { class: "alert-box" },
-    el("strong", {}, L(`🔔 感染症ニュースの通知（${list.length} / ${MAX_ALERTS}）`, `🔔 Outbreak alerts (${list.length} / ${MAX_ALERTS})`)),
+    el("strong", {}, L(`🔔 登録した場所のニュース通知（${list.length} / ${MAX_ALERTS}）`, `🔔 News alerts for your places (${list.length} / ${MAX_ALERTS})`)),
     el("p", { class: "muted" }, list.length
-      ? L("国は病名の付いた新しいニュース、都市はその都市の名前が出た新しい医療ニュースを通知します（毎朝の更新のあと、iPhone の都合のよいときに確認します）。",
-        "Countries: new disease news. Cities: new health news naming the city. Checked after the daily update, when your iPhone allows.")
+      ? L("登録した場所のニュースを、下で選んだ種類だけ通知します（医療は国なら病名の付いた記事、都市はその都市の名前が出た記事）。アプリを開くと登録した場所のニュースを先に取りに行き、下の「登録した場所の新着」に並べます。",
+        "You get alerts for the news types chosen below (health: disease news for countries, news naming the city for cities). When you open the app, news for your places is fetched first and listed below.")
       : L("今いる国・都市や気になる国（最大10か所）を登録すると、新しい感染症ニュースを通知します。都市は国の画面から登録できます。",
         "Register where you are or any country (up to 10 places) to get notified about new outbreak news. Add cities from a country's page.")),
     list.length ? el("div", { class: "chips" }, list.map((e) => el("span", { class: "chip alert-country" },
@@ -2608,7 +2667,22 @@ function alertBox() {
       el("button", { type: "button", class: "alert-remove", "aria-label": L("登録をやめる", "Remove"), onclick: () => toggleEntry(e) }, "×")))) : null,
     capPlugin("Geolocation")
       ? el("button", { type: "button", class: "chip", onclick: (ev) => alertHere(ev.currentTarget) }, L("📍 今いる場所を登録", "📍 Register where I am"))
-      : null);
+      : null,
+    alertTypeChips());
+}
+
+// 通知するニュースの種類を選ぶ（複数可。最低1つ）
+function alertTypeChips() {
+  const chosen = new Set(alertTypes());
+  return el("div", { class: "alert-types" },
+    el("span", { class: "muted" }, L("通知するニュースの種類：", "Notify me about: ")),
+    el("div", { class: "chips" }, NEWS_TYPES.map(([k]) => el("button", { type: "button", class: "chip type", "aria-pressed": String(chosen.has(k)),
+      onclick: async () => {
+        if (chosen.has(k)) { if (chosen.size === 1) return; chosen.delete(k); } else chosen.add(k);
+        try { localStorage.setItem(ALERT_TYPES_KEY, JSON.stringify([...chosen])); } catch { /* 保存できない環境 */ }
+        if (alertEntries().length) await saveAlerts(alertEntries()).catch(() => {});
+        refreshPanel();
+      } }, typeName(k)))));
 }
 
 // 共有（スマホの共有メニュー。アプリ版は Capacitor の Share を使う）
@@ -2787,7 +2861,7 @@ function showOverview() {
   panel.replaceChildren(
     el("h2", {}, regionTitle),
     el("p", { class: "muted" }, L("地図上の国をクリックすると、その国の医療・感染症ニュースと動画を表示します。", "Click a country on the globe to see its health and outbreak news and videos.")),
-    ...[alertBox(), typeChips()].filter(Boolean),   // replaceChildren は null を「null」という文字にするので除く
+    ...[alertBox(), myPlacesFeed(), typeChips()].filter(Boolean),   // replaceChildren は null を「null」という文字にするので除く
   );
   if (!idx) {
     panel.append(el("div", { class: "notice" },

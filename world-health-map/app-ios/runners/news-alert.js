@@ -30,7 +30,7 @@ addEventListener("saveAlert", (resolve, reject, args) => {
   try {
     // 以前の形（countries）も受け取る
     const entries = args.entries || (args.countries || []).map((c) => ({ a2: c.a2, name: c.name }));
-    kvSet("alert", { entries: entries.slice(0, 10), lang: args.lang || "en" });
+    kvSet("alert", { entries: entries.slice(0, 10), lang: args.lang || "en", types: args.types || ["health"], typeNames: args.typeNames || {} });
     resolve();
   } catch (e) {
     reject(e);
@@ -46,32 +46,43 @@ addEventListener("checkNews", async (resolve, reject) => {
     let nextId = kvGet("alert-id", 1000);
     const since = Date.now() - KEEP_DAYS * 86400e3;
     const ja = cfg.lang === "ja";
+    // 通知するニュースの種類（医療・外交・政治・経済など。画面で選んだもの）
+    const types = new Set(cfg.types && cfg.types.length ? cfg.types : ["health"]);
+    const typeNames = cfg.typeNames || {};
     const cache = {};
     const newsOf = async (a2) => {
       if (cache[a2]) return cache[a2];
-      let list = [];
-      try { list = (await getJSON(BASE + a2 + ".json?t=" + Date.now())).news || []; } catch (e) { /* 取れない国は飛ばす */ }
+      let health = [], other = [];
+      try {
+        const d = await getJSON(BASE + a2 + ".json?t=" + Date.now());
+        health = d.news || [];
+        other = (d.other || []).filter((n) => (n.cats || []).some((k) => types.has(k)));
+      } catch (e) { /* 取れない国は飛ばす */ }
       if (a2 === "JP" || a2 === "CN") {
-        try { list = list.concat((await getJSON(BASE + "domestic-" + a2 + ".json?t=" + Date.now())).news || []); } catch (e) { /* なくてもよい */ }
+        try { health = health.concat((await getJSON(BASE + "domestic-" + a2 + ".json?t=" + Date.now())).news || []); } catch (e) { /* なくてもよい */ }
       }
-      return (cache[a2] = list.filter((n) => n.date && Date.parse(n.date) >= since));
+      const fresh = (l) => l.filter((n) => n.date && Date.parse(n.date) >= since);
+      return (cache[a2] = { health: types.has("health") ? fresh(health) : [], other: fresh(other) });
     };
     let sent = 0;
     for (const e of entries) {
       const key = e.city ? e.a2 + ":" + e.city.id : e.a2;
-      const all = await newsOf(e.a2);
-      const news = e.city ? all.filter((n) => mentions(n, e.city.aliases || [e.city.name])) : all.filter((n) => n.tags && n.tags.length);
+      const got = await newsOf(e.a2);
+      // 国: 医療は病名の付いた記事、ほかの種類はその種類の記事。都市: 名前が見出しに出た記事
+      const all = [...(e.city ? got.health : got.health.filter((n) => n.tags && n.tags.length)), ...got.other];
+      const news = e.city ? all.filter((n) => mentions(n, e.city.aliases || [e.city.name])) : all;
       const first = !seen[key];     // 登録した直後は、今ある記事を「既読」にするだけで知らせない
       const known = new Set(seen[key] || []);
       const fresh = news.filter((n) => !known.has(n.link));
       if (!first && fresh.length) {
-        const tags = [...new Set(fresh.flatMap((n) => n.tags || []))].slice(0, 3);
+        // 見出しに添える言葉: 病名、なければニュースの種類（外交・経済など）
+        const tags = [...new Set(fresh.flatMap((n) => (n.tags && n.tags.length ? n.tags : (n.cats || []).filter((k) => types.has(k)).map((k) => typeNames[k] || k))))].slice(0, 3);
         const head = fresh[0];
         const place = e.city ? (ja ? `${e.city.name}（${e.name}）` : `${e.city.name} (${e.name})`) : e.name;
         const more = fresh.length > 1 ? (ja ? `（ほか${fresh.length - 1}件）` : ` (+${fresh.length - 1} more)`) : "";
         CapacitorNotifications.schedule([{
           id: nextId++,
-          title: tags.length ? (ja ? `${place}：${tags.join("・")}` : `${place}: ${tags.join(", ")}`) : (ja ? `${place}：新しいニュース` : `${place}: new health news`),
+          title: tags.length ? (ja ? `${place}：${tags.join("・")}` : `${place}: ${tags.join(", ")}`) : (ja ? `${place}：新しいニュース` : `${place}: new news`),
           body: (ja && head.title_ja ? head.title_ja : head.title) + more,
           threadIdentifier: "whm-" + key,
           extra: { a2: e.a2 },

@@ -438,3 +438,7 @@ body[data-video="s"] .videos li:nth-child(n+3), body[data-video="m"] .videos li:
 .intro-actions .intro-skip { margin-right: auto; border-color: transparent; color: var(--muted); }
 .intro-actions .intro-next { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .chip.flat[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.alert-types { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.my-places { margin: 10px 0 4px; }
+.my-places h3 { margin: 6px 0; }
+.tag.place { background: var(--accent); color: #fff; }
