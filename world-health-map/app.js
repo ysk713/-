@@ -402,7 +402,17 @@ function render() {
 
 /* ---------- 国の吹き出し（選んだ国から出る。国内ツアーをここから始める） ---------- */
 const calloutCenter = new Map();
+let calloutDismissed = false;   // 地図を動かし始めたら吹き出しを消す（次に国を選ぶまで出さない）
+// 地球儀・地図を動かし始めたら、国の吹き出し・公館カード・説明を消す
+function hideMapCards() {
+  calloutDismissed = true;
+  $("#callout").hidden = true;
+  closeMissionCard();
+  const tip = $("#tooltip");
+  if (tip) tip.hidden = true;
+}
 function fillCallout() {
+  calloutDismissed = false;
   const box = $("#callout");
   const c = state.selected && state.byA2.get(state.selected);
   if (!c) { box.hidden = true; return; }
@@ -423,7 +433,7 @@ function fillCallout() {
 function placeCallout() {
   const box = $("#callout");
   const a2 = state.selected;
-  if (!a2 || tour || state.mode === "air" || !box.childElementCount) { box.hidden = true; return; }
+  if (!a2 || calloutDismissed || tour || state.mode === "air" || !box.childElementCount) { box.hidden = true; return; }
   if (!calloutCenter.has(a2)) calloutCenter.set(a2, mainCenter(a2));
   const center = calloutCenter.get(a2);
   if (!center || !onFront(center, 0.1)) { box.hidden = true; return; }
@@ -548,11 +558,13 @@ function drawMap(world) {
   render();
 
   // ドラッグで回転（拡大しているほどゆっくり回る）
+  let dragMoved = false;
   svg.call(d3.drag()
     .filter((ev) => !ev.button && !(ev.touches && ev.touches.length > 1))
     .clickDistance(4)
-    .on("start", () => { stopSpin(); svg.interrupt(); tip.hidden = true; svg.classed("dragging", true); })
+    .on("start", () => { stopSpin(); svg.interrupt(); tip.hidden = true; svg.classed("dragging", true); dragMoved = false; })
     .on("drag", (ev) => {
+      if (!dragMoved) { dragMoved = true; hideMapCards(); }   // 動かし始めた瞬間にカードを消す（押しただけでは消さない）
       const k = 75 / projection.scale();
       const [lon, lat] = projection.rotate();
       // 横長の地図は、拡大していないときは上下に動かない（projection の rotate が倍率に応じて上下の幅を決める）
@@ -565,6 +577,7 @@ function drawMap(world) {
   svg.on("wheel", (ev) => {
     ev.preventDefault();
     stopSpin();
+    hideMapCards();
     setZoom(zoomK * Math.pow(2, -ev.deltaY * (ev.deltaMode ? 0.05 : 0.002)));
   }, { passive: false });
 
@@ -579,6 +592,7 @@ function drawMap(world) {
     stopSpin();
     svg.interrupt();
     pinch = { d: gap(ev.touches) || 1, k: zoomK };
+    hideMapCards();
   }, { capture: true, passive: true });
   wrap.addEventListener("touchmove", (ev) => {
     if (!pinch || ev.touches.length < 2) return;
