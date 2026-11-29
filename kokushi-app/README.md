@@ -40,6 +40,7 @@
 
 - `src/app.html` … 本体（claude.ai 版とそのまま共通）
 - `index.html` … Pages 版。`python3 kokushi-app/build.py` で `src/app.html` から作る（直接編集しない）
+- `voice/` … VOICEVOX で録音した人の声（MP3）と `clips.json`（どの行の声か、クレジット）。いまはラップ（VOICEVOX:玄野武宏）と合いの手（VOICEVOX:青山龍星）。読み上げは録り直し待ち。声を公開・配布するときはクレジット表記が必要
 - `snd/` … 楽器の録音サンプル（MP3）と `meta.json`。GeneralUser GS（S. Christian Collins 作。改変・同梱自由。`snd/LICENSE-GeneralUser-GS.txt`）から書き出したもの
 
 Pages 版の Content-Security-Policy は外部への通信を禁止しています。例外は同じフォルダの `snd/` と、同じPCの VOICEVOX（127.0.0.1 / localhost のポート50021）だけです。

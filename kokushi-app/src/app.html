@@ -1176,13 +1176,17 @@ function clipSpeech(c){
   return c.yomi?c.yomi.replace(/\s+/g,c.kind==="rap"?" ":"、"):c.text.replace(/[【】]/g,"").replace(/→|=|＝/g,"は、").replace(/／/g,"、").replace(/↑/g,"上昇").replace(/↓/g,"低下");
 }
 async function recordAll(){
-  if(VREC.busy||VREC.main==null)return;VREC.busy=true;VREC.msg="";render();
-  const list=clipList(),files=[],man={credit:"",made:new Date().toISOString().slice(0,10),clips:{},text:{}};
+  if(VREC.busy||VREC.main==null)return;VREC.busy=true;VREC.msg="";
+  const MAIN=VREC.main,HYPE=VREC.hype,range=VREC.range||"all";render();
+  const list=clipList().filter(c=>range==="all"||(range==="read"?c.kind==="read":c.kind!=="read"));
+  const files=[],man={credit:"",made:new Date().toISOString().slice(0,10),range,voices:{},clips:{},text:{}};
   const name=id=>(VREC.speakers.find(s=>s.id===id)||{}).ch||"";
-  const chars=[...new Set([name(VREC.main),name(VREC.hype)])].filter(Boolean);man.credit=chars.map(c=>"VOICEVOX:"+c).join("、");
+  const used=range==="read"?[MAIN]:[MAIN,HYPE];
+  const chars=[...new Set(used.map(name))].filter(Boolean);man.credit=chars.map(c=>"VOICEVOX:"+c).join("、");
+  man.voices={main:{id:MAIN,name:(VREC.speakers.find(s=>s.id===MAIN)||{}).name||""},hype:{id:HYPE,name:(VREC.speakers.find(s=>s.id===HYPE)||{}).name||""}};
   try{
     for(let i=0;i<list.length;i++){const c=list[i];VREC.prog=`${i+1} / ${list.length} 録音中…`;const el=document.getElementById("rec-prog");if(el)el.textContent=VREC.prog;
-      const sp=c.kind==="adlib"?VREC.hype:VREC.main;
+      const sp=c.kind==="adlib"?HYPE:MAIN;
       const q=await (await fetch(`${VV.base}/audio_query?speaker=${sp}&text=${encodeURIComponent(clipSpeech(c))}`,{method:"POST"})).json();
       q.speedScale=c.kind==="rap"?1.18:c.kind==="adlib"?1.1:1.0;q.intonationScale=c.kind==="read"?1.0:1.25;q.prePhonemeLength=.03;q.postPhonemeLength=.08;
       const w=await fetch(`${VV.base}/synthesis?speaker=${sp}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(q)});
@@ -1190,7 +1194,7 @@ async function recordAll(){
       files.push({name:c.id+".wav",data:new Uint8Array(await w.arrayBuffer())});man.clips[c.id]=c.id+".wav";man.text[c.id]=c.text;
     }
     files.push({name:"clips.json",data:new TextEncoder().encode(JSON.stringify(man,null,1))});
-    saveBlob(zipMany(files),"kokushi-voice.zip");VREC.prog="";VREC.msg=`録音できました（${list.length}本）。保存した kokushi-voice.zip を Claude に送ってください。アプリに組み込みます。`;
+    saveBlob(zipMany(files),range==="all"?"kokushi-voice.zip":range==="read"?"kokushi-voice-read.zip":"kokushi-voice-rap.zip");VREC.prog="";VREC.msg=`録音できました（${list.length}本・${man.credit}）。保存したZIPを Claude に送ってください。アプリに組み込みます。`;
   }catch(e){VREC.prog="";VREC.msg="録音できませんでした（"+String(e.message||e).slice(0,100)+"）。"}
   VREC.busy=false;render();
 }
@@ -1210,13 +1214,14 @@ function recPanelHTML(){
     <p>内蔵の歌詞（読み上げ ${Object.keys(YOMI).length}・ラップ ${Object.values(RAP).length*2}・合いの手 ${ADLIBS.length+1}）を、このPCの VOICEVOX でまとめて録音し、ZIPで保存します。iPhone アプリと Pages 版の「読み上げ」「ラップ」が人の声になります。数分かかります。</p>
     <p class="note">使うキャラクターの利用規約（アプリでの配布・公開ができるか）を、VOICEVOX 公式サイトで確認してから選んでください。</p>
     <div class="toggles"><button class="btn${st?" ghost":""}" id="rec-conn">${st?"つなぎ直す":"VOICEVOX につなぐ"}</button>${st&&st.length?`<button class="btn" id="rec-go" ${VREC.busy?"disabled":""}>${VREC.busy?"録音中…":"まとめて録音"}</button>`:""}</div>
-    ${st&&st.length?`<div class="grid2"><div class="field"><label class="label" for="rec-main">歌詞を読む声</label><select id="rec-main">${st.map(s=>`<option value="${s.id}" ${s.id===VREC.main?"selected":""}>${esc(s.name)}</option>`).join("")}</select></div>
-      <div class="field"><label class="label" for="rec-hype">合いの手の声</label><select id="rec-hype">${st.map(s=>`<option value="${s.id}" ${s.id===VREC.hype?"selected":""}>${esc(s.name)}</option>`).join("")}</select></div></div>`:""}
+    ${st&&st.length?`<div class="grid2"><div class="field"><label class="label" for="rec-main">歌詞を読む声</label><select id="rec-main" ${VREC.busy?"disabled":""}>${st.map(s=>`<option value="${s.id}" ${s.id===VREC.main?"selected":""}>${esc(s.name)}</option>`).join("")}</select></div>
+      <div class="field"><label class="label" for="rec-range">録音する範囲</label><select id="rec-range" ${VREC.busy?"disabled":""}>${[["all","すべて（111本）"],["read",`読み上げだけ（${Object.keys(YOMI).length}本）`],["rap",`ラップと合いの手だけ（${Object.values(RAP).length*2+ADLIBS.length+1}本）`]].map(([v,n])=>`<option value="${v}" ${(VREC.range||"all")===v?"selected":""}>${n}</option>`).join("")}</select></div>
+      <div class="field"><label class="label" for="rec-hype">合いの手の声</label><select id="rec-hype" ${VREC.busy?"disabled":""}>${st.map(s=>`<option value="${s.id}" ${s.id===VREC.hype?"selected":""}>${esc(s.name)}</option>`).join("")}</select></div></div>`:""}
     <p class="note" id="rec-prog">${esc(VREC.prog)}</p>${VREC.msg?`<p class="note">${esc(VREC.msg)}</p>`:""}
   </details>`;
 }
 function bindRec(){const on=(id,f,ev)=>{const e=document.getElementById(id);if(e)e.addEventListener(ev||"click",f)};
-  on("rec-det",e=>{VREC.open=e.target.open},"toggle");on("rec-conn",recSpeakers);on("rec-go",recordAll);on("rec-main",e=>{VREC.main=+e.target.value},"change");on("rec-hype",e=>{VREC.hype=+e.target.value},"change")}
+  on("rec-det",e=>{VREC.open=e.target.open},"toggle");on("rec-conn",recSpeakers);on("rec-go",recordAll);on("rec-main",e=>{VREC.main=+e.target.value},"change");on("rec-hype",e=>{VREC.hype=+e.target.value},"change");on("rec-range",e=>{VREC.range=e.target.value},"change")}
 function saveBlob(blob,name){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 /* PC保存版：このページと音源を1つのHTMLファイルにまとめて保存する（GitHub Pages 版だけ） */
 async function buildOffline(){
