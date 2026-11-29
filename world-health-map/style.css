@@ -363,3 +363,17 @@ body[data-video="s"] .videos li:nth-child(n+3), body[data-video="m"] .videos li:
 .travel-block { display: grid; gap: 8px; margin: 8px 0; }
 .travel-row { display: grid; gap: 4px; }
 .travel-label { font-size: 12px; color: var(--muted); }
+/* ツアー中に地図に重ねるニュースのカード */
+.touring .legend { display: none; }
+.tour-overlay {
+  position: absolute; z-index: 4; left: 12px; right: 12px; bottom: 12px; max-width: 480px; max-height: 42%; overflow-y: auto;
+  background: color-mix(in srgb, var(--surface) 94%, transparent); color: var(--text); border: 1px solid var(--border);
+  border-radius: 12px; padding: 10px 12px; font-size: 13px; box-shadow: var(--shadow); backdrop-filter: blur(4px);
+}
+.tour-overlay .to-head { font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.tour-overlay .to-tags { font-size: 12px; color: var(--accent); }
+.tour-overlay .to-sub { font-size: 12px; color: var(--accent); margin-top: 2px; }
+.tour-overlay .to-news { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.tour-overlay .to-news a { color: var(--text); font-weight: 600; text-decoration: none; }
+.tour-overlay .to-news .muted { font-size: 11.5px; }
+.tour-overlay .to-more { margin-top: 4px; font-size: 12px; }

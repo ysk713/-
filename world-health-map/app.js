@@ -412,20 +412,26 @@ function drawMap(world) {
   }, { passive: false });
 
   // スマホ: 2本指でつまんで拡大・縮小（1本指のドラッグは回転）
+  // 指は1本ずつ置かれるので、1本目で回転（d3.drag）が始まっている。地図の枠で先に（capture で）受け取り、
+  // 2本指の動きは回転の処理に渡さないで拡大・縮小にする
   let pinch = null;
+  const wrap = svg.node().parentNode;
   const gap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-  svg.on("touchstart.pinch", (ev) => {
-    if (ev.touches.length !== 2) return;
+  wrap.addEventListener("touchstart", (ev) => {
+    if (ev.touches.length !== 2 || !svg.node().contains(ev.target)) return;
     stopSpin();
     svg.interrupt();
-    pinch = { d: gap(ev.touches), k: zoomK };
-  }, { passive: true })
-    .on("touchmove.pinch", (ev) => {
-      if (!pinch || ev.touches.length !== 2) return;
-      ev.preventDefault();
-      setZoom(pinch.k * gap(ev.touches) / pinch.d);
-    }, { passive: false })
-    .on("touchend.pinch touchcancel.pinch", (ev) => { if (ev.touches.length < 2) pinch = null; });
+    pinch = { d: gap(ev.touches) || 1, k: zoomK };
+  }, { capture: true, passive: true });
+  wrap.addEventListener("touchmove", (ev) => {
+    if (!pinch || ev.touches.length < 2) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    setZoom(pinch.k * gap(ev.touches) / pinch.d);
+  }, { capture: true, passive: false });
+  const endPinch = (ev) => { if (ev.touches.length < 2) pinch = null; };
+  wrap.addEventListener("touchend", endPinch, { capture: true, passive: true });
+  wrap.addEventListener("touchcancel", endPinch, { capture: true, passive: true });
 
   $("#zoom-in").onclick = () => animateTo(null, zoomK * 1.6);
   $("#zoom-out").onclick = () => animateTo(null, zoomK / 1.6);
@@ -1717,6 +1723,7 @@ async function startTour(kind = "world") {
   // # を消してふだんの表示状態から始める（replaceState は hashchange を起こさない）
   history.replaceState(null, "", location.pathname + location.search);
   state.disease = null;
+  state.aqiMode = false;
   state.selected = null;
   state.region = "all";
   recolor();
@@ -2008,6 +2015,7 @@ function endTour({ silent = false, goto = null } = {}) {
   svg.select(".tour-layer").remove();
   const disease = tour.disease;
   tour = null;
+  tourOverlay();
   tourButtonLabel();
   if (silent) return;
   if (goto) { location.hash = goto; return; }
@@ -2057,7 +2065,41 @@ function tourIntro() {
       `Visiting ${total} countries where a disease or a public-health agency made the news in the 36 hours up to the latest update (${when}). First stop: ${stopName(tour.stops[1])}.`)];
 }
 
+// ツアー中に地図の上に重ねる小さなニュースのカード（スマホではパネルが地図の下にあるため）
+function tourOverlay() {
+  let box = $("#tour-overlay");
+  if (!tour) { box?.remove(); document.body.classList.remove("touring"); return; }
+  document.body.classList.add("touring");
+  if (!box) { box = el("div", { id: "tour-overlay", class: "tour-overlay", "aria-live": "polite" }); $(".map-wrap").append(box); }
+  const stop = tour.stops[tour.i];
+  const flyingTo = tour.flying != null ? tour.stops[tour.flying] : null;
+  if (flyingTo) {
+    const v = VEHICLES[tour.vehicle];
+    box.replaceChildren(el("div", { class: "to-head" }, `${v.emoji} `, L(`${stopName(flyingTo)}へ向かっています…`, `Heading to ${stopName(flyingTo)}…`)));
+    return;
+  }
+  if (stop.home || stop.end || !stop.fresh?.length) {
+    box.replaceChildren(el("div", { class: "to-head" }, stop.end ? L("ツアーはここまでです", "End of the tour") : tourIntro()[0]));
+    return;
+  }
+  const landed = tour.arrivedBy === "plane" && stop.airport ? el("div", { class: "to-sub" }, "🛬 ", L(`${airportName(stop.airport)}に到着`, `Arrived at ${airportName(stop.airport)}`)) : null;
+  const items = stop.fresh.slice(0, 3).map((n) => {
+    const a = el("a", { href: safeUrl(n.link), target: "_blank", rel: "noopener noreferrer" });
+    setHeadline(a, n);
+    return el("li", {}, a, el("span", { class: "muted" }, ` ${n.source || ""}${n.date ? " · " + fmtDate(n.date) : ""}`));
+  });
+  box.replaceChildren(...[
+    el("div", { class: "to-head" }, el("b", {}, stopName(stop)), " ",
+      el("span", { class: "muted" }, `${tour.i} / ${tour.stops.length - 2}`),
+      stop.tags?.length ? el("span", { class: "to-tags" }, stop.tags.slice(0, 3).map(dname).join(L("・", ", "))) : null),
+    landed,
+    el("ul", { class: "to-news" }, items),
+    stop.fresh.length > 3 ? el("div", { class: "muted to-more" }, L(`ほか ${stop.fresh.length - 3} 件はパネルに`, `${stop.fresh.length - 3} more in the panel`)) : null,
+  ].filter(Boolean));
+}
+
 function showTourCard() {
+  tourOverlay();
   // replaceChildren は null を "null" という文字にしてしまうので取り除く
   const panel = { replaceChildren: (...kids) => $("#panel").replaceChildren(...kids.filter((k) => k != null)) };
   const stop = tour.stops[tour.i];
