@@ -354,3 +354,9 @@ body[data-video="s"] .videos li:nth-child(n+3), body[data-video="m"] .videos li:
 .vac-item.med { margin: 6px 0; display: block; }
 .vac-text { margin: 6px 0 4px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
 .vac-note { margin: 6px 0; font-size: 13px; padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); }
+/* 空港・路線の日付 */
+.air-dates { display: grid; gap: 8px; }
+.air-dates input[type="date"] { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 14px; }
+.air-dates .air-field { grid-template-columns: 3.5em auto auto; justify-content: start; }
+.air-dates p { margin: 0; }
+.air-clear { font-size: 12.5px; }

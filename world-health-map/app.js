@@ -643,7 +643,7 @@ function syncControls() {
 
 /* ---------- 空港・路線タブ（世界の空港を地図に描き、2つ選ぶと航路を出す） ---------- */
 // URL は #air（空港の一覧）、#air-NRT-NBO（成田→ナイロビ）。アーティファクト版でも使えるよう「=」は使わない
-const air = { list: null, byIata: new Map(), from: null, to: null, layer: null, timer: null, t: 0 };
+const air = { list: null, byIata: new Map(), from: null, to: null, layer: null, timer: null, t: 0, dep: "", ret: "" };
 const AIR_SPEED = 820;   // 巡航のおおよその速さ（km/時）。所要時間の目安に使う
 
 async function loadAirList() {
@@ -838,6 +838,21 @@ function showAirPanel() {
     };
     return el("label", { class: "air-field" }, el("span", {}, label), input);
   };
+  // 行きの日・帰りの日（帰りを空にすると片道）。検索サイトのリンクに日付を入れる
+  const dateRow = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const dep = el("input", { type: "date", id: "air-dep", min: today, value: air.dep || "" });
+    const ret = el("input", { type: "date", id: "air-ret", min: air.dep || today, value: air.ret || "" });
+    dep.onchange = () => { air.dep = dep.value; if (air.ret && air.ret < air.dep) air.ret = ""; showAirPanel(); };
+    ret.onchange = () => { air.ret = ret.value; showAirPanel(); };
+    return el("div", { class: "air-dates" },
+      el("label", { class: "air-field" }, el("span", {}, L("行き", "Depart")), dep),
+      el("label", { class: "air-field" }, el("span", {}, L("帰り", "Return")), ret,
+        air.ret ? el("button", { type: "button", class: "linkish air-clear", onclick: () => { air.ret = ""; showAirPanel(); } }, L("片道にする", "One way")) : null),
+      el("p", { class: "muted small" }, !air.dep ? L("日付を入れると、検索サイトがその日の便とホテルで開きます。", "Add dates to open the booking sites for those days.")
+        : air.ret ? L(`往復：${air.dep} → ${air.ret}（ホテルも同じ期間）`, `Round trip: ${air.dep} → ${air.ret} (hotels for the same dates)`)
+        : L(`片道：${air.dep}（ホテルは1泊で検索）`, `One way: ${air.dep} (hotels searched for 1 night)`)));
+  };
   const route = air.from && air.to && air.from !== air.to;
   let result = null;
   if (route) {
@@ -853,10 +868,7 @@ function showAirPanel() {
         el("dt", {}, L("直行便の飛行時間の目安", "Typical nonstop flight time")), el("dd", {}, hm)),
       el("p", { class: "muted" }, L("距離と時間は地図上の計算による目安です。実際の便の有無・経由地・時刻・運賃は、下の検索サイトで確かめてください。",
         "Distance and time are estimates from the map. Check the sites below for actual flights, connections, times and fares.")),
-      el("div", { class: "links" },
-        el("a", { href: `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${f} to ${t}`)}&hl=${L("ja", "en")}`, target: "_blank", rel: "noopener noreferrer" }, L("Google フライトで便を探す", "Search on Google Flights")),
-        el("a", { href: `https://www.skyscanner.${L("jp", "net")}/transport/flights/${f.toLowerCase()}/${t.toLowerCase()}/`, target: "_blank", rel: "noopener noreferrer" }, L("スカイスキャナーで探す", "Search on Skyscanner")),
-        ...travelLinks({ from: f, to: t, city: air.to.city || air.to.en }, { flights: ["expedia"], hotels: true })),
+      el("div", { class: "links" }, travelLinks({ from: f, to: t, city: air.to.city || air.to.en, dep: air.dep, ret: air.ret })),
       el("div", { class: "tour-controls" },
         el("button", { type: "button", class: "chip", onclick: () => { [air.from, air.to] = [air.to, air.from]; updateAirHash(); } }, L("⇄ 出発と到着を入れ替える", "⇄ Swap")),
         el("button", { type: "button", class: "chip quiet", onclick: () => { air.from = air.to = null; updateAirHash(); } }, L("選び直す", "Clear"))));
@@ -867,7 +879,7 @@ function showAirPanel() {
     el("p", { class: "muted" }, L(`定期便のある世界の空港 ${air.list.length.toLocaleString()} か所を地図に描いています（大きな空港 ${large} か所は常に、ほかは拡大すると表示）。地図の空港を押すか、下の欄に入力して、出発と到着を選んでください。`,
       `Showing ${air.list.length.toLocaleString()} airports with scheduled flights (${large} major ones always; zoom in for the rest). Pick a departure and an arrival on the map or below.`)),
     list,
-    el("div", { class: "air-form" }, box("air-from", L("出発", "From"), air.from), box("air-to", L("到着", "To"), air.to)),
+    el("div", { class: "air-form" }, box("air-from", L("出発", "From"), air.from), box("air-to", L("到着", "To"), air.to), dateRow()),
     route ? result : el("p", { class: "muted" }, air.from ? L("次に到着の空港を選んでください。", "Now pick the arrival airport.") : L("まず出発の空港を選んでください。", "Pick the departure airport first.")),
     el("h3", {}, L("よく使う出発地", "Popular departures")),
     el("div", { class: "chips" }, ["NRT", "HND", "KIX", "NGO", "FUK", "CTS", "OKA"].map((c) => air.byIata.get(c)).filter(Boolean)
@@ -1015,17 +1027,31 @@ function vaccineSection(c) {
 /* ---------- 旅行の見積もり（航空券・ホテルの検索サイトを開く。送られるのは空港コードと都市名だけ） ---------- */
 const TRIP_FROM = "NRT";   // 出発は東京（成田）
 const extLink = (href, text) => el("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
-function travelLinks({ from, to, city }, { flights = ["google", "expedia", "skyscanner"], hotels = true, map = false } = {}) {
+// dep・ret は "YYYY-MM-DD"（空なら日付なしで検索。ret が空なら片道）
+function travelLinks({ from, to, city, dep = "", ret = "" }, { flights = ["google", "expedia", "skyscanner"], hotels = true, map = false } = {}) {
   const out = [];
   const exp = L("https://www.expedia.co.jp", "https://www.expedia.com");
+  const ymd = (d) => d.replace(/-/g, "").slice(2);                       // 261210（スカイスキャナー）
+  const expDate = (d) => { const [y, m, dd] = d.split("-"); return L(`${y}/${m}/${dd}`, `${m}/${dd}/${y}`); };
   if (to) {
-    if (flights.includes("google")) out.push(extLink(`https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${from} to ${to}`)}&hl=${L("ja", "en")}`, L("✈ Google フライト", "✈ Google Flights")));
-    if (flights.includes("expedia")) out.push(extLink(`${exp}/Flights-Search?trip=roundtrip&leg1=${encodeURIComponent(`from:${from},to:${to}`)}&leg2=${encodeURIComponent(`from:${to},to:${from}`)}`, L("✈ Expedia 航空券", "✈ Expedia flights")));
-    if (flights.includes("skyscanner")) out.push(extLink(`https://www.skyscanner.${L("jp", "net")}/transport/flights/${from.toLowerCase()}/${to.toLowerCase()}/`, L("✈ スカイスキャナー", "✈ Skyscanner")));
+    if (flights.includes("google")) {
+      const when = dep ? ` on ${dep}${ret ? ` returning ${ret}` : " one way"}` : "";
+      out.push(extLink(`https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${from} to ${to}${when}`)}&hl=${L("ja", "en")}`, L("✈ Google フライト", "✈ Google Flights")));
+    }
+    if (flights.includes("expedia")) {
+      const leg = (a, b, d) => encodeURIComponent(`from:${a},to:${b}${d ? `,departure:${expDate(d)}TANYT` : ""}`);
+      const oneWay = dep && !ret;
+      out.push(extLink(`${exp}/Flights-Search?trip=${oneWay ? "oneway" : "roundtrip"}&leg1=${leg(from, to, dep)}${oneWay ? "" : `&leg2=${leg(to, from, ret)}`}&passengers=adults:1`, L("✈ Expedia 航空券", "✈ Expedia flights")));
+    }
+    if (flights.includes("skyscanner")) out.push(extLink(`https://www.skyscanner.${L("jp", "net")}/transport/flights/${from.toLowerCase()}/${to.toLowerCase()}/${dep ? `${ymd(dep)}/${ret ? `${ymd(ret)}/` : ""}` : ""}`, L("✈ スカイスキャナー", "✈ Skyscanner")));
   }
   if (hotels && city) {
-    out.push(extLink(`https://www.booking.com/searchresults.${L("ja", "en-gb")}.html?ss=${encodeURIComponent(city)}`, L(`🏨 Booking.com（${city}のホテル）`, `🏨 Booking.com (hotels in ${city})`)));
-    out.push(extLink(`${exp}/Hotel-Search?destination=${encodeURIComponent(city)}`, L("🏨 Expedia ホテル", "🏨 Expedia hotels")));
+    // ホテルは到着日から帰る日まで（帰りがなければ1泊）
+    const out2 = ret || (dep ? new Date(Date.parse(dep) + 86400e3).toISOString().slice(0, 10) : "");
+    const bk = dep ? `&checkin=${dep}&checkout=${out2}` : "";
+    const ex = dep ? `&startDate=${dep}&endDate=${out2}` : "";
+    out.push(extLink(`https://www.booking.com/searchresults.${L("ja", "en-gb")}.html?ss=${encodeURIComponent(city)}${bk}`, L(`🏨 Booking.com（${city}のホテル）`, `🏨 Booking.com (hotels in ${city})`)));
+    out.push(extLink(`${exp}/Hotel-Search?destination=${encodeURIComponent(city)}${ex}`, L("🏨 Expedia ホテル", "🏨 Expedia hotels")));
   }
   if (map && city) out.push(extLink(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(city)}`, L("📍 Google マップ", "📍 Google Maps")));
   return out;
@@ -2051,7 +2077,16 @@ function videoCards(videos) {
 // 見張り役は app-ios/runners/news-alert.js。iPhone がアプリを閉じている間にときどき動かす
 const ALERT_KEY = "whm-alert";
 const RUNNER_LABEL = "io.github.ysk713.worldhealthmap.newscheck";
-const alertRunner = () => (NATIVE ? window.Capacitor?.Plugins?.BackgroundRunner : null);
+// iPhone の部品（Capacitor のプラグイン）を呼び出す。lib/capacitor.js の registerPlugin で、iPhone 側にあるものだけ使う
+const capCache = {};
+function capPlugin(name) {
+  const cap = window.Capacitor;
+  if (!cap) return null;
+  if (cap.Plugins?.[name]) return cap.Plugins[name];
+  if (cap.registerPlugin && cap.isPluginAvailable?.(name)) return (capCache[name] ??= cap.registerPlugin(name));
+  return null;
+}
+const alertRunner = () => (NATIVE ? capPlugin("BackgroundRunner") : null);
 const alertCountries = () => { try { return JSON.parse(localStorage.getItem(ALERT_KEY) || "[]"); } catch { return []; } };
 
 async function saveAlerts(list) {
@@ -2095,7 +2130,7 @@ function alertButton(a2) {
 
 // 現在地の国を調べて登録する（位置は国を決めるのに使うだけで、保存も送信もしない）
 async function alertHere(btn) {
-  const geo = window.Capacitor?.Plugins?.Geolocation;
+  const geo = capPlugin("Geolocation");
   if (!geo) return;
   btn.disabled = true;
   btn.textContent = L("現在地を調べています…", "Finding your location…");
@@ -2126,13 +2161,13 @@ function alertBox() {
     list.length ? el("div", { class: "chips" }, list.map((a2) => el("span", { class: "chip alert-country" },
       el("button", { type: "button", class: "linkish", onclick: () => { location.hash = a2; } }, cname(state.byA2.get(a2))),
       el("button", { type: "button", class: "alert-remove", "aria-label": L("登録をやめる", "Remove"), onclick: () => toggleAlert(a2) }, "×")))) : null,
-    window.Capacitor?.Plugins?.Geolocation
+    capPlugin("Geolocation")
       ? el("button", { type: "button", class: "chip", onclick: (ev) => alertHere(ev.currentTarget) }, L("📍 今いる国を登録", "📍 Register where I am"))
       : null);
 }
 
 // 共有（スマホの共有メニュー。アプリ版は Capacitor の Share を使う）
-const shareApi = () => window.Capacitor?.Plugins?.Share || (navigator.share ? { share: (o) => navigator.share(o) } : null);
+const shareApi = () => capPlugin("Share") || (navigator.share ? { share: (o) => navigator.share(o) } : null);
 function shareButton(title, hash) {
   const api = shareApi();
   if (!api) return null;

@@ -23,6 +23,8 @@ fs.cpSync(path.join(here, "runners"), path.join(out, "runners"), { recursive: tr
 
 const mod = (p) => path.join(here, "node_modules", p);
 fs.copyFileSync(mod("d3/dist/d3.min.js"), path.join(out, "lib", "d3.min.js"));
+// iPhone の部品（通知・位置情報・共有）を画面から呼び出すための Capacitor の本体（registerPlugin）
+fs.copyFileSync(mod("@capacitor/core/dist/capacitor.js"), path.join(out, "lib", "capacitor.js"));
 fs.copyFileSync(mod("topojson-client/dist/topojson-client.min.js"), path.join(out, "lib", "topojson-client.min.js"));
 fs.copyFileSync(mod("world-atlas/countries-50m.json"), path.join(out, "data", "world.json"));
 
@@ -31,7 +33,7 @@ const swap = (from, to) => {
   if (!html.includes(from)) throw new Error(`index.html に見つかりません: ${from}`);
   html = html.replace(from, to);
 };
-swap('<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>', '<script src="lib/d3.min.js"></script>');
+swap('<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>', '<script src="lib/capacitor.js"></script>\n  <script src="lib/d3.min.js"></script>');
 swap('<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>', '<script src="lib/topojson-client.min.js"></script>');
 html = html.replace(/<script src="app\.js[^"]*"><\/script>/, () =>
   `<script>window.WHM_NATIVE = true; window.WHM_DATA_BASE = ${JSON.stringify(DATA_BASE)}; window.WHM_WORLD_URL = "data/world.json";</script>\n  <script src="app.js"></script>`);
