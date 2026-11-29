@@ -38,7 +38,8 @@ swap('<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topoj
 html = html.replace(/<script src="app\.js[^"]*"><\/script>/, () =>
   `<script>window.WHM_NATIVE = true; window.WHM_DATA_BASE = ${JSON.stringify(DATA_BASE)}; window.WHM_WORLD_URL = "data/world.json";</script>\n  <script src="app.js"></script>`);
 html = html.replace(/style\.css\?v=[^"]*/, "style.css");
-html = html.replace('content="width=device-width, initial-scale=1"', 'content="width=device-width, initial-scale=1, viewport-fit=cover"');
+// アプリ版は画面全体の拡大を止める（地図の拡大は2本指で地図だけが大きくなる。ボタンを続けて押したときに画面が拡大したまま戻らなくなるのを防ぐ）
+html = html.replace('content="width=device-width, initial-scale=1"', 'content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"');
 // アプリでは使わない SNS 用の情報を外す
 html = html.replace(/\s*<!-- SNS[\s\S]*?<link rel="canonical"[^>]*>/, "");
 fs.writeFileSync(path.join(out, "index.html"), html);

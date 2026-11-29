@@ -146,7 +146,8 @@ function showIntro() {
         el("button", { type: "button", class: "intro-skip", onclick: close }, L("閉じる", "Skip")),
         i > 0 ? el("button", { type: "button", class: "intro-back", onclick: () => { i--; render(); } }, L("戻る", "Back")) : null,
         el("button", { type: "button", class: "intro-next", onclick: () => { if (last) close(); else { i++; render(); } } }, last ? L("はじめる", "Start") : L("次へ", "Next"))));
-    box.querySelector(".intro-next").focus();
+    // キーボード操作の人のために「次へ」に移る。指で操作する端末では画面が動かないよう、移さない
+    if (!matchMedia("(hover: none)").matches) box.querySelector(".intro-next").focus({ preventScroll: true });
   };
   wrap.addEventListener("click", (e) => { if (e.target === wrap) close(); });
   document.addEventListener("keydown", onKey);
