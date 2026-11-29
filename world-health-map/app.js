@@ -1049,7 +1049,8 @@ function googleFlightsUrl(from, to, dep, ret) {
   return `https://www.google.com/travel/flights/search?tfs=${b64}&hl=${L("ja", "en")}&curr=${L("JPY", "USD")}`;
 }
 
-const FLIGHT_SITES = ["google", "skyscanner", "expedia", "kayak", "tripcom", "momondo", "cheapflights"];
+// momondo は日本から開けないことがあるため入れない（同じ会社の KAYAK で同じ検索ができる）
+const FLIGHT_SITES = ["google", "skyscanner", "expedia", "kayak", "tripcom", "cheapflights"];
 function travelLinks({ from, to, city, dep = "", ret = "" }, { flights = FLIGHT_SITES, hotels = true, map = false } = {}) {
   const out = [];
   const exp = L("https://www.expedia.co.jp", "https://www.expedia.com");
@@ -1073,7 +1074,7 @@ function travelLinks({ from, to, city, dep = "", ret = "" }, { flights = FLIGHT_
       }
     }
     if (flights.includes("skyscanner")) out.push(extLink(`https://www.skyscanner.${L("jp", "net")}/transport/flights/${from.toLowerCase()}/${to.toLowerCase()}/${dep ? `${ymd(dep)}/${ret ? `${ymd(ret)}/` : ""}` : ""}`, L("✈ スカイスキャナー", "✈ Skyscanner")));
-    // KAYAK の仲間（KAYAK・momondo・Cheapflights）は /NRT-NBO/行きの日/帰りの日 の形
+    // KAYAK の仲間（KAYAK・Cheapflights）は /NRT-NBO/行きの日/帰りの日 の形
     const kayakPath = `${from}-${to}${dep ? `/${dep}${ret ? `/${ret}` : ""}` : ""}`;
     if (flights.includes("kayak")) out.push(extLink(`https://www.${L("kayak.co.jp", "kayak.com")}/flights/${kayakPath}`, "✈ KAYAK"));
     if (flights.includes("tripcom")) {
@@ -1082,7 +1083,6 @@ function travelLinks({ from, to, city, dep = "", ret = "" }, { flights = FLIGHT_
       if (ret) q.set("rdate", ret);
       out.push(extLink(`https://${L("jp", "www")}.trip.com/flights/showfarefirst?${q}`, "✈ Trip.com"));
     }
-    if (flights.includes("momondo")) out.push(extLink(`https://www.momondo.${L("co.jp", "com")}/flight-search/${kayakPath}`, "✈ momondo"));
     if (flights.includes("cheapflights")) out.push(extLink(`https://www.cheapflights.com/flight-search/${kayakPath}`, "✈ Cheapflights"));
   }
   if (hotels && city) {
