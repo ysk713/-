@@ -518,7 +518,7 @@ function adlibFor(l,i){
 }
 function rapLyrics(){
   const qs=shuffle(Q.filter(q=>SG.subjs.includes(q.s)&&RAP[q.id])).slice(0,4);
-  const pair=(q,sec)=>RAP[q.id].map(([text,yomi])=>({sec,text,yomi}));
+  const pair=(q,sec)=>RAP[q.id].map(([text,yomi],i)=>({sec,text,yomi,clip:`r${q.id}_${i}`}));
   const hook=qs.length?pair(qs[0],"サビ"):[];
   const lines=[];qs.forEach((q,i)=>{lines.push(...pair(q,i<2?"A":"B"));if(i===1)lines.push(...hook.map(x=>({...x})))});
   if(qs.length>2)lines.push(...hook.map(x=>({...x})));else if(qs.length)lines.push(...hook.map(x=>({...x})));
@@ -529,14 +529,14 @@ function autoLyrics(){
   const qs=shuffle(Q.filter(q=>SG.subjs.includes(q.s))).slice(0,6);
   const chunks=[];
   qs.forEach(q=>{const ans=q.c[q.a];
-    q.p.split(/[。、]/).map(s=>s.trim()).filter(Boolean).forEach(raw=>{let t=raw.replace(/(→|=|＝)([^、。／]+)/g,"$1【$2】");if(!/【/.test(t)&&t.includes(ans))t=t.replace(ans,"【"+ans+"】");chunks.push({text:t,yomi:YOMI[raw]||""})})});
+    q.p.split(/[。、]/).map(s=>s.trim()).filter(Boolean).forEach(raw=>{let t=raw.replace(/(→|=|＝)([^、。／]+)/g,"$1【$2】");if(!/【/.test(t)&&t.includes(ans))t=t.replace(ans,"【"+ans+"】");chunks.push({text:t,yomi:YOMI[raw]||"",clip:YOMI[raw]?"y"+Object.keys(YOMI).indexOf(raw):""})})});
   const hook=chunks.slice(0,2);
   const half=Math.ceil(chunks.length/2);
-  const L=(c,sec)=>({sec,text:c.text,yomi:c.yomi});
+  const L=(c,sec)=>({sec,text:c.text,yomi:c.yomi,clip:c.clip});
   const lines=[...chunks.slice(0,half).map(c=>L(c,"A")),...hook.map(c=>L(c,"サビ")),...chunks.slice(half).map(c=>L(c,"B")),...hook.map(c=>L(c,"サビ"))];
   return {title:SG.subjs.join("・")+" 暗記ソング",lines:lines.slice(0,18),src:"auto"};
 }
-function newSong(ly){SG.song={id:Date.now(),title:ly.title,lines:ly.lines,src:ly.src,seed:Math.floor(Math.random()*1e9),subjs:SG.subjs.slice()};melCache.clear()}
+function newSong(ly){SG.song={id:Date.now(),title:ly.title,lines:ly.lines,src:ly.src,seed:Math.floor(Math.random()*1e9),subjs:SG.subjs.slice()};melCache.clear();if(typeof preloadClips==="function"&&CLIP.man)preloadClips()}
 
 async function claudeLyrics(){
   if(!caps.sample||SG.busy)return;
@@ -918,7 +918,7 @@ function scheduleBar(bar,t){
   // サビは弦を重ねる
   if((chorus||(G.cp==="arp"&&li>=0))&&SG.comp!=="strings"&&!G.chip)ch.forEach(m=>note(b.comp2,"strings",t,m+12,16*sd,chorus?.34:.2,.6));
   // メロディ
-  if(li>=0&&newSec){if(SG.vocal==="vv"&&vvReady())scheduleVVLine(li,t);else if(SG.vocal==="sing"||SG.vocal==="vv"||(SG.vocal==="vox"&&!SG.vox))singLine(li,t)}
+  if(li>=0&&newSec){if((SG.vocal==="read"||SG.vocal==="rap")&&scheduleClipLine(li,t)){}else if(SG.vocal==="vv"&&vvReady())scheduleVVLine(li,t);else if(SG.vocal==="sing"||SG.vocal==="vv"||(SG.vocal==="vox"&&!SG.vox))singLine(li,t)}
   if(li>=0){const off=(bar-lineStart(li))*16;melody(li).filter(n=>n.s>=off&&n.s<off+16).forEach(n=>note(b.lead,SG.lead,st(n.s-off)+hum(.008),pitchOf(n)+(SG.vocal==="sing"&&SG.singer==="m"?12:0),n.d*sd*.97,.75*hv(),.25))}
 }
 function tick(){
@@ -930,7 +930,7 @@ function tick(){
   }
 }
 function play(){
-  if(!SG.song)return;audio();A.ctx.resume();stopPlay(true);preload();
+  if(!SG.song)return;audio();A.ctx.resume();stopPlay(true);preload();preloadClips();
   P.bus=makeBus();P.on=true;P.bar=0;P.next=A.ctx.currentTime+.15;P.log=[];P.line=-2;P.end=0;
   P.timer=setInterval(tick,40);tick();P.raf=requestAnimationFrame(frame);updateMini();syncPlayBtn();
 }
@@ -971,7 +971,7 @@ try{if("speechSynthesis" in window){bestVoice=pickVoice();speechSynthesis.onvoic
 const HYPE={buttery:"glassy",airy:"rounded",glassy:"buttery",rounded:"airy"};
 function ttsText(l){return /[A-Za-zⅠ-Ⅻ0-9]/.test(l.text)&&l.yomi?l.yomi.replace(/\s+/g,SG.vocal==="rap"?" ":"、"):plain(l.text)}
 function speak(li){
-  if(SG.vocal!=="read"&&SG.vocal!=="rap")return;const l=SG.song.lines[li],text=ttsText(l);
+  if(SG.vocal!=="read"&&SG.vocal!=="rap")return;if(useClips()&&SG.song.lines[li].clip&&CLIP.buf[SG.song.lines[li].clip])return;const l=SG.song.lines[li],text=ttsText(l);
   const base=SG.vocal==="rap"?1.22:1,rate=Math.max(.7,Math.min(1.5,base*Math.max(.85,Math.min(1.25,bpmNow()/95))));
   const ad=SG.vocal==="rap"&&SG.adlib!==false?adlibFor(l,li).replace(/[【】]/g,""):"";
   if(caps.tts&&!SG.ttsFail){
@@ -1065,6 +1065,103 @@ function bindVV(){
   on("vv-connect",vvConnect);on("vv-gen",vvGenerate);
   on("vv-style",e=>{VV.style=+e.target.value;vvSave();render()},"change");on("vv-oct",e=>{VV.oct=+e.target.value;vvSave();render()},"change");
 }
+/* ---- 事前に録った人の声（VOICEVOX）。voice/clips.json があれば読み上げ・ラップで使う ---- */
+const ADLIB_KANA={"Yeah!":"イェー！","Say!":"セイ！","Let's go!":"レッツゴー！"};
+function clipList(){
+  const L=[];
+  Object.keys(YOMI).forEach((raw,i)=>L.push({id:"y"+i,text:raw,yomi:YOMI[raw],kind:"read"}));
+  Object.entries(RAP).forEach(([q,pr])=>pr.forEach(([t,y],i)=>L.push({id:`r${q}_${i}`,text:t,yomi:y,kind:"rap"})));
+  ADLIBS.concat(["禁忌だぞ！"]).forEach((a,i)=>L.push({id:"a"+i,text:a,yomi:"",kind:"adlib"}));
+  return L;
+}
+const adlibClipId=a=>{const i=ADLIBS.concat(["禁忌だぞ！"]).indexOf(a);return i>=0?"a"+i:null};
+const CLIP={man:null,buf:{},loading:{},tried:false};
+async function loadClipManifest(){
+  if(CLIP.tried)return CLIP.man;CLIP.tried=true;
+  if(window.EMBED_VOICE){CLIP.man=window.EMBED_VOICE.man;return CLIP.man}
+  if(!CAN_VV&&!window.KOKUSHI_IOS)return null;
+  try{const r=await fetch("voice/clips.json");if(r.ok)CLIP.man=await r.json()}catch(e){}
+  return CLIP.man;
+}
+function loadClip(id){
+  if(!CLIP.man||!CLIP.man.clips[id])return Promise.resolve(null);
+  if(CLIP.buf[id])return Promise.resolve(CLIP.buf[id]);
+  if(!CLIP.loading[id])CLIP.loading[id]=(async()=>{
+    let ab;if(window.EMBED_VOICE){const s=window.EMBED_VOICE.files[id];if(!s)return null;const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);ab=u.buffer}
+    else{const r=await fetch("voice/"+CLIP.man.clips[id]);if(!r.ok)return null;ab=await r.arrayBuffer()}
+    const b=await audio().ctx.decodeAudioData(ab);CLIP.buf[id]=b;return b})().catch(()=>null);
+  return CLIP.loading[id];
+}
+function preloadClips(){if(!CLIP.man||!SG.song)return;SG.song.lines.forEach((l,i)=>{if(l.clip)loadClip(l.clip);const a=adlibClipId(adlibFor(l,i));if(a)loadClip(a)})}
+const useClips=()=>CLIP.man&&SG.useClips!==false&&(SG.vocal==="read"||SG.vocal==="rap");
+// 行の頭で人の声を流す。あれば true
+function scheduleClipLine(li,t){
+  if(!useClips()||!P.bus)return false;const l=SG.song.lines[li];if(!l.clip)return false;
+  const b=CLIP.buf[l.clip];if(!b){loadClip(l.clip);return false}
+  const c=A.ctx,dur=lineBars(li)*60/bpmNow()*4,s=c.createBufferSource();s.buffer=b;
+  const room=dur*.92;s.playbackRate.value=b.duration>room?Math.min(1.35,b.duration/room):1;
+  s.connect(P.bus.voice);s.start(Math.max(t,c.currentTime));
+  if(SG.vocal==="rap"&&SG.adlib!==false){const aid=adlibClipId(adlibFor(l,li)),ab=aid&&CLIP.buf[aid];
+    const end=t+b.duration/s.playbackRate.value+.05;if(ab&&end+ab.duration<t+dur){const a=c.createBufferSource();a.buffer=ab;const g=c.createGain();g.gain.value=.8;const pn=c.createStereoPanner();pn.pan.value=.35;a.connect(g).connect(pn).connect(P.bus.voice);a.start(end)}}
+  return true;
+}
+
+/* 声の一括録音（GitHub Pages 版・PC保存版で、このPCの VOICEVOX を使う） */
+const VREC={speakers:null,main:null,hype:null,busy:false,msg:"",prog:""};
+async function recSpeakers(){
+  VREC.msg="VOICEVOX を探しています…";render();
+  try{const r=await fetch(VV.base+"/speakers");if(!r.ok)throw 0;const list=await r.json();const st=[];
+    list.forEach(ch=>(ch.styles||[]).forEach(s=>{if(!s.type||s.type==="talk")st.push({id:s.id,name:`${ch.name}（${s.name}）`,ch:ch.name})}));
+    VREC.speakers=st;VREC.main=VREC.main??st[0]?.id;VREC.hype=VREC.hype??(st[1]||st[0])?.id;VREC.msg=`話す声が ${st.length} 種類見つかりました。`}
+  catch(e){VREC.speakers=null;VREC.msg="VOICEVOX につながりません。上の「はじめての設定」を確認してください。"}
+  render();
+}
+function clipSpeech(c){
+  if(c.kind==="adlib")return ADLIB_KANA[c.text]||c.text;
+  return c.yomi?c.yomi.replace(/\s+/g,c.kind==="rap"?" ":"、"):c.text.replace(/[【】]/g,"").replace(/→|=|＝/g,"は、").replace(/／/g,"、").replace(/↑/g,"上昇").replace(/↓/g,"低下");
+}
+async function recordAll(){
+  if(VREC.busy||VREC.main==null)return;VREC.busy=true;VREC.msg="";render();
+  const list=clipList(),files=[],man={credit:"",made:new Date().toISOString().slice(0,10),clips:{},text:{}};
+  const name=id=>(VREC.speakers.find(s=>s.id===id)||{}).ch||"";
+  const chars=[...new Set([name(VREC.main),name(VREC.hype)])].filter(Boolean);man.credit=chars.map(c=>"VOICEVOX:"+c).join("、");
+  try{
+    for(let i=0;i<list.length;i++){const c=list[i];VREC.prog=`${i+1} / ${list.length} 録音中…`;const el=document.getElementById("rec-prog");if(el)el.textContent=VREC.prog;
+      const sp=c.kind==="adlib"?VREC.hype:VREC.main;
+      const q=await (await fetch(`${VV.base}/audio_query?speaker=${sp}&text=${encodeURIComponent(clipSpeech(c))}`,{method:"POST"})).json();
+      q.speedScale=c.kind==="rap"?1.18:c.kind==="adlib"?1.1:1.0;q.intonationScale=c.kind==="read"?1.0:1.25;q.prePhonemeLength=.03;q.postPhonemeLength=.08;
+      const w=await fetch(`${VV.base}/synthesis?speaker=${sp}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(q)});
+      if(!w.ok)throw new Error("synthesis "+w.status);
+      files.push({name:c.id+".wav",data:new Uint8Array(await w.arrayBuffer())});man.clips[c.id]=c.id+".wav";man.text[c.id]=c.text;
+    }
+    files.push({name:"clips.json",data:new TextEncoder().encode(JSON.stringify(man,null,1))});
+    saveBlob(zipMany(files),"kokushi-voice.zip");VREC.prog="";VREC.msg=`録音できました（${list.length}本）。保存した kokushi-voice.zip を Claude に送ってください。アプリに組み込みます。`;
+  }catch(e){VREC.prog="";VREC.msg="録音できませんでした（"+String(e.message||e).slice(0,100)+"）。"}
+  VREC.busy=false;render();
+}
+function zipMany(files){
+  const enc=new TextEncoder(),parts=[],cds=[];let off=0;
+  files.forEach(f=>{const fn=enc.encode(f.name),crc=crc32(f.data),n=f.data.length;
+    const lh=new DataView(new ArrayBuffer(30));lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(12,0x21,true);lh.setUint32(14,crc,true);lh.setUint32(18,n,true);lh.setUint32(22,n,true);lh.setUint16(26,fn.length,true);
+    const ch=new DataView(new ArrayBuffer(46));ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(14,0x21,true);ch.setUint32(16,crc,true);ch.setUint32(20,n,true);ch.setUint32(24,n,true);ch.setUint16(28,fn.length,true);ch.setUint32(42,off,true);
+    parts.push(lh,fn,f.data);cds.push(ch,fn);off+=30+fn.length+n});
+  const cdSize=cds.reduce((a,x)=>a+(x.byteLength??x.length),0),end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cdSize,true);end.setUint32(16,off,true);
+  return new Blob([...parts,...cds,end],{type:"application/zip"});
+}
+function recPanelHTML(){
+  if(!CAN_VV)return "";const st=VREC.speakers;
+  return `<details class="exp" id="rec-det" ${VREC.open?"open":""}><summary><b>アプリに入れる人の声を録音する（VOICEVOX）</b></summary>
+    <p>内蔵の歌詞（読み上げ ${Object.keys(YOMI).length}・ラップ ${Object.values(RAP).length*2}・合いの手 ${ADLIBS.length+1}）を、このPCの VOICEVOX でまとめて録音し、ZIPで保存します。iPhone アプリと Pages 版の「読み上げ」「ラップ」が人の声になります。数分かかります。</p>
+    <p class="note">使うキャラクターの利用規約（アプリでの配布・公開ができるか）を、VOICEVOX 公式サイトで確認してから選んでください。</p>
+    <div class="toggles"><button class="btn${st?" ghost":""}" id="rec-conn">${st?"つなぎ直す":"VOICEVOX につなぐ"}</button>${st&&st.length?`<button class="btn" id="rec-go" ${VREC.busy?"disabled":""}>${VREC.busy?"録音中…":"まとめて録音"}</button>`:""}</div>
+    ${st&&st.length?`<div class="grid2"><div class="field"><label class="label" for="rec-main">歌詞を読む声</label><select id="rec-main">${st.map(s=>`<option value="${s.id}" ${s.id===VREC.main?"selected":""}>${esc(s.name)}</option>`).join("")}</select></div>
+      <div class="field"><label class="label" for="rec-hype">合いの手の声</label><select id="rec-hype">${st.map(s=>`<option value="${s.id}" ${s.id===VREC.hype?"selected":""}>${esc(s.name)}</option>`).join("")}</select></div></div>`:""}
+    <p class="note" id="rec-prog">${esc(VREC.prog)}</p>${VREC.msg?`<p class="note">${esc(VREC.msg)}</p>`:""}
+  </details>`;
+}
+function bindRec(){const on=(id,f,ev)=>{const e=document.getElementById(id);if(e)e.addEventListener(ev||"click",f)};
+  on("rec-det",e=>{VREC.open=e.target.open},"toggle");on("rec-conn",recSpeakers);on("rec-go",recordAll);on("rec-main",e=>{VREC.main=+e.target.value},"change");on("rec-hype",e=>{VREC.hype=+e.target.value},"change")}
 function saveBlob(blob,name){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 /* PC保存版：このページと音源を1つのHTMLファイルにまとめて保存する（GitHub Pages 版だけ） */
 async function buildOffline(){
@@ -1072,7 +1169,8 @@ async function buildOffline(){
   try{say("ページを読み込んでいます…");let html=await (await fetch(location.pathname.endsWith("/")?"index.html":location.href)).text();
     const meta=await (await fetch("snd/meta.json")).json();const names=Object.keys(meta.instruments),files={};
     for(let i=0;i<names.length;i++){say(`音源をまとめています… ${i+1}/${names.length}`);const b=new Uint8Array(await (await fetch("snd/"+names[i]+".mp3")).arrayBuffer());let s="";for(let j=0;j<b.length;j+=32768)s+=String.fromCharCode.apply(null,b.subarray(j,j+32768));files[names[i]]=btoa(s)}
-    const inj=`<script>window.KOKUSHI_OFFLINE=1;window.KOKUSHI_PAGES=0;window.EMBED_SND=${JSON.stringify({meta,files}).replace(/</g,"\\u003c")};<\/script>`;
+    let voice="";if(CLIP.man){const vf={};const ids=Object.keys(CLIP.man.clips);for(let i=0;i<ids.length;i++){say(`人の声をまとめています… ${i+1}/${ids.length}`);const b=new Uint8Array(await (await fetch("voice/"+CLIP.man.clips[ids[i]])).arrayBuffer());let s="";for(let j=0;j<b.length;j+=32768)s+=String.fromCharCode.apply(null,b.subarray(j,j+32768));vf[ids[i]]=btoa(s)}voice=`window.EMBED_VOICE=${JSON.stringify({man:CLIP.man,files:vf}).replace(/</g,"\\u003c")};`}
+    const inj=`<script>window.KOKUSHI_OFFLINE=1;window.KOKUSHI_PAGES=0;window.EMBED_SND=${JSON.stringify({meta,files}).replace(/</g,"\\u003c")};${voice}<\/script>`;
     html=html.replace(/<script>window\.KOKUSHI_PAGES=1;?<\/script>/,inj);
     saveBlob(new Blob([html],{type:"text/html"}),"kokushi-drill-offline.html");say("保存しました（約30MB）。保存したファイルをダブルクリックすると、インターネットなしで開けます。")
   }catch(e){say("保存できませんでした："+(e.message||e))}
@@ -1122,7 +1220,7 @@ function songHTML(){
     <div class="field"><span class="label">分野</span><div class="opts">${optBtns("subj",subjItems,SG.subjs,true)}</div></div>
     <div class="field"><span class="label">ジャンル</span><div class="opts">${optBtns("genre",Object.fromEntries(Object.entries(GENRES).map(([k,g])=>[k,g.name])),SG.genre)}</div></div>
     <div class="field"><span class="label">ムード</span><div class="opts">${optBtns("mood",Object.fromEntries(Object.entries(MOODS).map(([k,m])=>[k,m.name])),SG.mood)}</div></div>
-    <div class="field"><span class="label">ボーカル</span><div class="opts">${optBtns("vocal",VOCALS,SG.vocal)}</div><p class="note">${SG.vocal==="vv"?(vvReady()?"VOICEVOX が作った歌声で歌います。":CAN_VV?"プレーヤーの下の「VOICEVOX が直接歌う」で歌声を作ってください。できるまではアプリの合成の声で歌います。":"VOICEVOX が直接歌う機能は GitHub Pages 版で使えます。ここではアプリの合成の声で歌います。"):SG.vocal==="vox"?(SG.vox?"歌声ソフトで作った歌声（"+esc(SG.vox.name)+"）を伴奏に合わせて流します。":"まだ歌声ファイルがありません。プレーヤーの「歌声ソフト用に書き出す」から手順に沿って作ってください。"):SG.vocal==="sing"?"合成した歌声が、歌詞の読み（ひらがな）を一音ずつメロディに乗せて歌います。機械っぽい声です。本格的な歌声は、下の「歌声ソフト用に書き出す」から。":SG.vocal==="chorus"?"人の声（コーラス）の音色がメロディを歌い、歌詞は画面に流れます。":SG.vocal==="none"?"楽器だけで演奏し、歌詞は画面に流れます。":canVoice()?"歌詞を"+esc(voiceName())+"で"+(SG.vocal==="rap"?"ラップ":"読み上げ")+"します。":"この画面では読み上げを使えません。歌詞はカラオケ表示で流れます。"}</p></div>
+    <div class="field"><span class="label">ボーカル</span><div class="opts">${optBtns("vocal",VOCALS,SG.vocal)}</div><p class="note">${SG.vocal==="vv"?(vvReady()?"VOICEVOX が作った歌声で歌います。":CAN_VV?"プレーヤーの下の「VOICEVOX が直接歌う」で歌声を作ってください。できるまではアプリの合成の声で歌います。":"VOICEVOX が直接歌う機能は GitHub Pages 版で使えます。ここではアプリの合成の声で歌います。"):SG.vocal==="vox"?(SG.vox?"歌声ソフトで作った歌声（"+esc(SG.vox.name)+"）を伴奏に合わせて流します。":"まだ歌声ファイルがありません。プレーヤーの「歌声ソフト用に書き出す」から手順に沿って作ってください。"):SG.vocal==="sing"?"合成した歌声が、歌詞の読み（ひらがな）を一音ずつメロディに乗せて歌います。機械っぽい声です。本格的な歌声は、下の「歌声ソフト用に書き出す」から。":SG.vocal==="chorus"?"人の声（コーラス）の音色がメロディを歌い、歌詞は画面に流れます。":SG.vocal==="none"?"楽器だけで演奏し、歌詞は画面に流れます。":CLIP.man&&SG.useClips!==false?"録音した人の声（"+esc(CLIP.man.credit||"VOICEVOX")+"）で"+(SG.vocal==="rap"?"ラップ":"読み上げ")+"します。内蔵の歌詞以外は"+esc(voiceName())+"になります。":canVoice()?"歌詞を"+esc(voiceName())+"で"+(SG.vocal==="rap"?"ラップ":"読み上げ")+"します。":"この画面では読み上げを使えません。歌詞はカラオケ表示で流れます。"}</p></div>
     <div class="field"><span class="label">楽器（「おすすめ」はジャンルに合うもの。横にずらすとほかの楽器も選べます）</span></div>
     ${pickRow("lead","メロディ")}${pickRow("comp","伴奏")}${pickRow("bass","ベース")}${pickRow("kit","ドラム")}
     <div class="grid2">
@@ -1147,12 +1245,14 @@ function songHTML(){
       <button class="opt" id="s-mel" aria-pressed="${SG.melody}">メロディ</button>
       <button class="opt" id="s-blank" aria-pressed="${SG.blank}">穴埋め</button>
       <button class="opt" id="s-test">声を試す</button>
+      ${CLIP.man&&(SG.vocal==="read"||SG.vocal==="rap")?`<button class="opt" id="s-clips" aria-pressed="${SG.useClips!==false}">録音した人の声</button>`:""}
       ${SG.vocal==="rap"?`<button class="opt" id="s-adlib" aria-pressed="${SG.adlib!==false}">合いの手</button>`:""}
       <button class="opt" id="s-reroll">作曲し直す</button>
       <button class="opt" id="s-save">保存</button>
       <button class="opt" id="s-exp" aria-pressed="${SG.expOpen}">歌声ソフト用に書き出す</button>
     </div>
     ${SG.vocal==="vv"?vvPanelHTML():""}
+    ${recPanelHTML()}
     <div class="lyrics ${SG.blank?"blank":""}">${s.lines.map((l,i)=>`<div class="ly ${/サビ/.test(l.sec)?"chorus":""} ${P.on&&i===P.line?"cur":""}"><span class="sec">${esc(l.sec)}</span><span class="tx">${lyHTML(l.text)}${SG.vocal==="rap"&&SG.adlib!==false?`<span class="adlib">${esc(adlibFor(l,i).replace(/[【】]/g,""))}</span>`:""}${l.yomi&&SG.vocal!=="rap"?`<span class="yomi">${esc(l.yomi)}</span>`:""}</span></div>`).join("")}</div>
     ${SG.expOpen?`<div class="exp">
       <b>人に近い歌声にする（無料の歌声ソフト VOICEVOX を使用）</b>
@@ -1197,7 +1297,7 @@ on("s-voice",e=>{SG.voice=e.target.value},"change");on("s-singer",e=>{SG.singer=
   on("s-loop",()=>{SG.loop=!SG.loop;if(SG.loop&&P.end)P.end=0;render()});
   on("s-mel",()=>{SG.melody=!SG.melody;if(P.bus)P.bus.lead.gain.value=leadGain();render()});
   on("s-blank",()=>{SG.blank=!SG.blank;render()});
-  bindVV();on("s-test",testVoice);on("s-adlib",()=>{SG.adlib=SG.adlib===false;render()});
+  bindVV();bindRec();on("s-test",testVoice);on("s-clips",()=>{SG.useClips=SG.useClips===false;render()});on("s-adlib",()=>{SG.adlib=SG.adlib===false;render()});
   on("s-reroll",()=>{SG.song.seed=Math.floor(Math.random()*1e9);melCache.clear();render()});
   on("s-save",()=>{SG.saved.unshift({song:JSON.parse(JSON.stringify(SG.song)),genre:SG.genre,mood:SG.mood,pick:{...SG.pick},lead:SG.lead,comp:SG.comp,bass:SG.bass,kit:SG.kit,vocal:SG.vocal,singer:SG.singer,voice:SG.voice,bpm:SG.bpm});SG.saved=SG.saved.slice(0,30);saveSongs();render()});
   q("[data-load]").forEach(b=>b.onclick=()=>{const m=SG.saved[+b.dataset.load];const ok=(o,v)=>v&&o[v]?v:"auto";Object.assign(SG,{genre:GENRES[m.genre]?m.genre:"lofi",mood:MOODS[m.mood]?m.mood:"chill",vocal:VOCALS[m.vocal]?m.vocal:"read",voice:m.voice||"buttery",singer:m.singer||"f",bpm:m.bpm||null,song:JSON.parse(JSON.stringify(m.song)),subjs:m.song.subjs.slice()});SG.pick=m.pick?{lead:ok(INSTS,m.pick.lead),comp:ok(INSTS,m.pick.comp),bass:ok(BASSES,m.pick.bass),kit:ok(KITS,m.pick.kit)}:{lead:"auto",comp:"auto",bass:"auto",kit:"auto"};SG.melody=SG.vocal!=="rap";applyAuto();melCache.clear();preload();if(P.on)play();render()});
@@ -1208,6 +1308,7 @@ on("s-voice",e=>{SG.voice=e.target.value},"change");on("s-singer",e=>{SG.singer=
 }
 (async()=>{
   newSong(autoLyrics());applyAuto();
+  loadClipManifest().then(m=>{if(m){preloadClips();if(view==="song")render()}});
   try{preload()}catch(e){}
   const use=window.claude&&window.claude.use;
   if(use){const [t,s,d]=await Promise.all([use("tts").catch(()=>null),use("sample").catch(()=>null),use("downloads").catch(()=>null)]);caps.tts=t;caps.sample=s;caps.downloads=d;if(view==="song")render()}
