@@ -70,6 +70,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .choice .k{font-family:var(--f-num);font-weight:700;color:var(--muted)}
 .choice:disabled{cursor:default}
 .choice.correct{background:var(--ok-soft);border-color:var(--ok)}
+.choice.sel{border-color:var(--accent);background:var(--accent-soft)}
+.stem.case{font-size:.92rem;color:var(--muted);border-left:3px solid var(--line);padding-left:10px}
 .choice.wrong{background:var(--ng-soft);border-color:var(--ng)}
 .choice .tag{font-size:.7rem;font-weight:700}
 .choice.correct .tag{color:var(--ok)} .choice.wrong .tag{color:var(--ng)}
@@ -209,7 +211,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function rec(id){return st.rec[id]||{n:0,ok:0,box:0,due:0,last:null}}
 function subjStats(s){const qs=Q.filter(q=>q.s===s);let n=0,ok=0,done=0;qs.forEach(q=>{const r=rec(q.id);n+=r.n;ok+=r.ok;if(r.n)done++});return {total:qs.length,done,n,ok,rate:n?ok/n:null}}
-function dueList(){const now=Date.now();return Q.filter(q=>{const r=rec(q.id);return r.n&&(r.last===false||r.due<=now)})}
+function dueList(){const now=Date.now();return Q.concat(PAST).filter(q=>{const r=rec(q.id);return r.n&&(r.last===false||r.due<=now)})}
 function overall(){let n=0,ok=0,done=0;Q.forEach(q=>{const r=rec(q.id);n+=r.n;ok+=r.ok;if(r.n)done++});return {n,ok,done}}
 function daysLeft(){const d=new Date(st.exam+"T00:00:00");return Math.ceil((d-new Date())/DAY)}
 function rateClass(r){return r==null?"":r<.6?"low":r<.8?"mid":"hi"}
@@ -218,7 +220,17 @@ function pct(r){return r==null?"—":Math.round(r*100)+"%"}
 function setView(v){view=v;document.querySelectorAll("nav button").forEach(b=>b.toggleAttribute("aria-current",b.dataset.view===v)||b.dataset.view===v&&b.setAttribute("aria-current","page"));render()}
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 
-function start(list,name){if(!list.length)return;session={name,list,i:0,answers:[],picked:null};setView("quiz")}
+function start(list,name){if(!list.length)return;session={name,list,i:0,answers:[],picked:null,sel:[]};setView("quiz")}
+/* 過去問（利用者が取り込んだデータ。このブラウザ内だけに保存） */
+const PKEY="kokushi-past-v1";let PAST=[],PASTMETA=null;
+try{const v=JSON.parse(localStorage.getItem(PKEY)||"null");if(v){PAST=v.questions||[];PASTMETA={title:v.title,source:v.source}}}catch(e){}
+async function importPast(file){
+  if(!file)return;try{const v=JSON.parse(await file.text());const qs=(v.questions||[]).filter(q=>q&&q.id&&q.q&&Array.isArray(q.c));if(!qs.length)throw 0;
+    PAST=qs;PASTMETA={title:v.title,source:v.source};try{localStorage.setItem(PKEY,JSON.stringify({title:v.title,source:v.source,questions:qs}))}catch(e){st.pastMsg="取り込みましたが、ブラウザに保存できませんでした（次に開いたときは取り込み直してください）。"}
+    st.pastMsg=st.pastMsg||`${qs.length}問を取り込みました。`}catch(e){st.pastMsg="このファイルは過去問データとして読み込めませんでした。"}
+  render();
+}
+function startPast(f,name,n,ordered){let l=PAST.filter(q=>(st.pastImg||!q.img)&&f(q));if(!ordered)l=shuffle(l);if(n)l=l.slice(0,n);start(l,name)}
 
 function render(){
   const el=$("#view");
@@ -248,6 +260,17 @@ function homeHTML(){
     <button class="mode" id="m-review" ${due?"":"disabled"}><b>復習 ${due}問</b><span>${due?"間違えた問題と復習期限の問題":"今日の復習はありません"}</span></button>
     <button class="mode" id="m-kinki"><b>禁忌肢ドリル</b><span>選ぶと致命的な選択肢を含む問題</span></button>
   </section>
+  <section class="panel" aria-label="過去問">
+    <div class="row"><h2>過去問</h2>${PAST.length?`<span class="note">${esc(PASTMETA&&PASTMETA.title||"")}・${PAST.length}問</span>`:""}</div>
+    ${PAST.length?`<div class="modes">
+      <button class="mode" id="m-past-h"><b>必修</b><span>${PAST.filter(q=>q.s==="必修"&&(st.pastImg||!q.img)).length}問</span></button>
+      <button class="mode" id="m-past-r"><b>ランダム20問</b><span>一般・臨床・必修から</span></button>
+      <button class="mode" id="m-past-all"><b>全問を順番に</b><span>${PAST.filter(q=>st.pastImg||!q.img).length}問</span></button></div>
+      <div class="row"><label class="note"><input type="checkbox" id="past-img" ${st.pastImg?"checked":""}> 画像（別冊）が必要な問題も出す（${PAST.filter(q=>q.img).length}問）</label><button class="btn ghost" id="past-del">取り込んだ過去問を消す</button></div>`:
+    `<p class="note" style="font-size:.88rem">Claude が作った過去問データ（.json）を取り込むと、ここで解けます。過去問は公開しているアプリには入れず、このブラウザの中だけに保存します。</p>
+      <label class="btn ghost" for="past-file" style="align-self:flex-start">過去問データを取り込む</label><input type="file" id="past-file" accept=".json,application/json" hidden>`}
+    ${st.pastMsg?`<p class="note">${esc(st.pastMsg)}</p>`:""}
+  </section>
   <section class="panel" aria-label="分野別">
     <div class="row"><h2>分野別に解く</h2><span class="note">分野名を押すとその分野だけ出題</span></div>
     <div>${SUBJECTS.map(s=>{const x=subjStats(s);return `<button class="subj" data-subj="${s}"><span>${s}</span><span class="bar"><i class="${rateClass(x.rate)}" style="width:${x.rate==null?0:Math.round(x.rate*100)}%"></i></span><span class="num">${pct(x.rate)}</span></button>`}).join("")}</div>
@@ -258,26 +281,36 @@ function pickHTML(){
   return `<section class="panel"><h2>演習を始める</h2><p class="note" style="font-size:.9rem">ホームでモードか分野を選ぶと、ここで出題されます。</p><div><button class="btn" id="go-home">ホームへ</button></div></section>`;
 }
 
+const corrOf=q=>Array.isArray(q.a)?q.a:[q.a];
+const isOk=(q,ans)=>q.num!=null?String(ans).replace(/\s/g,"")===String(q.num):(()=>{const c=corrOf(q);return ans.length===c.length&&c.every(x=>ans.includes(x))})();
+const MHLW_URL="https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp250428-01.html";
 function quizHTML(){
-  const s=session,q=s.list[s.i],ans=s.picked;
-  const done=ans!==null;
+  const s=session,q=s.list[s.i],ans=s.picked,done=ans!==null,corr=corrOf(q),need=q.num!=null?0:corr.length,sel=s.sel||[];
+  const ok=done&&isOk(q,ans);
+  const past=!!q.blk;
   return `<section class="panel" aria-live="polite">
     <div class="row"><span class="label">${esc(s.name)}　<span class="num">${s.i+1} / ${s.list.length}</span></span>
-      <span style="display:flex;gap:6px"><span class="chip">${q.s}</span><span class="chip">${q.t}</span>${q.kinki!=null?'<span class="chip kinki">禁忌肢あり</span>':""}</span></div>
+      <span style="display:flex;gap:6px;flex-wrap:wrap">${past?`<span class="chip">第119回 ${q.blk}-${q.n}</span>`:""}<span class="chip">${esc(q.s)}</span>${q.t?`<span class="chip">${esc(q.t)}</span>`:""}${need>1?`<span class="chip">${need}つ選ぶ</span>`:""}${q.num!=null?'<span class="chip">計算</span>':""}${q.kinki!=null?'<span class="chip kinki">禁忌肢あり</span>':""}</span></div>
     <div class="progress"><i style="width:${(s.i/s.list.length)*100}%"></i></div>
+    ${q.case?`<p class="stem case">${esc(q.case)}</p>`:""}
     <p class="stem">${esc(q.q)}</p>
-    <ul class="choices">${q.c.map((c,i)=>{let cls="",tag="";if(done){if(i===q.a){cls="correct";tag="正解"}else if(i===ans){cls="wrong";tag=i===q.kinki?"禁忌":"不正解"}}
+    ${q.img?`<div class="alert" style="color:var(--warn);border-color:var(--warn);background:none">この問題は別冊の画像${q.bessatsu?`（No.${esc(q.bessatsu.join("・"))}）`:""}を見て解く問題です。厚生労働省の「${q.blk}問題 別冊」PDFで確認してください。</div>`:""}
+    ${q.num!=null?`<div class="row" style="justify-content:flex-start"><input type="text" id="numans" inputmode="numeric" ${done?"disabled":""} value="${done?esc(ans):""}" aria-label="答えの数値" style="width:8em"> <span>${esc(q.unit||"")}</span>${done?"":'<button class="btn" id="numgo">答える</button>'}</div>`:
+    `<ul class="choices">${q.c.map((c,i)=>{let cls="",tag="";if(done){if(corr.includes(i)){cls="correct";tag="正解"}else if(ans.includes(i)){cls="wrong";tag=i===q.kinki?"禁忌":"不正解"}}else if(sel.includes(i))cls="sel";
       return `<li><button class="choice ${cls}" data-i="${i}" ${done?"disabled":""}><span class="k">${"abcde"[i]}</span><span>${esc(c)}</span><span class="tag">${tag}</span></button></li>`}).join("")}</ul>
+    ${!done&&need>1?`<div class="row"><span class="note">${sel.length} / ${need} 個選択中</span><button class="btn" id="multigo" ${sel.length===need?"":"disabled"}>答える</button></div>`:""}`}
     ${done?`<div class="explain">
-      <div class="verdict ${ans===q.a?"ok":"ng"}">${ans===q.a?"正解":"不正解"}</div>
-      ${ans===q.kinki?`<div class="alert">禁忌肢を選びました。本番では禁忌肢の選択数が一定を超えると、総得点に関わらず不合格になります。</div>`:""}
-      <p>${esc(q.e)}</p>
-      <div class="point"><b>要点</b>　${esc(q.p)}</div>
+      <div class="verdict ${ok?"ok":"ng"}">${ok?"正解":"不正解"}</div>
+      ${!ok&&q.num!=null?`<p>正答：<b class="num">${esc(q.num)}</b> ${esc(q.unit||"")}</p>`:""}
+      ${!ok&&q.num==null&&past?`<p>正答：<b>${corr.map(x=>"abcde"[x]).join("、")}</b></p>`:""}
+      ${ans.includes&&ans.includes(q.kinki)?`<div class="alert">禁忌肢を選びました。本番では禁忌肢の選択数が一定を超えると、総得点に関わらず不合格になります。</div>`:""}
+      ${q.e?`<p>${esc(q.e)}</p>`:""}
+      ${q.p?`<div class="point"><b>要点</b>　${esc(q.p)}</div>`:""}
+      ${past?`<div class="point" id="ai-ex">${st.ex&&st.ex[q.id]?`<b>Claudeの解説</b>（AIの解説です。誤りがありえます）<br>${esc(st.ex[q.id]).replace(/\n/g,"<br>")}`:typeof caps!=="undefined"&&caps.sample?'<button class="btn ghost" id="ai-go">Claudeに解説してもらう</button>':'解説は付いていません。'}</div>`:""}
       <div class="row"><span class="note"><span class="kbd">Enter</span> で次へ</span><button class="btn" id="next">${s.i+1<s.list.length?"次の問題":"結果を見る"}</button></div>
-    </div>`:`<p class="note"><span class="kbd">a</span>〜<span class="kbd">e</span> または <span class="kbd">1</span>〜<span class="kbd">5</span> キーでも回答できます</p>`}
+    </div>`:need===1?`<p class="note"><span class="kbd">a</span>〜<span class="kbd">e</span> または <span class="kbd">1</span>〜<span class="kbd">5</span> キーでも回答できます</p>`:""}
   </section>`;
 }
-
 function resultHTML(){
   const s=session,ok=s.answers.filter(a=>a.ok).length,k=s.answers.filter(a=>a.kinki).length;
   const r=ok/s.answers.length;
@@ -288,7 +321,7 @@ function resultHTML(){
       <div class="kpi"><span class="label">正答率</span><span class="num" style="color:${r<.8?"var(--ng)":"var(--ok)"}">${pct(r)}</span><span class="sub">必修の目安 80%</span></div>
       <div class="kpi"><span class="label">禁忌肢選択</span><span class="num" style="color:${k?"var(--ng)":"inherit"}">${k}</span></div>
     </div>
-    <ul class="result-list">${s.answers.map(a=>{const q=Q.find(x=>x.id===a.id);return `<li><span style="color:${a.ok?"var(--ok)":"var(--ng)"};font-weight:700">${a.ok?"○":"×"}</span><span>[${q.s}] ${esc(q.p)}</span></li>`}).join("")}</ul>
+    <ul class="result-list">${s.answers.map(a=>{const q=Q.concat(PAST).find(x=>x.id===a.id);if(!q)return "";return `<li><span style="color:${a.ok?"var(--ok)":"var(--ng)"};font-weight:700">${a.ok?"○":"×"}</span><span>${q.blk?`[第119回 ${q.blk}-${q.n}] `+esc(q.q.slice(0,40))+"…":`[${q.s}] `+esc(q.p)}</span></li>`}).join("")}</ul>
     <div class="row"><button class="btn ghost" id="go-home">ホームへ</button>${s.answers.some(a=>!a.ok)?'<button class="btn" id="retry">間違えた問題を解き直す</button>':""}</div>
   </section>`;
 }
@@ -313,14 +346,29 @@ function statsHTML(){
     <div class="row"><span class="note" id="off-msg"></span><button class="btn" id="off-build">PC保存版を保存</button></div></section>`:""}</div>`;
 }
 
-function answer(i){
+function pick(i){const s=session,q=s.list[s.i];if(s.picked!==null)return;const need=corrOf(q).length;
+  if(need===1)return answer([i]);s.sel=s.sel||[];s.sel=s.sel.includes(i)?s.sel.filter(x=>x!==i):s.sel.length<need?[...s.sel,i]:s.sel;render()}
+function answer(a){
   const s=session,q=s.list[s.i];if(s.picked!==null)return;
-  s.picked=i;const ok=i===q.a;
+  s.picked=a;const ok=isOk(q,a);
   const r=rec(q.id);r.n++;if(ok)r.ok++;r.box=ok?Math.min(r.box+1,INTERVAL.length-1):0;r.due=Date.now()+INTERVAL[r.box]*DAY;r.last=ok;st.rec[q.id]=r;
   st.log.push({id:q.id,ok,t:Date.now()});if(st.log.length>2000)st.log=st.log.slice(-2000);
-  s.answers.push({id:q.id,ok,kinki:i===q.kinki});save();render();
+  s.answers.push({id:q.id,ok,kinki:Array.isArray(a)&&a.includes(q.kinki)});save();render();
 }
-function next(){session.i++;session.picked=null;render();window.scrollTo({top:0})}
+async function aiExplain(){
+  const s=session,q=s.list[s.i];if(!caps.sample)return;const box=document.getElementById("ai-ex");if(box)box.textContent="Claudeが解説を書いています…";
+  const prompt=`医師国家試験の過去問の解説を日本語で書いてください。正答は公式の正答です。正答を変えたり疑ったりしないでください。画像（別冊）は見られないので、画像所見に触れる場合は「画像では〜が考えられる」程度にとどめてください。
+形式：1行目に「正答の理由」、続けて誤りの選択肢それぞれを1行ずつ、最後に「要点：」で覚えるポイントを1行。全体で400字以内。
+
+${q.case?"症例："+q.case+"\n":""}問題：${q.q}
+${q.num!=null?"":q.c.map((c,i)=>"abcde"[i]+". "+c).join("\n")}
+正答：${q.num!=null?q.num+" "+(q.unit||""):corrOf(q).map(x=>"abcde"[x]).join("、")}`;
+  try{const r=await caps.sample(prompt,{modelTier:"default"});st.ex=st.ex||{};st.ex[q.id]=String(r.text||"").slice(0,1200);save()}
+  catch(e){if(box)box.textContent=e&&e.code==="rate_limited"?"混み合っています。少し待ってからもう一度押してください。":"解説を受け取れませんでした。";return}
+  render();
+}
+
+function next(){session.i++;session.picked=null;session.sel=[];render();window.scrollTo({top:0})}
 
 function bind(){
   const on=(id,f)=>{const e=document.getElementById(id);if(e)e.addEventListener("click",f)};
@@ -334,12 +382,17 @@ function bind(){
   on("reset",()=>{$("#reset-area").innerHTML='<span class="note">本当に消去しますか？</span> <button class="btn ghost" id="reset-no">やめる</button> <button class="btn" id="reset-yes" style="background:var(--ng);border-color:var(--ng)">消去する</button>';
     on("reset-no",render);on("reset-yes",()=>{st.rec={};st.log=[];save();render()})});
   document.querySelectorAll("[data-subj]").forEach(b=>b.addEventListener("click",()=>start(shuffle(Q.filter(q=>q.s===b.dataset.subj)),b.dataset.subj)));
-  document.querySelectorAll(".choice").forEach(b=>b.addEventListener("click",()=>answer(+b.dataset.i)));
+  document.querySelectorAll(".choice").forEach(b=>b.addEventListener("click",()=>pick(+b.dataset.i)));
+  on("multigo",()=>answer(session.sel.slice()));on("numgo",()=>{const v=document.getElementById("numans").value.trim();if(v)answer(v)});on("ai-go",aiExplain);
+  const ni=document.getElementById("numans");if(ni&&!ni.disabled){ni.focus();ni.addEventListener("keydown",e=>{if(e.key==="Enter"&&ni.value.trim()){e.preventDefault();answer(ni.value.trim())}})}
+  on("past-file",null);const pf=document.getElementById("past-file");if(pf)pf.addEventListener("change",()=>importPast(pf.files&&pf.files[0]));
+  on("m-past-h",()=>startPast(q=>q.s==="必修","過去問 必修"));on("m-past-r",()=>startPast(()=>true,"過去問 ランダム20問",20));on("m-past-all",()=>startPast(()=>true,"過去問 全問",0,true));
+  on("past-img",()=>{st.pastImg=!st.pastImg;save();render()});on("past-del",()=>{PAST=[];try{localStorage.removeItem(PKEY)}catch(e){}render()});
   const ex=document.getElementById("exam");if(ex)ex.addEventListener("change",()=>{st.exam=ex.value;save();render()});
 }
 document.addEventListener("keydown",e=>{
   if(view!=="quiz"||!session||session.i>=session.list.length||e.target.tagName==="INPUT")return;
-  if(session.picked===null){const m="abcde".indexOf(e.key.toLowerCase());const n="12345".indexOf(e.key);const i=m>=0?m:n;if(i>=0)answer(i)}
+  if(session.picked===null){const q=session.list[session.i];if(q.num!=null)return;const m="abcde".indexOf(e.key.toLowerCase());const n="12345".indexOf(e.key);const i=m>=0?m:n;if(i>=0)pick(i);else if(e.key==="Enter"&&session.sel&&session.sel.length===corrOf(q).length){e.preventDefault();answer(session.sel.slice())}}
   else if(e.key==="Enter"){e.preventDefault();next()}
 });
 function setNav(){document.querySelectorAll("nav button").forEach(b=>{if(b.dataset.view===view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")})}
