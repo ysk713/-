@@ -1033,6 +1033,22 @@ function vaccineSection(c) {
 const TRIP_FROM = "NRT";   // 出発は東京（成田）
 const extLink = (href, text) => el("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
 // dep・ret は "YYYY-MM-DD"（空なら日付なしで検索。ret が空なら片道）
+// Google フライトの検索条件（tfs）。Google フライト自身のリンクと同じ形（protobuf を URL 用の base64 にしたもの）で、
+// 区間ごとに「日付・出発空港・到着空港」、大人1人・エコノミー・往復/片道を入れる
+function googleFlightsUrl(from, to, dep, ret) {
+  const enc = new TextEncoder();
+  const varint = (n) => { const b = []; while (n > 127) { b.push((n & 127) | 128); n >>>= 7; } b.push(n); return b; };
+  const field = (no, bytes) => [...varint((no << 3) | 2), ...varint(bytes.length), ...bytes];   // 長さつきの項目
+  const num = (no, v) => [...varint(no << 3), ...varint(v)];                                       // 数の項目
+  const airport = (code) => [...num(1, 1), ...field(2, [...enc.encode(code)])];
+  const leg = (a, b, d) => [...(d ? field(2, [...enc.encode(d)]) : []), ...field(13, airport(a)), ...field(14, airport(b))];
+  const roundTrip = !dep || !!ret;
+  const bytes = [...field(3, leg(from, to, dep)), ...(roundTrip ? field(3, leg(to, from, ret)) : []),
+    ...num(8, 1), ...num(9, 1), ...num(19, roundTrip ? 1 : 2)];
+  const b64 = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return `https://www.google.com/travel/flights/search?tfs=${b64}&hl=${L("ja", "en")}&curr=${L("JPY", "USD")}`;
+}
+
 const FLIGHT_SITES = ["google", "skyscanner", "expedia", "kayak", "tripcom", "momondo", "cheapflights"];
 function travelLinks({ from, to, city, dep = "", ret = "" }, { flights = FLIGHT_SITES, hotels = true, map = false } = {}) {
   const out = [];
@@ -1041,9 +1057,7 @@ function travelLinks({ from, to, city, dep = "", ret = "" }, { flights = FLIGHT_
   const expDate = (d) => { const [y, m, dd] = d.split("-"); return L(`${y}/${m}/${dd}`, `${m}/${dd}/${y}`); };
   if (to) {
     if (flights.includes("google")) {
-      // Google フライトが読み取れる英語の書き方「Flights to 行き先 from 出発地 on 行きの日 through 帰りの日」
-      const when = dep ? ` on ${dep}${ret ? ` through ${ret}` : " one way"}` : "";
-      out.push(extLink(`https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights to ${to} from ${from}${when}`)}&hl=${L("ja", "en")}&curr=${L("JPY", "USD")}`, L("✈ Google フライト", "✈ Google Flights")));
+      out.push(extLink(googleFlightsUrl(from, to, dep, ret), L("✈ Google フライト", "✈ Google Flights")));
     }
     if (flights.includes("expedia")) {
       // Expedia は日付がないと検索結果を開けないので、日付がないときは航空券の検索画面を開く
