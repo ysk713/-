@@ -817,7 +817,7 @@ def check_template():
             or hy["C1"].value is not None or hy["C2"].protection.locked or len(rows) < 1000:
         problems.append("含有量の▼（頻用薬の規格から選ぶ）がない、または頻用薬に規格・先発品（商品名から始まる候補）がない")
     sd, sj = wb["診断書"], wb["指示書"]
-    if sd["A15"].value != "（1）" or "A15:B15" in [str(m) for m in sd.merged_cells.ranges] or sd.column_dimensions["A"].width > 8 or [sd[f"{c}14"].value for c in "CDEFG"] != ["含有量", "用法", "用量", "1日合計", None] or not sd.column_dimensions["G"].hidden or "D15:E15" in [str(m) for m in sd.merged_cells.ranges] or sd.column_dimensions["C"].width > 8 or sd.print_area != "'診断書'!$A$1:$G$42" \
+    if sd["A15"].value != "（1）" or "A15:B15" in [str(m) for m in sd.merged_cells.ranges] or sd.column_dimensions["A"].width > 8 or [sd[f"{c}14"].value for c in "CDEFG"] != ["含有量", "用法", "用量", "1日合計", None] or not sd.column_dimensions["G"].hidden or "D15:E15" in [str(m) for m in sd.merged_cells.ranges] or len({sd.column_dimensions[c].width for c in "CDEF"}) != 1 or sd.column_dimensions["B"].width <= sd.column_dimensions["C"].width or sd.print_area != "'診断書'!$A$1:$G$42" \
             or sj.column_dimensions["D"].width <= sj.column_dimensions["E"].width or sj["F12"].value != "１日分\n使用量" or sj["G12"].value != "日数" or "F13:G13" in [str(m) for m in sj.merged_cells.ranges] or sj["A13"].value != "（1）":
         problems.append("診断書の服用薬が「含有量・用法・用量・1日合計・日数」の別の欄でない（含有量は狭く）、または指示書が「用法（広く）・用量・1日分使用量・日数」の別の列でない")
     mm = wb["医薬品マスター"] if "医薬品マスター" in wb.sheetnames else None
