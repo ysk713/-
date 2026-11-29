@@ -386,6 +386,48 @@ def merge(old: list[dict], new: list[dict], key: str, keep_days: int, limit: int
     return items[:limit]
 
 
+def collect_air_quality(cfg: dict, countries: list[dict]) -> None:
+    """各国の首都（data/places の home）の大気質（米国 AQI・PM2.5）を Open-Meteo から取って data/news/aqi.json に書く。
+    地図の「空気の質」の色分けに使う。国の画面では、その時点の値を画面側で取り直す。"""
+    aq = cfg.get("air_quality", {})
+    if not aq.get("enabled"):
+        return
+    points = []
+    for c in countries:
+        gaz = load_json(DATA / "places" / f"{c['a2']}.json", None)
+        if not gaz or not gaz.get("places"):
+            continue
+        home = next((p for p in gaz["places"] if p["id"] == gaz.get("home")), gaz["places"][0])
+        points.append((c["a2"], home))
+    out: dict[str, dict] = {}
+    size = aq.get("batch", 50)
+    for i in range(0, len(points), size):
+        chunk = points[i:i + size]
+        url = aq["url"] + "?" + urllib.parse.urlencode({
+            "latitude": ",".join(str(p["lat"]) for _, p in chunk),
+            "longitude": ",".join(str(p["lon"]) for _, p in chunk),
+            "current": "us_aqi,pm2_5,pm10", "timezone": "GMT"})
+        raw = fetch(url)
+        try:
+            rows = json.loads(raw) if raw else []
+        except json.JSONDecodeError:
+            rows = []
+        if isinstance(rows, dict):  # 地点が1つだと配列ではなく1つのオブジェクトで返る
+            rows = [rows]
+        for (a2, place), row in zip(chunk, rows):
+            cur = (row or {}).get("current") or {}
+            if cur.get("us_aqi") is None:
+                continue
+            out[a2] = {"aqi": round(cur["us_aqi"]), "pm25": cur.get("pm2_5"), "pm10": cur.get("pm10"),
+                       "time": cur.get("time"), "city": place.get("en"), "city_ja": place.get("ja")}
+        time.sleep(aq.get("interval_sec", 1))
+    log(f"[air] {len(out)} か国の大気質")
+    if out:
+        (OUT / "aqi.json").write_text(json.dumps({"generated_at": NOW.isoformat(timespec="seconds"),
+                                                  "source": aq.get("source", ""), "countries": out},
+                                                 ensure_ascii=False, separators=(",", ":")))
+
+
 def load_json(path: Path, default):
     try:
         return json.loads(path.read_text())
@@ -519,6 +561,12 @@ def main() -> None:
         # トップ画面の「注目の動画」用
         for q in ys.get("global_queries", []):
             global_videos.extend(youtube_search(key, q, ys))
+
+    # 4b) 大気質（首都の AQI）
+    try:
+        collect_air_quality(cfg, countries)
+    except Exception as e:  # 大気質が取れなくてもニュースの収集は続ける
+        log(f"[air] 取得できませんでした: {e}")
 
     # 5) 前回分とマージして書き出し（一定期間のニュースを蓄積）
     keep, vkeep = cfg.get("retention_days", 14), cfg.get("video_retention_days", 60)

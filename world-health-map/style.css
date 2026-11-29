@@ -323,3 +323,17 @@ body[data-video="s"] .videos li:nth-child(n+3), body[data-video="m"] .videos li:
 .chip.alert-country { display: inline-flex; align-items: center; gap: 4px; }
 .alert-remove { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; }
 .callout-news { margin-top: 6px; width: 100%; padding: 7px 10px; border-radius: 999px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+/* 空気の質（AQI） */
+.chip.aqi { border-color: #3fb950; }
+.chip.aqi[aria-pressed="true"] { background: #2f8f3e; border-color: #2f8f3e; color: #fff; }
+.aqi-box { margin-top: 6px; }
+.aqi-box h3 { margin-top: 14px; }
+.aqi-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.aqi-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; }
+.aqi-city { min-width: 8em; font-weight: 600; }
+.aqi-badge { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.aqi-note { margin: 8px 0 0; font-size: 13px; padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); }
+.aqi-legend { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.aqi-legend li { display: grid; grid-template-columns: 5.5em 1fr; gap: 8px; align-items: start; }
+.aqi-legend .aqi-badge { text-align: center; }
+.aqi-rank-val { display: inline-flex; align-items: center; gap: 4px; }

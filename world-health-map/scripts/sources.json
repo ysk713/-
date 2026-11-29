@@ -78,6 +78,15 @@
     }
   },
 
+  "air_quality": {
+    "_comment": "各国の首都の大気質（米国 AQI・PM2.5）。Open-Meteo Air Quality API（キー不要。データは CAMS / Copernicus、CC BY 4.0）。",
+    "enabled": true,
+    "url": "https://air-quality-api.open-meteo.com/v1/air-quality",
+    "batch": 50,
+    "interval_sec": 1,
+    "source": "Open-Meteo Air Quality API (CAMS, CC BY 4.0)"
+  },
+
   "global_feeds": [
     {"name": "WHO ニュース", "name_en": "WHO news", "url": "https://www.who.int/rss-feeds/news-english.xml", "lang": "en", "official": true},
     {"name": "WHO 感染症アウトブレイク情報 (DON)", "name_en": "WHO Disease Outbreak News", "url": "https://news.google.com/rss/search?q=site%3Awho.int/emergencies/disease-outbreak-news%20when%3A30d&hl=en-US&gl=US&ceid=US:en", "lang": "en", "official": true},

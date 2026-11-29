@@ -59,6 +59,8 @@ const state = {
   dz: null,           // Map<a2, Map<病名, 記事数>>
   types: new Set(["health"]),  // 表示するニュースの種類（複数選べる）
   mode: "news",       // "news"（ニュース地図）か "air"（空港・路線）
+  aqiMode: false,     // 地図を首都の空気の質（AQI）で塗っているとき
+  aqiData: null,      // data/news/aqi.json（毎朝の首都の AQI）
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -153,6 +155,7 @@ async function init() {
     fromHash();
   });
   $("#tour-btn").onclick = () => (tour ? endTour() : toggleTourMenu());
+  $("#aqi-btn").onclick = () => { location.hash = state.aqiMode ? "" : "aqi"; };
   document.querySelectorAll("#mode button").forEach((b) => {
     b.onclick = () => { location.hash = b.dataset.mode === "air" ? "air" : ""; };
   });
@@ -216,6 +219,7 @@ function setLang(lang) {
   else if (tour) showTourCard();
   else if (state.selected) showCountry(state.selected);
   else if (state.disease) showDisease(state.disease);
+  else if (state.aqiMode) showAqiOverview();
   else showOverview();
 }
 
@@ -363,6 +367,7 @@ function drawMap(world) {
       tip.replaceChildren(
         el("strong", {}, c ? cname(c) : f.properties.name),
         !c ? L("データなし", "No data")
+          : state.aqiMode ? aqiText(c)
           : state.disease ? L(`${state.disease}の記事 ${countOf(c)} 件`, `${dname(state.disease)}: ${per(countOf(c), "", "article", "articles").trim()}`)
           : L(`記事 ${countOf(c)} 件・動画 ${info?.videos || 0} 本`,
               `${per(countOf(c), "", "article", "articles").trim()} · ${per(info?.videos || 0, "", "video", "videos").trim()}`),
@@ -426,6 +431,14 @@ function drawMap(world) {
 // 色の段階は記事数の分位で決める（データ量に合わせて自動調整）。病気の表示中は別の色で塗る
 function recolor() {
   if (state.mode === "air") { paths.attr("fill", "var(--land-empty)"); return; }
+  if (state.aqiMode) {
+    paths.attr("fill", (f) => { const v = aqiOf(countryOf(f)); return v ? aqiLevel(v.aqi).color : "var(--land-empty)"; });
+    $("#legend-title").textContent = L("首都の空気の質（米国AQI）", "Air quality in the capital (US AQI)");
+    $("#legend-scale").replaceChildren(...AQI_LEVELS.map((l) => el("span", { style: `background:${l.color}`, title: L(l.ja, l.en) })));
+    legendEnds(L("良い", "Good"), L("危険", "Hazardous"));
+    return;
+  }
+  legendEnds(L("少", "Fewer"), L("多", "More"));
   const scale = state.disease ? DZ : HEAT;
   const counts = state.countries.map(countOf).filter((n) => n > 0).sort(d3.ascending);
   const thresholds = [0.2, 0.4, 0.6, 0.8].map((q) => d3.quantile(counts, q) || 0);
@@ -437,6 +450,13 @@ function recolor() {
     ? L(`「${state.disease}」の報道件数`, `News mentioning ${dname(state.disease)}`)
     : L("直近の記事数", "Recent articles");
   $("#legend-scale").replaceChildren(...scale.map((v) => el("span", { style: `background:var(${v})` })));
+}
+
+// 凡例の両端の文字（ふだんは記事数の「少・多」、空気の質のときは「良い・危険」）
+function legendEnds(lo, hi) {
+  const [a, b] = document.querySelectorAll(".legend-labels span");
+  if (a) a.textContent = lo;
+  if (b) b.textContent = hi;
 }
 
 function setZoom(k) {
@@ -565,6 +585,20 @@ async function fromHash() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h === "air" || h.startsWith("air-")) return enterAirMode(h.slice(4));
   if (state.mode === "air") exitAirMode();
+  if (h === "aqi") {
+    await ensureAqi();
+    state.aqiMode = true;
+    state.disease = null;
+    state.selected = null;
+    state.region = "all";
+    syncControls();
+    recolor();
+    zoomToRegion("all");
+    showAqiOverview();
+    return;
+  }
+  // 国を開いたときは空気の質の表示を続け、それ以外に移ったら解除する
+  if (!state.byA2.has(h) && state.aqiMode) { state.aqiMode = false; recolor(); }
   if (h.startsWith("d-") && DISEASE_BY_KEY.has(h.slice(2))) {
     await ensureDiseaseCounts();
     state.disease = DISEASE_BY_KEY.get(h.slice(2));
@@ -603,6 +637,7 @@ function syncControls() {
   highlight();
   $("#search").value = state.selected ? cname(state.byA2.get(state.selected)) : "";
   $("#disease").value = state.disease ? DISEASE_KEY.get(state.disease) : "";
+  $("#aqi-btn")?.setAttribute("aria-pressed", String(state.aqiMode));
 }
 
 /* ---------- 空港・路線タブ（世界の空港を地図に描き、2つ選ぶと航路を出す） ---------- */
@@ -920,6 +955,102 @@ function videoSizeControl() {
       } }, L(ja, en))));
 }
 
+/* ---------- 空気の質（AQI）: 地図の色分けは毎朝の首都の値、国の画面ではその時点の主な都市の値 ---------- */
+// 米国 EPA の AQI の区分。データは Open-Meteo Air Quality API（CAMS / Copernicus、CC BY 4.0）
+const AQI_LEVELS = [
+  { max: 50, ja: "良好", en: "Good", color: "#3fb950", ink: "#0b2a12", note: ["ふつうに過ごしてよい", "Air quality is satisfactory"] },
+  { max: 100, ja: "普通", en: "Moderate", color: "#f2d024", ink: "#3a3000", note: ["とても敏感な人は長時間の屋外の運動を控える", "Unusually sensitive people should limit long outdoor exertion"] },
+  { max: 150, ja: "敏感な人に悪影響", en: "Unhealthy for sensitive groups", color: "#f28c28", ink: "#2e1500", note: ["子ども・高齢者・呼吸器や心臓の病気がある人は屋外の運動を控える", "Children, older adults and people with heart or lung disease should reduce outdoor exertion"] },
+  { max: 200, ja: "健康に悪い", en: "Unhealthy", color: "#e5484d", ink: "#ffffff", note: ["誰でも屋外の長い運動を控える。マスクも考える", "Everyone should reduce prolonged outdoor exertion"] },
+  { max: 300, ja: "とても健康に悪い", en: "Very unhealthy", color: "#8e44ad", ink: "#ffffff", note: ["屋外の活動を避け、窓を閉める", "Avoid outdoor activity; keep windows closed"] },
+  { max: Infinity, ja: "危険", en: "Hazardous", color: "#7a1f2b", ink: "#ffffff", note: ["屋内にとどまる", "Stay indoors"] },
+];
+const AQI_API = "https://air-quality-api.open-meteo.com/v1/air-quality";
+const aqiLevel = (v) => AQI_LEVELS.find((l) => v <= l.max);
+const aqiOf = (c) => (c && state.aqiData?.countries?.[c.a2]) || null;
+const ensureAqi = async () => (state.aqiData ??= await loadJSON("data/news/aqi.json").catch(() => null));
+const aqiBadge = (v) => { const l = aqiLevel(v); return el("span", { class: "aqi-badge", style: `background:${l.color};color:${l.ink}` }, `${Math.round(v)} ${L(l.ja, l.en)}`); };
+function aqiText(c) {
+  const v = aqiOf(c);
+  if (!v) return L("空気の質のデータなし", "No air-quality data");
+  const city = L(v.city_ja || v.city, v.city);
+  return L(`${city}の AQI ${v.aqi}（${aqiLevel(v.aqi).ja}）`, `${city}: AQI ${v.aqi} (${aqiLevel(v.aqi).en})`);
+}
+
+// 国の画面の「空気の質」: 首都と人口の多い都市（最大5か所）の今の値を取り直す。取れなければ毎朝の首都の値
+function aqiSection(c) {
+  const box = el("div", { class: "aqi-box" },
+    el("h3", {}, L("🌫 空気の質（AQI）", "🌫 Air quality (AQI)"), el("span", { class: "count" }, L("読み込み中…", "Loading…"))));
+  (async () => {
+    const gaz = await loadJSON(`data/places/${c.a2}.json`).catch(() => null);
+    const home = gaz && (gaz.places.find((p) => p.id === gaz.home) || gaz.places[0]);
+    const others = gaz ? gaz.places.filter((p) => p !== home).sort((a, b) => (b.pop || 0) - (a.pop || 0)) : [];
+    const pts = home ? [home, ...others].slice(0, 5) : [];
+    let rows = null;
+    if (pts.length) {
+      try {
+        const qs = new URLSearchParams({ latitude: pts.map((p) => p.lat).join(","), longitude: pts.map((p) => p.lon).join(","),
+          current: "us_aqi,pm2_5", timezone: "auto" });
+        const r = await fetch(`${AQI_API}?${qs}`);
+        if (!r.ok) throw new Error(r.status);
+        const data = await r.json();
+        const list = Array.isArray(data) ? data : [data];
+        rows = pts.map((p, i) => ({ p, cur: list[i]?.current })).filter((x) => x.cur && x.cur.us_aqi != null);
+      } catch { rows = null; }
+    }
+    const head = box.querySelector(".count");
+    if (rows?.length) {
+      head.textContent = L(`いまの値・現地時刻 ${rows[0].cur.time.slice(11, 16)}`, `now · local time ${rows[0].cur.time.slice(11, 16)}`);
+      box.append(el("ul", { class: "aqi-list" }, rows.map(({ p, cur }) => el("li", {},
+        el("span", { class: "aqi-city" }, (p === home ? "★ " : "") + L(p.ja, p.en)), aqiBadge(cur.us_aqi),
+        cur.pm2_5 != null ? el("span", { class: "muted" }, `PM2.5 ${Math.round(cur.pm2_5)} µg/m³`) : null))));
+      const worst = aqiLevel(Math.max(...rows.map((x) => x.cur.us_aqi)));
+      if (worst.max > 100) box.append(el("p", { class: "aqi-note" }, L(`目安：${worst.note[0]}`, `Guide: ${worst.note[1]}`)));
+    } else {
+      await ensureAqi();
+      const v = aqiOf(c);
+      if (v) {
+        head.textContent = L("毎朝の首都の値（いまの値は取れませんでした）", "Capital, from the daily update (live data unavailable)");
+        box.append(el("ul", { class: "aqi-list" }, el("li", {}, el("span", { class: "aqi-city" }, "★ " + L(v.city_ja || v.city, v.city)), aqiBadge(v.aqi),
+          v.pm25 != null ? el("span", { class: "muted" }, `PM2.5 ${Math.round(v.pm25)} µg/m³`) : null)));
+      } else {
+        head.textContent = L("データを取れませんでした", "No data available");
+      }
+    }
+    box.append(el("p", { class: "muted small" }, L("米国 EPA の AQI。データ: Open-Meteo（Copernicus CAMS の予測値、CC BY 4.0）。観測所の実測値とは違うことがあります。",
+      "US EPA AQI. Data: Open-Meteo (Copernicus CAMS forecast, CC BY 4.0); may differ from station measurements."), " ",
+      el("a", { href: "#aqi", class: "linkish" }, L("世界の地図で見る", "See the world map"))));
+  })();
+  return box;
+}
+
+// 地図を空気の質で塗っているときの右のパネル
+function showAqiOverview() {
+  const panel = $("#panel");
+  const d = state.aqiData;
+  const rows = state.countries.map((c) => ({ c, v: aqiOf(c) })).filter((x) => x.v).sort((a, b) => b.v.aqi - a.v.aqi);
+  const item = ({ c, v }) => el("li", {},
+    el("button", { onclick: () => { location.hash = c.a2; } }, cname(c)),
+    el("span", { class: "aqi-rank-val" }, aqiBadge(v.aqi), el("span", { class: "muted" }, " " + L(v.city_ja || v.city, v.city))));
+  panel.replaceChildren(
+    el("div", { class: "panel-head" },
+      el("div", {}, el("h2", {}, L("🌫 空気の質（AQI）", "🌫 Air quality (AQI)")),
+        el("div", { class: "muted" }, d ? L(`各国の首都の値・${fmtDateTime(d.generated_at)} 時点（毎朝更新）`, `Capital cities · as of ${fmtDateTime(d.generated_at)} (updated daily)`)
+          : L("データがまだありません（次の毎朝の収集から）", "No data yet (from the next daily update)"))),
+      el("button", { class: "close", "aria-label": L("閉じる", "Close"), onclick: () => { location.hash = ""; } }, "×")),
+    el("p", { class: "muted" }, L("国をタップすると、その国の主な都市の「いまの値」を表示します。", "Tap a country to see the current values for its main cities.")),
+    el("ul", { class: "aqi-legend" }, AQI_LEVELS.map((l, i) => el("li", {},
+      el("span", { class: "aqi-badge", style: `background:${l.color};color:${l.ink}` }, `${i ? AQI_LEVELS[i - 1].max + 1 : 0}${l.max === Infinity ? "+" : "–" + l.max}`),
+      el("span", {}, el("b", {}, L(l.ja, l.en)), L(`：${l.note[0]}`, `: ${l.note[1]}`))))),
+    rows.length ? el("h3", {}, L("空気の悪い首都", "Worst air (capitals)")) : null,
+    rows.length ? el("ol", { class: "rank" }, rows.slice(0, 15).map(item)) : null,
+    rows.length ? el("h3", {}, L("空気のきれいな首都", "Cleanest air (capitals)")) : null,
+    rows.length ? el("ol", { class: "rank" }, rows.slice(-10).reverse().map(item)) : null,
+    el("p", { class: "muted small" }, L("米国 EPA の AQI（PM2.5・PM10・オゾンなどから計算）。データ: Open-Meteo Air Quality API（Copernicus CAMS の予測値、CC BY 4.0）。観測所の実測値とは違うことがあります。",
+      "US EPA AQI (from PM2.5, PM10, ozone, etc.). Data: Open-Meteo Air Quality API (Copernicus CAMS forecast, CC BY 4.0); may differ from station measurements.")),
+    disclaimer());
+}
+
 /* ---------- 見出しの日本語訳（パソコン版 Chrome の内蔵翻訳。無料・端末内で処理） ---------- */
 let tr = { ready: false, translators: new Map(), detector: null, done: new Map(), queue: Promise.resolve() };
 const hasKana = (t) => /[\u3040-\u30ff]/.test(t);
@@ -970,6 +1101,7 @@ async function enableTranslation(onProgress) {
   else if (tour) showTourCard();
   else if (state.selected) showCountry(state.selected);
   else if (state.disease) showDisease(state.disease);
+  else if (state.aqiMode) showAqiOverview();
   else showOverview();
 }
 
@@ -2006,6 +2138,7 @@ async function showCountry(a2) {
       shareButton(L(`${cname(c)}の医療ニュース — 世界医療情報マップ`, `${cname(c)} health news — World Health News Map`), a2)),
     // ニュースの種類はフィードのいちばん上（動画の上）に置く
     typeChips(),
+    aqiSection(c),
     el("p", { class: "muted" }, L("読み込み中…", "Loading…")),
   );
   panel.scrollTop = 0;

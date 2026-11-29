@@ -18,7 +18,7 @@
   <meta property="og:locale:alternate" content="ja_JP">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://ysk713.github.io/-/world-health-map/">
-  <link rel="stylesheet" href="style.css?v=20261024d">
+  <link rel="stylesheet" href="style.css?v=20261129a">
 </head>
 <body>
   <header class="topbar">
@@ -39,6 +39,7 @@
       <datalist id="country-list"></datalist>
       <div id="regions" class="chips" role="tablist" aria-label="Regions" data-ja-label="地域" data-en-label="Regions"></div>
       <select id="disease" aria-label="Disease map" data-ja-label="病気の分布を見る" data-en-label="Disease map"><option value="">Disease map…</option></select>
+      <button id="aqi-btn" type="button" class="chip aqi" aria-pressed="false" data-en="🌫 Air quality (AQI)" data-ja="🌫 空気の質（AQI）">🌫 Air quality (AQI)</button>
       <button id="translate-btn" class="chip translate" hidden>Translate headlines</button>
     </div>
   </header>
@@ -76,6 +77,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-  <script src="app.js?v=20261024d"></script>
+  <script src="app.js?v=20261129a"></script>
 </body>
 </html>
