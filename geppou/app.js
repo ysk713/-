@@ -584,7 +584,6 @@ async function readZip(z) {
 }
 
 // 月報PDFのパスワード。パスワード付きのPDFはまずこれで開き、違うときは入力を求める（入力したものは続くファイルにも使う）
-const IMPORT_PDF_PASSWORD = "imukanmd";
 let lastPdfPassword = null;
 // 何件かを同時に読むため、PDFの読み取り役（ワーカー）を複数用意して順に割り当てる
 const PDF_WORKERS = [];
@@ -608,18 +607,68 @@ function abortPdfRead(key) {
     try { t.worker.destroy(); } catch {}
   }
 }
+// ---- 月報PDF・バックアップのパスワード：コードには書かない。利用者が最初に1回入れたものを、このPCのブラウザにだけ覚える
+const PASS_KEY = "geppou.pdfpass";
+const savedPass = () => { try { return localStorage.getItem(PASS_KEY) || ""; } catch { return ""; } };
+const rememberPass = (pw) => { try { if (pw) localStorage.setItem(PASS_KEY, pw); else localStorage.removeItem(PASS_KEY); } catch {} };
+// パスワードを聞いている間は、読み取りの時間の上限を数えない（PW_ASKING）。同時に聞くのは1つだけ（順番に聞く）
+let PW_ASKING = 0, PW_QUEUE = Promise.resolve();
+const PW_SKIP = new Set();   // パスワードを聞いてキャンセルしたファイル（このタブを開いている間は聞き直さない）
+function askPassword(msg, opt = {}) {
+  const run = () => new Promise((resolve) => {
+    PW_ASKING++;
+    document.querySelectorAll(".askpop").forEach((x) => x.remove());
+    const back = document.createElement("div"); back.className = "askback";
+    const pop = document.createElement("div"); pop.className = "askpop askpw"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-modal", "true");
+    pop.innerHTML = `<div class="askmsg" id="askPwMsg"></div>
+      <div class="row" style="margin:10px 0 0"><label class="sr-only" for="askPwIn">パスワード</label><input type="password" id="askPwIn" autocomplete="off" style="flex:1;min-width:180px"></div>
+      ${opt.remember === false ? "" : '<label class="muted" style="display:block;margin-top:6px"><input type="checkbox" id="askPwKeep" checked> このPCに覚える（次から聞きません）</label>'}
+      <div class="askbtns"><button type="button" class="askno">${esc(opt.cancel || "キャンセル")}</button><button type="button" class="askok primary">${esc(opt.ok || "OK")}</button></div>`;
+    pop.setAttribute("aria-labelledby", "askPwMsg");
+    pop.querySelector(".askmsg").textContent = msg;
+    document.body.append(back, pop);
+    const r = pop.getBoundingClientRect(), g = 12, lp = lastPointer && document.contains(lastPointer.el) ? lastPointer : null;
+    let x = lp ? lp.x - r.width / 2 : (innerWidth - r.width) / 2, y = lp ? lp.y + 14 : (innerHeight - r.height) / 3;
+    if (lp && y + r.height > innerHeight - g) y = lp.y - r.height - 14;
+    pop.style.left = Math.round(Math.max(g, Math.min(innerWidth - r.width - g, x))) + "px";
+    pop.style.top = Math.round(Math.max(g, Math.min(innerHeight - r.height - g, y))) + "px";
+    const inp = pop.querySelector("#askPwIn");
+    const done = (v) => { PW_ASKING--; document.removeEventListener("keydown", key, true); pop.remove(); back.remove(); resolve(v); };
+    const ok = () => { if (!inp.value) { inp.focus(); return; } done({ pw: inp.value, keep: !pop.querySelector("#askPwKeep") || pop.querySelector("#askPwKeep").checked }); };
+    const key = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(null); } else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); ok(); } };
+    document.addEventListener("keydown", key, true);
+    pop.querySelector(".askok").onclick = ok;
+    pop.querySelector(".askno").onclick = () => done(null);
+    inp.focus();
+  });
+  const p = PW_QUEUE.then(run, run);
+  PW_QUEUE = p.catch(() => {});
+  return p;
+}
 async function openPdf(buf, key = null) {
   const worker = pdfWorker();
-  const task = pdfjsLib.getDocument({ data: buf, password: IMPORT_PDF_PASSWORD, worker });
+  const first = savedPass();
+  // 同じファイルを2回開くとき（配置表かどうかの判定 → 月報の読み取り）、キャンセルしたファイルは聞き直さない
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf.buffer || buf);
+  const sig = `${u8.length}:${Array.from(u8.subarray(Math.max(0, u8.length - 64))).join(",")}`;
+  const task = pdfjsLib.getDocument({ data: buf, password: first || undefined, worker });
   if (key) PDF_TASKS.set(key, { task, worker });
-  let triedLast = false, cancelled = false;
-  task.onPassword = (update, reason) => {
-    if (lastPdfPassword && !triedLast) { triedLast = true; update(lastPdfPassword); return; }
-    const pw = prompt(reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD
-      ? "このPDFは別のパスワードが付いています（いつものパスワードでは開けませんでした）。パスワードを入力してください" : "このPDFのパスワードを入力してください", "");
-    if (pw === null) { cancelled = true; task.destroy(); return; }
-    lastPdfPassword = pw;
-    update(pw);
+  // 覚えたパスワード → この読み取りで入れたパスワード（ほかのファイルで入れたもの）→ 利用者に聞く（2回まで。違えばこのファイルは飛ばす）
+  const tried = new Set(first ? [first] : []);
+  let asked = 0, cancelled = false, entered = null;
+  // 開けたら、そのとき使ったパスワード（利用者が入れたもの）を覚える
+  task.promise.then(() => { if (entered && entered.keep && !savedPass()) rememberPass(entered.pw); }, () => {});
+  task.onPassword = async (update, reason) => {
+    for (const c of [savedPass(), lastPdfPassword]) if (c && !tried.has(c)) { tried.add(c); update(c); return; }
+    if (asked >= 2 || PW_SKIP.has(sig)) { cancelled = true; task.destroy(); return; }
+    asked++;
+    const wrong = reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD && tried.size > 0;
+    const a = await askPassword(asked > 1 ? "パスワードが違います。もう一度入力してください（違うとこのファイルは飛ばします）"
+      : wrong ? "このPDFは、覚えているパスワードでは開けませんでした（別のパスワードが付いています）。パスワードを入力してください"
+      : "月報のPDFにパスワードが付いています。パスワードを入力してください（いつもの月報のパスワード）");
+    if (!a) { PW_SKIP.add(sig); cancelled = true; task.destroy(); return; }
+    tried.add(a.pw); lastPdfPassword = a.pw; entered = a;
+    update(a.pw);
   };
   try {
     return await task.promise;
@@ -3711,13 +3760,25 @@ const BACKUP_DAYS = 7;
 // バックアップもPDFと同じパスワードで暗号化して書き出す（PBKDF2-SHA256 + AES-GCM）
 const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-async function backupKey(salt) {
-  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(PDF_PASSWORD), "PBKDF2", false, ["deriveKey"]);
+// バックアップの鍵：月報のPDFと同じパスワード（このPCに覚えたもの）。コードには書かない。
+// 覚えていないときは聞く（自動のバックアップでは聞かずに見送る）。以前のバックアップも同じパスワードで開ける
+async function backupPass(interactive, msg) {
+  const s = savedPass();
+  if (s) return s;
+  if (!interactive) { const e = new Error("バックアップのパスワードがまだ設定されていません"); e.noPass = true; throw e; }
+  const a = await askPassword(msg || "バックアップを暗号化するパスワードを入力してください（月報のPDFと同じパスワード）");
+  if (!a) { const e = new Error("パスワードを入力しなかったので取りやめました"); e.cancelled = true; throw e; }
+  if (a.keep) rememberPass(a.pw);
+  return a.pw;
+}
+async function backupKey(salt, pass) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 250000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
-async function encryptBackup(obj) {
+async function encryptBackup(obj, interactive = true) {
+  const pass = await backupPass(interactive);
   const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await backupKey(salt), new TextEncoder().encode(JSON.stringify(obj))));
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await backupKey(salt, pass), new TextEncoder().encode(JSON.stringify(obj))));
   return JSON.stringify({ format: "geppou-backup-encrypted", v: 1, kdf: "PBKDF2-SHA256-250000", cipher: "AES-256-GCM", salt: b64(salt), iv: b64(iv), data: b64(data) });
 }
 async function decryptBackup(text) {
@@ -3725,10 +3786,16 @@ async function decryptBackup(text) {
   try { o = JSON.parse(text); } catch { throw new Error("月報くんのバックアップのファイルではないか、壊れています"); }
   if (!o || typeof o !== "object") throw new Error("月報くんのバックアップのファイルではありません");
   if (o.format !== "geppou-backup-encrypted") return o;  // 以前の暗号化していないバックアップもそのまま読める
-  try {
-    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(o.iv) }, await backupKey(unb64(o.salt)), unb64(o.data));
-    return JSON.parse(new TextDecoder().decode(plain));
-  } catch { throw new Error("復号できませんでした（ファイルが壊れているか、別のパスワードで作られています）"); }
+  const tryPass = async (pw) => { try { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(o.iv) }, await backupKey(unb64(o.salt), pw), unb64(o.data)))); } catch { return null; } };
+  const s0 = savedPass();
+  if (s0) { const r = await tryPass(s0); if (r) return r; }
+  for (let k = 0; k < 2; k++) {
+    const a = await askPassword(k ? "パスワードが違います。もう一度入力してください" : s0 ? "このバックアップは、覚えているパスワードでは開けませんでした。作ったときのパスワードを入力してください" : "バックアップのパスワードを入力してください（月報のPDFと同じパスワード）");
+    if (!a) throw new Error("パスワードを入力しなかったので取りやめました");
+    const r = await tryPass(a.pw);
+    if (r) { if (a.keep && !s0) rememberPass(a.pw); return r; }
+  }
+  throw new Error("復号できませんでした（パスワードが違うか、ファイルが壊れています）");
 }
 // ---- 共有用ファイル：ほかの医務官に過去の月報・配置表を渡すためのファイル（.geppou-share）。
 // 書き出す人が決めた合言葉で暗号化する（PBKDF2-SHA256 60万回 + AES-256-GCM。中身は gzip）。合言葉はファイルにもアプリにも残さない。
@@ -3986,7 +4053,10 @@ async function backupToFolder(manual = false) {
     const t = Date.now(), name = backupFileName(t);
     const fh = await bkdir.handle.getFileHandle(name, { create: true });
     const w = await fh.createWritable();
-    await w.write(await encryptBackup(state));
+    let data;
+    try { data = await encryptBackup(state, manual); }
+    catch (e) { try { await w.abort(); } catch {} try { await bkdir.handle.removeEntry(name); } catch {} if (e.noPass || e.cancelled) { if (manual) toast(e.message); return false; } throw e; }
+    await w.write(data);
     await w.close();
     savePref("lastBackup", t); savePref("lastBackupFile", name);
     if (manual) toast(`バックアップしました：${bkdir.handle.name}／${name}`);
@@ -4794,8 +4864,9 @@ async function readFiles(items = pending.filter((p) => p.sel !== false)) {
         // 時間がかかりすぎるファイルはスキップ。中止したら、いま読んでいるファイルもすぐにやめる
         const tok = {};
         let timer;
-        const res = await Promise.race([readOne(i, tok), stopP, new Promise((ok) => (timer = setTimeout(() => ok(TIMEOUT), limit)))]);
-        clearTimeout(timer);
+        // 上限の時間は、パスワードを聞いている間は数えない
+        const res = await Promise.race([readOne(i, tok), stopP, new Promise((ok) => { let left = limit; timer = setInterval(() => { if (!PW_ASKING) left -= 250; if (left <= 0) ok(TIMEOUT); }, 250); })]);
+        clearInterval(timer);
         if (res === STOP || res === TIMEOUT) {
           tok.dead = true; abortPdfRead(items[i].file); pagesMemo.delete(items[i].file);
           if (res === STOP) break;
@@ -8588,7 +8659,6 @@ function pageTrend() {
 // ======================================================================= レポート
 // 書き出しはパスワード付きPDFのみ。各ページを画像にして「取扱注意」の透かしを焼き込むので、印刷しても必ず透かしが出る
 
-const PDF_PASSWORD = "imukanmd";
 const RP_W = 794, RP_H = 1123;  // A4（96dpi）
 const WATERMARK = "取扱注意";
 
@@ -12028,10 +12098,14 @@ function arrangeSettings() {
   help.className = "card";
   help.innerHTML = `<h3 style="margin-top:0">使い方・デモ・お知らせ</h3>
     <div class="row"><button id="setTut">📘 使い方</button>${demoMode ? "" : '<button id="setDemo">▶ デモを見る</button>'}
-      <button data-bug>🐞 不具合を報告する（メール）</button>${$("#installBtn") && !$("#installBtn").hidden ? '<button id="setInstall">📦 月報くんフォルダを作る</button>' : ""}</div>`;
+      <button data-bug>🐞 不具合を報告する（メール）</button>${$("#installBtn") && !$("#installBtn").hidden ? '<button id="setInstall">📦 月報くんフォルダを作る</button>' : ""}</div>
+    <div class="row"><label for="bugToIn">不具合報告の宛先</label><input id="bugToIn" type="email" placeholder="担当のメールアドレス（このPCに覚えます）" value="${esc(loadPrefs().bugTo || "")}" style="max-width:300px"><button id="bugToSave">覚える</button></div>
+    <div class="row"><span>月報のPDF・バックアップのパスワード：</span><b id="passState">${savedPass() ? "このPCに覚えています" : "まだ覚えていません（初めてパスワード付きのPDFを開くときに聞きます）"}</b>${savedPass() ? '<button id="passForget">忘れる</button>' : ""}</div>`;
   help.querySelector("#setTut").onclick = () => $("#tutBtn").click();
   const sd = help.querySelector("#setDemo"); if (sd) sd.onclick = () => $("#demoBtn").click();   // デモ中の「デモを終える」は上の帯の1か所だけ
   const si = help.querySelector("#setInstall"); if (si) si.onclick = () => $("#installBtn").click();
+  help.querySelector("#bugToSave").onclick = () => { const v = help.querySelector("#bugToIn").value.trim(); if (v && !/^[^@\s]+@[^@\s]+$/.test(v)) { toast("メールアドレスの形ではありません"); return; } savePref("bugTo", v); toast(v ? "不具合報告の宛先を覚えました" : "宛先を消しました"); };
+  const pf = help.querySelector("#passForget"); if (pf) pf.onclick = async () => { if (!await askConfirm("覚えているパスワードを忘れます。次にパスワード付きのPDFを開くとき・バックアップするときに、もう一度聞きます。よろしいですか？", { ok: "忘れる" })) return; rememberPass(""); render(); };
   const adv = document.createElement("details");
   adv.className = "adv-settings"; adv.id = "advSettings";
   adv.open = !!loadPrefs().advSettingsOpen;
@@ -12681,7 +12755,8 @@ function aiTextWorkbook(text) {
 }
 // ---- 不具合報告：メールソフト（Outlook など）で、宛先・件名・本文の下書きを開く
 // 本文には、画面・版・ブラウザ・保存の状態・エラーの記録だけを入れる（月報の内容・氏名などの個人情報は入れない）
-const BUG_TO = "yusuke.hoshino@mofa.go.jp";
+// 不具合報告の宛先：公開ページには書かない。設定で入れた宛先（このPCに覚える）を使い、なければ宛先なしでメールを開く
+const BUG_TO = () => (loadPrefs().bugTo || "");
 function bugReportText() {
   const tab = (document.querySelector(`#tabs button[data-page="${page}"]`) || {}).textContent || page;
   return [
@@ -12697,10 +12772,11 @@ function bugReportText() {
 async function reportBug() {
   const body = bugReportText(), subject = `【月報くん】不具合報告（${new Date().toLocaleDateString("ja-JP")}）`;
   // 念のため本文をコピーしておく（メールソフトが開かないときに、メールに貼り付けられるように）
-  await copyText(`宛先：${BUG_TO}\n件名：${subject}\n\n${body}`).catch(() => false);
-  const url = `mailto:${BUG_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.slice(0, 1800))}`;
+  const to = BUG_TO();
+  await copyText(`${to ? `宛先：${to}\n` : ""}件名：${subject}\n\n${body}`).catch(() => false);
+  const url = `mailto:${encodeURIComponent(to).replace(/%40/g, "@")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.slice(0, 1800))}`;
   location.href = url;
-  toast(`メールの下書きを開きます（宛先：${BUG_TO}）。開かないときは、コピーした内容をメールに貼り付けて送ってください。画面の写真を付けるときは、個人情報が写っていないか確かめてください`);
+  toast(`メールの下書きを開きます（${to ? `宛先：${to}` : "宛先は空です。担当の宛先を入れてください。設定の「使い方・デモ・お知らせ」で宛先を覚えさせられます"}）。開かないときは、コピーした内容をメールに貼り付けて送ってください。画面の写真を付けるときは、個人情報が写っていないか確かめてください`);
 }
 $("#bugBtn").onclick = reportBug;
 // アプリはブラウザのタブで開く（manifest の display: browser。別の窓・タスクバーには出さない）。

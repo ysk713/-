@@ -217,7 +217,7 @@ def run_persona(p, base_url):
             if p["edge"]:
                 ua = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
                       "Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0")
-            ctx = b.new_context(viewport={"width": w, "height": h}, device_scale_factor=dpr, timezone_id=p["tz"],
+            ctx = b.new_context(bypass_csp=True, viewport={"width": w, "height": h}, device_scale_factor=dpr, timezone_id=p["tz"],
                                 locale="ja-JP", service_workers="allow" if p["offline"] else "block", accept_downloads=True, user_agent=ua,
                                 has_touch=w < 900)
             base = urlparse_netloc(base_url)
@@ -230,9 +230,13 @@ def run_persona(p, base_url):
                 else:
                     r.continue_()
             ctx.route("**/*", route)
+            import fixtures   # build_files と同じく、ここで読み込む（テスト用の架空のパスワード）
+            # 月報のパスワードは、利用者が以前に入れてこのPCに覚えている。知らないパスワードを聞かれたら「キャンセル」を押す人とする
+            ctx.add_init_script(f"""try {{ localStorage.setItem('geppou.pdfpass', {fixtures.PASSWORD!r}); }} catch (e) {{}}
+              setInterval(() => {{ const b = document.querySelector('.askpw .askno'); if (b) {{ (window._pwAsked = (window._pwAsked || 0) + 1); b.click(); }} }}, 200);""")
             ctx.add_init_script("""window._long = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window._long.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: true }); } catch (e) {}""")
             page = ctx.new_page()
-            page.set_default_timeout(120000)
+            page.set_default_timeout(15000 if os.environ.get("SIMDBG") else 120000)
             page.on("pageerror", lambda e: rec["errors"].append(str(e)[:300]))
             page.on("console", lambda m: m.type == "error" and rec["console"].append(m.text[:300]))
             page.on("dialog", lambda d: (rec["dialogs"].append(d.message[:200]), d.accept()))
@@ -242,6 +246,7 @@ def run_persona(p, base_url):
 
             def step(name, fn):
                 s = time.time()
+                print(f"  #{p['id']} step {name}", flush=True) if os.environ.get("SIMDBG") else None
                 page.evaluate("window._long = []")
                 try:
                     out = fn()
@@ -249,6 +254,9 @@ def run_persona(p, base_url):
                                           "long_sum": sum(page.evaluate("window._long") or [])}
                     return out
                 except Exception as e:
+                    if os.environ.get("SIMDBG"):
+                        try: page.screenshot(path=f"/tmp/claude-0/-home-user--/bc34dcf5-98af-5765-a323-7256f6e33ae4/scratchpad/simfail_{p['id']}.png"); print("  FAIL", name, str(e)[:300], flush=True)
+                        except Exception: pass
                     rec["steps"][name] = {"sec": round(time.time() - s, 2), "fail": str(e).split("\n")[0][:300]}
                     issue("失敗", f"{name}：{str(e).splitlines()[0][:200]}", "高")
                     return None
