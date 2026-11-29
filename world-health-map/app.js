@@ -155,7 +155,11 @@ async function init() {
     if (tour) endTour({ silent: true }); // ツアー中に国や地域を選んだらツアーを終えてそちらを表示する
     fromHash();
   });
-  $("#tour-btn").onclick = () => (tour ? endTour() : toggleTourMenu());
+  $("#tour-btn").onclick = () => {
+    if (tour) return endTour();
+    const ctx = contextTour();
+    if (ctx) { toggleTourMenu(false); startTour(ctx.kind); } else toggleTourMenu();
+  };
   $("#aqi-btn").onclick = () => { location.hash = state.aqiMode ? "" : "aqi"; };
   document.querySelectorAll("#mode button").forEach((b) => {
     b.onclick = () => { location.hash = b.dataset.mode === "air" ? "air" : ""; };
@@ -640,6 +644,7 @@ function syncControls() {
   $("#search").value = state.selected ? cname(state.byA2.get(state.selected)) : "";
   $("#disease").value = state.disease ? DISEASE_KEY.get(state.disease) : "";
   $("#aqi-btn")?.setAttribute("aria-pressed", String(state.aqiMode));
+  tourButtonLabel();
 }
 
 /* ---------- 空港・路線タブ（世界の空港を地図に描き、2つ選ぶと航路を出す） ---------- */
@@ -1532,9 +1537,17 @@ function baseVehicle(kind, from, to) {
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 let tour = null;
 
+// 病気の分布や地域を見ているときは、ツアーのボタンでその病気・地域のツアーを始める
+function contextTour() {
+  if (state.disease) return { kind: `d-${DISEASE_KEY.get(state.disease)}`, label: L(`✈ ${state.disease}をめぐるツアー`, `✈ ${dname(state.disease)} tour`) };
+  if (state.region && state.region !== "all" && !state.selected) return { kind: state.region, label: L(`✈ ${rname(state.region)}のツアー`, `✈ ${rname(state.region)} tour`) };
+  return null;
+}
+
 function tourButtonLabel() {
   const btn = $("#tour-btn");
-  btn.textContent = tour ? L("✈ ツアーを終える", "✈ End tour") : L("✈ ワールドツアー", "✈ World tour");
+  const ctx = contextTour();
+  btn.textContent = tour ? L("✈ ツアーを終える", "✈ End tour") : ctx ? ctx.label : L("✈ ワールドツアー", "✈ World tour");
   btn.setAttribute("aria-pressed", String(!!tour));
   btn.setAttribute("aria-expanded", String(!$("#tour-menu").hidden));
 }
