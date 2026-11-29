@@ -310,7 +310,10 @@ function fillCallout() {
     el("div", { class: "muted" }, L(`記事 ${countOf(c)} 件・動画 ${info?.videos || 0} 本`,
       `${per(countOf(c), "", "article", "articles").trim()} · ${per(info?.videos || 0, "", "video", "videos").trim()}`)),
     NO_DOMESTIC_TOUR.has(c.a2) ? null : el("button", { type: "button", class: "callout-tour", onclick: () => startTour(c.a2) },
-      L("🧭 国内ツアーを始める", "🧭 Start a tour of this country"))].filter(Boolean));
+      L("🧭 国内ツアーを始める", "🧭 Start a tour of this country")),
+    // スマホではニュースが地図の下にあるので、そこまで送るボタンを出す
+    narrow() ? el("button", { type: "button", class: "callout-news", onclick: () => $("#panel").scrollIntoView({ behavior: "smooth", block: "start" }) },
+      L("📰 ニュースと動画を見る ↓", "📰 Read the news & videos ↓")) : null].filter(Boolean));
   placeCallout();
 }
 
@@ -354,6 +357,7 @@ function drawMap(world) {
     .attr("class", (f) => "country" + (countryOf(f) ? "" : " no-data"))
     .on("mousemove", (ev, f) => {
       if (state.mode === "air") return;   // 空港・路線タブでは空港の名前を出す
+      if (matchMedia("(hover: none)").matches) return;   // 指で触る画面では出さない（吹き出しと重なる）
       const c = countryOf(f);
       const info = c && state.index?.countries?.[c.a2];
       tip.replaceChildren(
@@ -396,6 +400,22 @@ function drawMap(world) {
     stopSpin();
     setZoom(zoomK * Math.pow(2, -ev.deltaY * (ev.deltaMode ? 0.05 : 0.002)));
   }, { passive: false });
+
+  // スマホ: 2本指でつまんで拡大・縮小（1本指のドラッグは回転）
+  let pinch = null;
+  const gap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  svg.on("touchstart.pinch", (ev) => {
+    if (ev.touches.length !== 2) return;
+    stopSpin();
+    svg.interrupt();
+    pinch = { d: gap(ev.touches), k: zoomK };
+  }, { passive: true })
+    .on("touchmove.pinch", (ev) => {
+      if (!pinch || ev.touches.length !== 2) return;
+      ev.preventDefault();
+      setZoom(pinch.k * gap(ev.touches) / pinch.d);
+    }, { passive: false })
+    .on("touchend.pinch touchcancel.pinch", (ev) => { if (ev.touches.length < 2) pinch = null; });
 
   $("#zoom-in").onclick = () => animateTo(null, zoomK * 1.6);
   $("#zoom-out").onclick = () => animateTo(null, zoomK / 1.6);

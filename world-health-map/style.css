@@ -322,3 +322,4 @@ body[data-video="s"] .videos li:nth-child(n+3), body[data-video="m"] .videos li:
 .chip.alert.on { background: var(--accent); border-color: var(--accent); color: var(--surface); }
 .chip.alert-country { display: inline-flex; align-items: center; gap: 4px; }
 .alert-remove { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; }
+.callout-news { margin-top: 6px; width: 100%; padding: 7px 10px; border-radius: 999px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
