@@ -551,7 +551,8 @@ function drawMap(world) {
     .on("drag", (ev) => {
       const k = 75 / projection.scale();
       const [lon, lat] = projection.rotate();
-      projection.rotate([lon + ev.dx * k, Math.max(-85, Math.min(85, lat - ev.dy * k))]);
+      // 横長の地図は指で上下に動かさない（左右だけ。国を選んだときの拡大では、その国が見える高さに合わせる）
+      projection.rotate([lon + ev.dx * k, flatMap ? lat : Math.max(-85, Math.min(85, lat - ev.dy * k))]);
       render();
     })
     .on("end", () => svg.classed("dragging", false)));
