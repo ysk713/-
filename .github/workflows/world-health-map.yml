@@ -34,10 +34,16 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # 任意。見出しの日本語訳に使う
         run: python3 world-health-map/scripts/collect.py
 
+      - name: ワクチンの目安を作り直す（毎月1日と、手動で実行したとき）
+        run: |
+          if [ "$(TZ=Asia/Tokyo date +%d)" = "01" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python3 world-health-map/scripts/build_vaccines.py || echo "ワクチンの目安を作り直せませんでした（前回の分を使います）"
+          fi
+
       - name: 収集データをコミット
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898181+github-actions[bot]@users.noreply.github.com"
-          git add world-health-map/data/news world-health-map/data/translations.json
+          git add world-health-map/data/news world-health-map/data/translations.json world-health-map/data/vaccines.json
           git diff --cached --quiet || git commit -m "医療情報データを更新 ($(date -u +%Y-%m-%d))"
           git push

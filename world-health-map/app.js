@@ -113,7 +113,8 @@ async function loadRemote(url) {
 }
 
 async function loadJSON(url) {
-  if (NATIVE && url.startsWith("data/news/")) return loadRemote(url);
+  // ワクチンの目安（毎月作り直す）も公開サイトから読む
+  if (NATIVE && (url.startsWith("data/news/") || url === "data/vaccines.json")) return loadRemote(url);
   // 収集データは毎日差し替わるので、GitHub Pages や途中のキャッシュに古い版（未作成時の404を含む）を返させない
   if (url.startsWith("data/")) url += `?t=${Date.now()}`;
   const r = await fetch(url, { cache: "no-store" });
@@ -954,6 +955,61 @@ function videoSizeControl() {
         document.querySelectorAll(".video-size").forEach((g) => g.querySelectorAll("button").forEach((b, i) =>
           b.setAttribute("aria-pressed", String(VIDEO_SIZES[i][0] === k))));
       } }, L(ja, en))));
+}
+
+/* ---------- ワクチンガイド（CDC の国別渡航情報〔CDC Yellow Book に基づく〕と TravelHealthPro） ---------- */
+// data/vaccines.json は scripts/build_vaccines.py で毎月作る
+const VACCINE_JA = {
+  "routine vaccines": "定期接種（MMR・破傷風など）", "measles": "麻しん（MMR）", "covid-19": "新型コロナ", "hepatitis a": "A型肝炎", "hepatitis b": "B型肝炎",
+  "typhoid": "腸チフス", "rabies": "狂犬病", "yellow fever": "黄熱", "japanese encephalitis": "日本脳炎", "cholera": "コレラ",
+  "meningococcal disease": "髄膜炎菌", "polio": "ポリオ", "chikungunya": "チクングニア", "monkeypox": "エムポックス", "mpox": "エムポックス",
+  "tick-borne encephalitis": "ダニ媒介脳炎", "tetanus": "破傷風", "dengue": "デング熱", "tuberculosis": "結核（BCG）", "influenza": "インフルエンザ",
+  "rabies (bat lyssavirus)": "狂犬病（コウモリのリッサウイルス）", "malaria": "マラリア", "diphtheria": "ジフテリア", "varicella": "水痘",
+};
+const vname = (n) => L(VACCINE_JA[n.toLowerCase()] || n, n);
+let vaccines = null;
+const loadVaccines = async () => (vaccines ??= await loadJSON("data/vaccines.json").catch(() => ({})));
+
+function vaccineSection(c) {
+  const box = el("div", { class: "vac-box" }, el("h3", {}, L("💉 ワクチンガイド", "💉 Vaccine guide")));
+  (async () => {
+    await loadVaccines();
+    const v = vaccines?.countries?.[c.a2];
+    if (!v || (!v.cdc && !v.thp)) { box.remove(); return; }
+    const items = v.cdc?.items || [];
+    const pick = (lv) => items.filter((i) => i.level === lv);
+    // 推奨の文（CDC の英文）は、押すと開く
+    const chip = (i, cls) => {
+      const d = el("details", { class: `vac-item ${cls}` }, el("summary", {}, vname(i.name)));
+      // CDC の推奨文は英語の原文のまま（長いものは途中まで。続きは CDC の国別ページで）
+      if (i.text) d.append(el("p", { class: "vac-text" }, L("CDC の原文（英語）：", ""), i.text + (i.text.length >= 600 ? " …" : "")));
+      return d;
+    };
+    const group = (title, list, cls) => (list.length ? el("div", { class: "vac-group" }, el("div", { class: "vac-label" }, title),
+      el("div", { class: "vac-items" }, list.map((i) => chip(i, cls)))) : null);
+    const yf = items.find((i) => /yellow fever/i.test(i.name));
+    const mal = items.find((i) => i.level === "medicine");
+    const routine = pick("routine");
+    // box.append は null を「null」という文字にしてしまうので、空の欄は除いて入れる
+    box.append(...[
+      v.cdc ? el("div", { class: "vac-src" }, el("b", {}, "CDC"), el("span", { class: "muted" }, L("（米国。CDC Yellow Book に基づく）", " (US, based on the CDC Yellow Book)"))) : null,
+      routine.length ? el("p", { class: "vac-routine" }, L("全員：", "Everyone: "), routine.map((i) => vname(i.name)).join(L("・", ", ")), L(" が済んでいるか確認", " — make sure these are up to date")) : null,
+      group(L("勧められる", "Recommended"), pick("recommended"), "rec"),
+      group(L("行き先・過ごし方によって", "Depending on itinerary / activities"), pick("consider"), "con"),
+      yf?.entry ? el("p", { class: "vac-note" }, "🟨 ", yf.entry === "all"
+        ? L("黄熱：入国に予防接種証明書（イエローカード）が必要", "Yellow fever: a vaccination certificate is required for entry")
+        : L("黄熱：黄熱の流行国から入国する場合は予防接種証明書（イエローカード）が必要", "Yellow fever: a certificate is required if arriving from a country with yellow-fever risk")) : null,
+      mal ? el("details", { class: "vac-item med" }, el("summary", {}, L("💊 マラリア：ワクチンではなく予防内服（地域による）", "💊 Malaria: preventive medicine, not a vaccine (depends on area)")),
+        mal.text ? el("p", { class: "vac-text" }, mal.text) : null) : null,
+      v.cdc ? el("div", { class: "links" }, extLink(`https://wwwnc.cdc.gov/travel/destinations/traveler/none/${v.cdc.slug}`, L("CDC の国別ページ ↗", "CDC destination page ↗"))) : null,
+      v.thp ? el("div", { class: "vac-src" }, el("b", {}, "TravelHealthPro"), el("span", { class: "muted" }, L("（英国 NaTHNaC）", " (UK NaTHNaC)"))) : null,
+      v.thp?.most?.length ? el("p", { class: "vac-thp" }, L("多くの旅行者に：", "Most travellers: "), v.thp.most.map(vname).join(L("・", ", "))) : null,
+      v.thp?.some?.length ? el("p", { class: "vac-thp" }, L("一部の旅行者に：", "Some travellers: "), v.thp.some.map(vname).join(L("・", ", "))) : null,
+      v.thp ? el("div", { class: "links" }, extLink(`https://travelhealthpro.org.uk/countries/${v.thp.slug}`, L("TravelHealthPro の国別ページ ↗", "TravelHealthPro country page ↗"))) : null,
+      el("p", { class: "muted small" }, L(`目安です。年齢・持病・滞在の長さや地域で変わるので、出発の4〜8週間前にトラベルクリニックや医師に相談してください。日本の制度（定期接種）とは名前や回数が違うことがあります。${vaccines.generated_at ? `（${fmtDate(vaccines.generated_at)} 時点の各ページから）` : ""}`,
+        `A guide only — needs vary with age, health, length of stay and area. See a travel clinic or doctor 4–8 weeks before you go.${vaccines.generated_at ? ` (from each site as of ${fmtDate(vaccines.generated_at)})` : ""}`))].filter(Boolean));
+  })();
+  return box;
 }
 
 /* ---------- 旅行の見積もり（航空券・ホテルの検索サイトを開く。送られるのは空港コードと都市名だけ） ---------- */
@@ -2181,6 +2237,7 @@ async function showCountry(a2) {
     // ニュースの種類はフィードのいちばん上（動画の上）に置く
     typeChips(),
     aqiSection(c),
+    vaccineSection(c),
     tripSection(c),
     el("p", { class: "muted" }, L("読み込み中…", "Loading…")),
   );
