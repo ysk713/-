@@ -3012,7 +3012,7 @@ def t_demo(browser, base):
         app.close()
 
 
-@test("地図：国・首都・都市のカードを開いても外部に接続しない（Wikipedia・出張の見積もりのリンクは押したときだけ開く）")
+@test("地図：国・首都・都市のカードを開いても外部に接続しない（Wikipedia の自動読み込み・旅行リンクなし）")
 def t_place_card(app):
     app.tab("map")
     app.page.wait_for_function("!!document.getElementById('wmap') && !!document.getElementById('wmap').data")
@@ -3023,15 +3023,12 @@ def t_place_card(app):
         return document.querySelector('#postcard').innerHTML; })()""")
     app.page.wait_for_timeout(800)
     eq(app.external[before:], [], "カードを開いたときの外部通信")
-    ok("wikisum" not in html, "カードに Wikipedia の自動読み込みが残っている")
-    for word in ["google.com/travel", "booking.com", "expedia.co.jp", "google.com/maps"]:
-        ok(word in html, f"カードに出張の見積もりのリンク「{word}」がない")
-    ok("Thimphu" in html, "国のカードの出張の見積もりの行き先が首都（Thimphu）になっていない")
+    for word in ["google.com/travel", "booking.com", "expedia", "wikisum"]:
+        ok(word not in html, f"カードに「{word}」が残っている")
     ok("ja.wikipedia.org/wiki/" in html, "Wikipedia へのリンク（押したときだけ開く）がない")
     app.js("openPostCard(['ケニア'])")
     html = app.js("document.querySelector('#postcard').innerHTML")
-    ok("google.com/travel" in html and "booking.com" in html and "expedia.co.jp" in html, "公館カードに出張の見積もりのリンクがない")
-    ok("Nairobi" in html, "公館カードの出張の見積もりの行き先が首都（Nairobi）になっていない")
+    ok("google.com/travel" not in html and "booking.com" not in html, "公館カードに旅行リンクが残っている")
     eq(app.js("document.querySelectorAll('canvas.sattex, .mapctl [data-skin], #tabs [data-page=whm]').length"), 0, "衛星写真・医療情報マップが残っている")
 
 
