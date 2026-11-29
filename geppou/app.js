@@ -2761,6 +2761,7 @@ function openPlaceCard(p) {
     <div class="pcblock pclinks"><div class="muted">リンク（インターネットが必要です）</div>
       <div>${a(wikiUrl(p.name), `📖 Wikipedia「${esc(p.name)}」`)}</div>
       ${p.kind !== "country" && country ? `<div>${a(wikiUrl(country), `📖 Wikipedia「${esc(country)}」`)}</div>` : ""}</div>
+    ${travelLinksHtml(p.kind === "country" ? capitalOf(p.iso) : { ja: p.name, en: p.en || "" })}
     ${posts.length ? `<div class="pcblock"><button class="linklike" data-place-posts="${esc(posts.join("|"))}">この国の公館カードを開く（${esc(posts.join("・"))}）</button></div>` : ""}
   </section>`;
   el.hidden = false;
@@ -7411,6 +7412,29 @@ function postLinks(post) {
     medi: own.medi || MEDI_URL[post] || `https://www.google.com/search?q=${encodeURIComponent(q)}`, mediSearch: !own.medi && !MEDI_URL[post], own,
   };
 }
+// ---- 出張の見積もり用のリンク（航空券・ホテルの検索サイト）。押したときだけ開き、送られるのは行き先の都市名だけ
+// 大使館の公館は首都（lib/places.json の capitals）、総領事館は都市名を行き先にする
+function capitalOf(iso3) {
+  const r = PLACES && PLACES.capitals.find((c) => c[4] === iso3);
+  return r ? { ja: r[0], en: r[5] || "" } : null;
+}
+function travelLinksHtml(dest) {
+  if (!dest || !(dest.ja || dest.en)) return "";
+  const q = dest.en || dest.ja, a = (href, text) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${text} ↗</a>`;
+  return `<div class="pcblock pclinks"><div class="muted">出張の見積もり（${esc(dest.ja || dest.en)}・東京発。送られるのは行き先の都市名だけです）</div>
+    <div>${a(`https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from Tokyo to ${q}`)}&hl=ja`, "✈ Google フライト")}　${a(`https://www.expedia.co.jp/Flights-Search?trip=roundtrip&leg1=${encodeURIComponent(`from:Tokyo,to:${q}`)}`, "✈ Expedia 航空券")}</div>
+    <div>${a(`https://www.booking.com/searchresults.ja.html?ss=${encodeURIComponent(q)}`, "🏨 Booking.com ホテル")}　${a(`https://www.expedia.co.jp/Hotel-Search?destination=${encodeURIComponent(q)}`, "🏨 Expedia ホテル")}</div>
+    <div>${a(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`, "📍 Google マップで開く")}</div></div>`;
+}
+function postTravelDest(post) {
+  const info = INFO[post] || {};
+  if (/総領事館$/.test(post)) {
+    const ja = post.replace(/総領事館$/, ""), r = PLACES && PLACES.cities.concat(PLACES.capitals).find((c) => c[0] === ja);
+    return { ja, en: r ? r[5] || "" : "" };
+  }
+  return capitalOf(info.iso3) || { ja: post, en: "" };
+}
+
 function postLinksHtml(post) {
   if (!INFO[post] || !INFO[post].isPost) return "";
   const L = postLinks(post), a = (href, text) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${text} ↗</a>`;
@@ -7419,7 +7443,8 @@ function postLinksHtml(post) {
     <div>${a(L.medi, `🩺 世界の医療事情（${esc(post)}）`)}${L.mediSearch ? '<span class="muted">（外務省のサイト内を検索）</span>' : ""}　${a(MEDI_INDEX, "国の一覧")}</div>
     <div>${(() => { const c = countryJa(INFO[post].iso3) || post, city = /総領事館$/.test(post) ? post.replace(/総領事館$/, "") : null;
       return a(wikiUrl(c), `📖 Wikipedia「${esc(c)}」`) + (city ? `　${a(wikiUrl(city), `「${esc(city)}」`)}` : ""); })()}</div>
-    <button class="linklike" data-links-edit="${esc(post)}">✎ リンクを直す</button></div>`;
+    <button class="linklike" data-links-edit="${esc(post)}">✎ リンクを直す</button></div>
+    ${travelLinksHtml(postTravelDest(post))}`;
 }
 // 「✎ リンクを直す」：ホームページと世界の医療事情の URL を、この公館について登録する（空にすると自動に戻る）
 document.addEventListener("click", async (e) => {
