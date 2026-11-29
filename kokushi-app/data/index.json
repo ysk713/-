@@ -1,0 +1,65 @@
+{
+ "note": "厚生労働省ホームページの各回「医師国家試験問題および正答について」を加工して作成（問題文・選択肢の文字起こしと正答の付記。別冊の画像は含まない）",
+ "years": [
+  {
+   "year": 120,
+   "title": "第120回医師国家試験（令和8年）",
+   "file": "kokushi120.json",
+   "count": 400,
+   "usable": 355,
+   "noimg": 273,
+   "source": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp260424-01.html",
+   "hissu": 100
+  },
+  {
+   "year": 119,
+   "title": "第119回医師国家試験（令和7年）",
+   "file": "kokushi119.json",
+   "count": 400,
+   "usable": 373,
+   "noimg": 286,
+   "source": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp250428-01.html",
+   "hissu": 100
+  },
+  {
+   "year": 118,
+   "title": "第118回医師国家試験（令和6年）",
+   "file": "kokushi118.json",
+   "count": 400,
+   "usable": 386,
+   "noimg": 300,
+   "source": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp240424-01.html",
+   "hissu": 100
+  },
+  {
+   "year": 117,
+   "title": "第117回医師国家試験（令和5年）",
+   "file": "kokushi117.json",
+   "count": 400,
+   "usable": 380,
+   "noimg": 271,
+   "source": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp230502-01.html",
+   "hissu": 100
+  },
+  {
+   "year": 109,
+   "title": "第109回医師国家試験（平成27年）",
+   "file": "kokushi109.json",
+   "count": 500,
+   "usable": 490,
+   "noimg": 351,
+   "source": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp150511-01.html",
+   "hissu": 100
+  },
+  {
+   "year": 108,
+   "title": "第108回医師国家試験（平成26年）",
+   "file": "kokushi108.json",
+   "count": 500,
+   "usable": 487,
+   "noimg": 339,
+   "source": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp140512-01.html",
+   "hissu": 100
+  }
+ ]
+}
