@@ -287,7 +287,7 @@ async function fillDiseaseSelect() {
   sel.value = state.disease ? DISEASE_KEY.get(state.disease) : "";
   sel.onchange = () => { location.hash = sel.value ? "d-" + sel.value : ""; };
   // 最初の画面は集計前に描いているので、「話題の病気」を入れて描き直す
-  if (!tour && state.mode !== "air" && !state.selected && !state.disease) showOverview();
+  if (!tour && state.mode !== "air" && !state.selected && !state.disease && !state.aqiMode) showOverview();
 }
 
 function render() {
@@ -587,6 +587,7 @@ async function fromHash() {
   if (h === "air" || h.startsWith("air-")) return enterAirMode(h.slice(4));
   if (state.mode === "air") exitAirMode();
   if (h === "aqi") {
+    if (!state.aqiData) $("#panel").replaceChildren(el("p", { class: "muted" }, L("空気の質のデータを読み込んでいます…", "Loading air-quality data…")));
     await ensureAqi();
     state.aqiMode = true;
     state.disease = null;
@@ -1142,12 +1143,34 @@ const AQI_LEVELS = [
 const AQI_API = "https://air-quality-api.open-meteo.com/v1/air-quality";
 const aqiLevel = (v) => AQI_LEVELS.find((l) => v <= l.max);
 const aqiOf = (c) => (c && state.aqiData?.countries?.[c.a2]) || null;
-const ensureAqi = async () => (state.aqiData ??= await loadJSON("data/news/aqi.json").catch(() => null));
+// 毎朝の首都の値（data/news/aqi.json）。まだないとき・読めないときは、各国の玄関口の空港の位置で、その場で取る
+const ensureAqi = async () => (state.aqiData ??= (await loadJSON("data/news/aqi.json").catch(() => null)) || (await liveCapitalAqi()));
+async function liveCapitalAqi() {
+  await loadAirports();
+  const pts = Object.entries(airports || {}).filter(([a2, ap]) => a2.length === 2 && ap && ap.lat != null);
+  const countries = {};
+  const chunks = [];
+  for (let i = 0; i < pts.length; i += 50) chunks.push(pts.slice(i, i + 50));
+  await Promise.all(chunks.map(async (chunk) => {
+    try {
+      const qs = new URLSearchParams({ latitude: chunk.map(([, ap]) => ap.lat).join(","), longitude: chunk.map(([, ap]) => ap.lon).join(","),
+        current: "us_aqi,pm2_5,pm10", timezone: "GMT" });
+      const r = await fetch(`${AQI_API}?${qs}`);
+      if (!r.ok) return;
+      const data = await r.json();
+      (Array.isArray(data) ? data : [data]).forEach((row, k) => {
+        const cur = row?.current;
+        if (cur && cur.us_aqi != null) countries[chunk[k][0]] = { aqi: Math.round(cur.us_aqi), pm25: cur.pm2_5, pm10: cur.pm10, time: cur.time, live: true };
+      });
+    } catch { /* この組だけ取れなかった */ }
+  }));
+  return Object.keys(countries).length ? { generated_at: new Date().toISOString(), live: true, countries } : null;
+}
 const aqiBadge = (v) => { const l = aqiLevel(v); return el("span", { class: "aqi-badge", style: `background:${l.color};color:${l.ink}` }, `${Math.round(v)} ${L(l.ja, l.en)}`); };
 function aqiText(c) {
   const v = aqiOf(c);
   if (!v) return L("空気の質のデータなし", "No air-quality data");
-  const city = L(v.city_ja || v.city, v.city);
+  const city = v.city ? L(v.city_ja || v.city, v.city) : L(`${cname(c)}（首都付近）`, `${cname(c)} (capital area)`);
   return L(`${city}の AQI ${v.aqi}（${aqiLevel(v.aqi).ja}）`, `${city}: AQI ${v.aqi} (${aqiLevel(v.aqi).en})`);
 }
 
@@ -1185,7 +1208,7 @@ function aqiSection(c) {
       const v = aqiOf(c);
       if (v) {
         head.textContent = L("毎朝の首都の値（いまの値は取れませんでした）", "Capital, from the daily update (live data unavailable)");
-        box.append(el("ul", { class: "aqi-list" }, el("li", {}, el("span", { class: "aqi-city" }, "★ " + L(v.city_ja || v.city, v.city)), aqiBadge(v.aqi),
+        box.append(el("ul", { class: "aqi-list" }, el("li", {}, el("span", { class: "aqi-city" }, "★ " + (v.city ? L(v.city_ja || v.city, v.city) : cname(c))), aqiBadge(v.aqi),
           v.pm25 != null ? el("span", { class: "muted" }, `PM2.5 ${Math.round(v.pm25)} µg/m³`) : null)));
       } else {
         head.textContent = L("データを取れませんでした", "No data available");
@@ -1205,11 +1228,12 @@ function showAqiOverview() {
   const rows = state.countries.map((c) => ({ c, v: aqiOf(c) })).filter((x) => x.v).sort((a, b) => b.v.aqi - a.v.aqi);
   const item = ({ c, v }) => el("li", {},
     el("button", { onclick: () => { location.hash = c.a2; } }, cname(c)),
-    el("span", { class: "aqi-rank-val" }, aqiBadge(v.aqi), el("span", { class: "muted" }, " " + L(v.city_ja || v.city, v.city))));
+    el("span", { class: "aqi-rank-val" }, aqiBadge(v.aqi), v.city ? el("span", { class: "muted" }, " " + L(v.city_ja || v.city, v.city)) : null));
   panel.replaceChildren(
     el("div", { class: "panel-head" },
       el("div", {}, el("h2", {}, L("🌫 空気の質（AQI）", "🌫 Air quality (AQI)")),
-        el("div", { class: "muted" }, d ? L(`各国の首都の値・${fmtDateTime(d.generated_at)} 時点（毎朝更新）`, `Capital cities · as of ${fmtDateTime(d.generated_at)} (updated daily)`)
+        el("div", { class: "muted" }, d?.live ? L(`各国の首都付近のいまの値・${fmtDateTime(d.generated_at)} に取得`, `Near each capital · fetched ${fmtDateTime(d.generated_at)}`)
+          : d ? L(`各国の首都の値・${fmtDateTime(d.generated_at)} 時点（毎朝更新）`, `Capital cities · as of ${fmtDateTime(d.generated_at)} (updated daily)`)
           : L("データがまだありません（次の毎朝の収集から）", "No data yet (from the next daily update)"))),
       el("button", { class: "close", "aria-label": L("閉じる", "Close"), onclick: () => { location.hash = ""; } }, "×")),
     el("p", { class: "muted" }, L("国をタップすると、その国の主な都市の「いまの値」を表示します。", "Tap a country to see the current values for its main cities.")),
@@ -2386,8 +2410,7 @@ function showOverview() {
   panel.replaceChildren(
     el("h2", {}, regionTitle),
     el("p", { class: "muted" }, L("地図上の国をクリックすると、その国の医療・感染症ニュースと動画を表示します。", "Click a country on the globe to see its health and outbreak news and videos.")),
-    alertBox(),
-    typeChips(),
+    ...[alertBox(), typeChips()].filter(Boolean),   // replaceChildren は null を「null」という文字にするので除く
   );
   if (!idx) {
     panel.append(el("div", { class: "notice" },
