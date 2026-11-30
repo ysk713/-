@@ -473,3 +473,4 @@ button, a, select, input, label, .chip { touch-action: manipulation; }
 /* 地図をたたむ */
 body.map-folded .map-wrap, body.map-folded #splitter { display: none; }
 body.map-folded .layout { grid-template-columns: 1fr; grid-template-rows: auto; }
+.chip.alert-tour { justify-self: start; border-color: var(--accent); color: var(--accent); font-weight: 600; }

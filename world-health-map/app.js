@@ -1751,7 +1751,8 @@ const DOMESTIC = { JP: { startJa: "東京駅", startEn: "Tokyo Station" }, CN: {
 const isCountryKind = (kind) => /^[A-Z]{2}$/.test(kind);
 // 病気をめぐるツアーは "d-<病名のキー>"（地図の #d-<キー> と同じ）
 const tourDisease = (kind) => (kind?.startsWith("d-") ? DISEASE_BY_KEY.get(kind.slice(2)) || null : null);
-const TOUR_DISEASE_DAYS = 14;  // 病気の分布と同じ期間のニュースを使う
+const TOUR_DISEASE_DAYS = 14;
+const TOUR_MINE_DAYS = 7;      // 登録した場所のツアーで使うニュースの期間  // 病気の分布と同じ期間のニュースを使う
 // 空港の名前（日本語名がない空港は「International Airport」→「国際空港」のように置き換える）
 const airportName = (a) => L(a.ja || a.en.replace(/ International Airport$/, "国際空港").replace(/ Airport$/, "空港"), a.en);
 let airports = null;
@@ -1927,6 +1928,8 @@ function baseVehicle(kind, from, to) {
     if (reg === "africa" || reg === "south_america") return "jeep";
     return "car";
   }
+  // 登録した場所のツアーで、近い所（成田から東京都など）は車で行く
+  if (kind === "mine" && km < 300) return "car";
   // 世界一周・地域・病気のツアーは国から国への移動なので、いつも飛行機（空港に降りる）
   return "plane";
 }
@@ -1954,7 +1957,9 @@ function toggleTourMenu(open = $("#tour-menu").hidden) {
   if (open) {
     const item = (kind, label, sub) => el("button", { type: "button", role: "menuitem", onclick: () => { toggleTourMenu(false); startTour(kind); } },
       el("span", {}, label), sub ? el("span", { class: "muted" }, sub) : null);
-    menu.replaceChildren(
+    const mine = alertEntries();
+    menu.replaceChildren(...[
+      mine.length ? item("mine", L("📌 登録した場所をめぐる", "📌 Your registered places"), L(`東京発着・${mine.length} か所`, `From Tokyo, ${mine.length} places`)) : null,
       item("world", L("世界一周", "Around the world"), L("東京発着・7か国", "From Tokyo, 7 countries")),
       el("div", { class: "tour-menu-label" }, L("地域をめぐる", "By region")),
       ...REGIONS.filter(([id]) => id !== "all").map(([id]) => item(id, rname(id))),
@@ -1966,7 +1971,7 @@ function toggleTourMenu(open = $("#tour-menu").hidden) {
         L(`報道のある国 ${t.countries} か国`, per(t.countries, "", "country", "countries").trim() + " in the news")))
         : [el("p", { class: "tour-menu-hint muted" }, L("読み込み中…", "Loading…"))]),
       el("p", { class: "tour-menu-hint muted" }, L("ほかの国は、地図で国をクリックして「この国の国内ツアー」から始められます。",
-        "For any other country, click it on the map and choose \u201cTour this country\u201d.")));
+        "For any other country, click it on the map and choose \u201cTour this country\u201d."))].filter(Boolean));
   }
   menu.hidden = !open;
   tourButtonLabel();
@@ -2148,6 +2153,34 @@ async function startTour(kind = "world") {
         const name = DOMESTIC[kind] || { startJa: home.ja, startEn: home.en };
         stops = [{ a2: kind, place: { id: home.id, ja: name.startJa, en: name.startEn }, center: start, home: true, airport: home.airport },
           ...route, { ...route[route.length - 1], end: true }];
+      }
+    } else if (kind === "mine") {
+      // 登録した場所をめぐる（東京発着・飛行機）。国全体は玄関口の空港、都市はその都市に降りる
+      empty = alertEntries().length
+        ? L(`登録した場所の直近${TOUR_MINE_DAYS}日間のニュースが見つからないため、ツアーはお休みです。`, `No news for your places in the last ${TOUR_MINE_DAYS} days, so there is no tour.`)
+        : L("まだ場所が登録されていません。国の吹き出しの「🔔 通知に登録」から登録してください。", "No places registered yet. Register one with \u201c🔔 Register for alerts\u201d on a country.");
+      const since = tourSince(TOUR_MINE_DAYS * 24);
+      const types = alertTypes();
+      const picks = (await Promise.all(alertEntries().map(async (e) => {
+        const data = await countryData(e.a2).catch(() => null);
+        if (!data) return null;
+        const fresh = placeNews(e, data, types).filter((n) => n.date && Date.parse(n.date) >= since).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+        if (!fresh.length) return null;
+        const tags = [...new Set(fresh.flatMap((n) => n.tags || []))];
+        const ap = airports[e.a2];
+        if (e.city) {
+          if (!calloutCenter.has(e.a2)) calloutCenter.set(e.a2, mainCenter(e.a2));
+          const center = e.city.lat != null ? [e.city.lon, e.city.lat] : calloutCenter.get(e.a2);
+          return center ? { a2: e.a2, data, fresh, tags, center, place: { id: e.city.id, ja: e.city.ja, en: e.city.en } } : null;
+        }
+        const center = ap ? [ap.lon, ap.lat] : mainCenter(e.a2);
+        return center ? { a2: e.a2, data, fresh, tags, center, airport: ap } : null;
+      }))).filter(Boolean);
+      if (picks.length) {
+        const hap = airports[TOUR_HOME];
+        const tokyo = hap ? [hap.lon, hap.lat] : mainCenter(TOUR_HOME);
+        const route = orderRoute(tokyo, picks);
+        stops = [{ a2: TOUR_HOME, center: tokyo, home: true, airport: hap }, ...route, { a2: TOUR_HOME, center: tokyo, home: true, end: true, airport: hap }];
       }
     } else {
       const region = kind === "world" || disease ? null : kind;
@@ -2444,6 +2477,11 @@ function tourIntro() {
       L(`最新の収集（${when}）までの${TOUR_DISEASE_DAYS}日間に、${d}のニュースが出た ${total} か国を、${ap ? airportName(ap) : "東京"}から飛行機などで巡ります。地図は${d}の報道の分布です。`,
         `Visiting ${total} countries where ${dname(d)} was in the news in the ${TOUR_DISEASE_DAYS} days up to the latest update (${when}), departing from ${ap ? airportName(ap) : "Tokyo"}. The map shows where ${dname(d)} is in the news.`)];
   }
+  if (tour.kind === "mine") {
+    return [ap ? L(`東京・${airportName(ap)}を出発します`, `Departing from ${airportName(ap)}, Tokyo`) : L("東京を出発します", "Departing from Tokyo"),
+      L(`通知に登録した場所のうち、最新の収集（${when}）までの${TOUR_MINE_DAYS}日間にニュースが出た ${total} か所を巡ります（ニュースの種類は通知の設定と同じです）。`,
+        `Visiting ${total} of your registered places with news in the ${TOUR_MINE_DAYS} days up to the latest update (${when}). News types follow your alert settings.`)];
+  }
   if (tour.kind === "world") {
     return [ap ? L(`東京・${airportName(ap)}を出発します`, `Departing from ${airportName(ap)}, Tokyo`) : L("東京を出発します", "Departing from Tokyo"),
       L(`最新の収集（${when}）までの36時間に、感染症などの病名や公的機関の発表がニュースになった ${total} か国を巡ります。`,
@@ -2515,6 +2553,7 @@ function showTourCard() {
     ? L(`🧭 今日の${cname(state.byA2.get(tour.kind))}国内ツアー`, `🧭 Today's ${cname(state.byA2.get(tour.kind))} tour`)
     : tour.disease ? L(`✈ ${tour.disease}をめぐるツアー`, `✈ ${dname(tour.disease)} tour`)
     : tour.kind === "world" ? L("✈ 今日のワールドツアー", "✈ Today's world tour")
+    : tour.kind === "mine" ? L("📌 登録した場所をめぐるツアー", "📌 Tour of your places")
     : L(`✈ 今日の${rname(tour.kind)}ツアー`, `✈ Today's ${rname(tour.kind)} tour`);
   const head = el("div", { class: "tour-head" },
     el("span", { class: "tour-title" }, title),
@@ -2560,7 +2599,7 @@ function showTourCard() {
   const video = stop.data?.videos?.[0];
   panel.replaceChildren(head, landed,
     el("h2", {}, stopName(stop)),
-    el("div", { class: "muted" }, tour.domestic ? cname(state.byA2.get(tour.kind)) : rname(state.byA2.get(stop.a2).region)),
+    el("div", { class: "muted" }, tour.domestic ? cname(state.byA2.get(tour.kind)) : stop.place ? cname(state.byA2.get(stop.a2)) : rname(state.byA2.get(stop.a2).region)),
     stop.tags.length ? el("div", { class: "tags" }, stop.tags.map((t) => el("span", { class: "tag" }, dname(t)))) : null,
     bar,
     stop.general ? el("p", { class: "muted tour-general" }, L(`${stopName(stop)}の名前が出たニュースはありませんでした。${cname(state.byA2.get(tour.kind))}全体の最新ニュースを紹介します。`,
@@ -2805,6 +2844,7 @@ function alertBox() {
     list.length ? el("div", { class: "chips" }, list.map((e) => el("span", { class: "chip alert-country" },
       el("button", { type: "button", class: "linkish", onclick: () => { location.hash = e.a2; } }, (e.city ? "🏙 " : "") + alertName(e)),
       el("button", { type: "button", class: "alert-remove", "aria-label": L("登録をやめる", "Remove"), onclick: () => toggleEntry(e) }, "×")))) : null,
+    list.length ? el("button", { type: "button", class: "chip alert-tour", onclick: () => startTour("mine") }, L("📌 登録した場所をめぐるツアー", "📌 Tour your places")) : null,
     list.length < MAX_ALERTS ? placePicker() : null,
     alertTypeChips());
 }
