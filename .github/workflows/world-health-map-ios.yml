@@ -1,6 +1,7 @@
 # 世界医療情報マップの iPhone アプリを、GitHub の Mac で組み立てる。
 #  - 普段（push したとき）: シミュレーター用に組み立てて、壊れていないか確かめるだけ
-#  - 手動で「upload」に印を付けて実行したとき: 署名して App Store Connect（TestFlight）に送る
+#  - 手動で「upload」に印を付けて実行したとき、またはコミットの説明に [testflight] と書いて push したとき:
+#    署名して App Store Connect（TestFlight）に送る
 #    必要なシークレット: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8（手順は world-health-map/app-ios/README.md）
 name: world-health-map-ios
 
@@ -50,7 +51,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build | tail -40
 
   upload:
-    if: github.event_name == 'workflow_dispatch' && inputs.upload
+    if: (github.event_name == 'workflow_dispatch' && inputs.upload) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[testflight]'))
     needs: build
     runs-on: macos-15
     timeout-minutes: 60
