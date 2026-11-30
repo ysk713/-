@@ -306,6 +306,7 @@ function setLang(lang) {
   if (mis.open) openMissionCard(mis.open);
   syncFlatBtn();
   $(".legend").syncToggle?.();
+  drawMyPlaces();
   buildRegionChips();
   showUpdated();
   fillCountryList();
@@ -393,6 +394,7 @@ function render() {
   paths.attr("d", path);
   if (tour) drawTour();
   drawMissions();
+  drawMyPlaces();
   if (air.layer) {
     // 拡大・縮小で中くらいの空港を出し入れするときだけ点を作り直す
     if (air.band !== zoomK >= 2.2) { air.band = zoomK >= 2.2; drawAirDots(); } else drawAir();
@@ -1257,6 +1259,34 @@ function syncMissionBtn() {
   const t = MISSION_TYPES;
   key.replaceChildren(...[["■", t.embassy], ["◆", t.consulate_general], ["●", t.consular_office], ["★", t.permanent_mission]].map(([sym, x]) =>
     el("span", {}, el("b", { style: `color:${x.color}` }, sym), " " + L(x.ja, x.en))));
+}
+
+/* ---------- 登録した場所（通知の登録）を地図に印と名前で出す ---------- */
+let myLayer = null;
+function drawMyPlaces() {
+  if (!svg) return;
+  if (!myLayer) myLayer = svg.append("g").attr("class", "my-places-layer");
+  myLayer.raise();   // 公館の印より上に出す
+  const show = state.mode !== "air" && !tour;
+  const items = show ? alertEntries().map((e) => {
+    if (!calloutCenter.has(e.a2)) calloutCenter.set(e.a2, mainCenter(e.a2));
+    const center = e.city?.lat != null ? [e.city.lon, e.city.lat] : calloutCenter.get(e.a2);
+    return center ? { key: alertKey(e), e, center, name: e.city ? L(e.city.ja, e.city.en) : cname(state.byA2.get(e.a2)) } : null;
+  }).filter(Boolean) : [];
+  const k = Math.max(0.9, Math.min(1.4, zoomK * 0.6));
+  const g = myLayer.selectAll("g.my-place").data(items, (d) => d.key).join((enter) => {
+    const n = enter.append("g").attr("class", "my-place").style("cursor", "pointer")
+      .on("click", (ev, d) => { ev.stopPropagation(); location.hash = d.e.a2; });
+    n.append("circle").attr("class", "my-place-hit").attr("r", 12);
+    n.append("circle").attr("class", "my-place-dot").attr("r", 6);
+    n.append("text").attr("class", "my-place-label").attr("x", 9).attr("y", 4);
+    n.append("title");
+    return n;
+  });
+  g.select("text").text((d) => "🔔 " + d.name);
+  g.select("title").text((d) => L(`通知に登録：${d.name}`, `Registered for alerts: ${d.name}`));
+  g.attr("display", (d) => (onFront(d.center, 0.03) ? null : "none"))
+    .attr("transform", (d) => { const [x, y] = projection(d.center); return `translate(${x},${y}) scale(${k})`; });
 }
 
 function drawMissions() {
@@ -2577,6 +2607,7 @@ const alertName = (e) => (e.city ? L(`${e.city.ja}（${cname(state.byA2.get(e.a2
 
 async function saveAlerts(list) {
   try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch { /* 保存できない環境 */ }
+  drawMyPlaces();
   const r = alertRunner();
   if (!r) return;
   const entries = list.map((e) => ({ a2: e.a2, name: cname(state.byA2.get(e.a2)),

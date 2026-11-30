@@ -456,3 +456,8 @@ button, a, select, input, label, .chip { touch-action: manipulation; }
 .callout .alert-ctl .chip.alert { width: 100%; white-space: normal; }
 .callout .alert-ctl select { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
 .callout .alert-ctl .chip.alert-country { justify-self: start; }
+/* 登録した場所の印 */
+.my-place-hit { fill: transparent; }
+.my-place-dot { fill: #fff; stroke: var(--accent); stroke-width: 3; }
+.my-place-label { font-size: 12px; font-weight: 700; fill: var(--text); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.air-mode .my-places-layer, .touring .my-places-layer { display: none; }
