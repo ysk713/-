@@ -9933,7 +9933,7 @@ async function statsBlocks(m, span, items, noteIds = null) {
   return out;
 }
 const REPORT_SECTIONS = [["aisum", "AIによる概況"], ["overview", "全体概況"], ["map", "世界地図（疾病分布）"], ["visits", "受診者数統計（甲表）"], ["diseases", "疾病分類統計（乙表）"], ["stats", "統計分析"], ["ai", "AI分析の結果"],
-  ["junkai", "巡回健診・医務官の異動"], ["evac", "緊急移送"], ["hogo", "邦人援護"], ["submit", "月報の提出・記載状況"], ["summary", "公館別サマリー"]];
+  ["junkai", "巡回健診・医務官の異動"], ["evac", "緊急移送"], ["hogo", "邦人援護"], ["submit", "月報の提出・記載状況"], ["offrate", "医務官ごとの提出率"], ["summary", "公館別サマリー"]];
 // 以前の「緊急移送・邦人対応」（cases）は、緊急移送と邦人援護の2つの章に分けた
 const secsCompat = (xs) => [...xs].flatMap((k) => (k === "cases" ? ["evac", "hogo"] : [k]));
 // 提出状況・記載状況の章（1か月：提出率と未提出の公館・記載の足りない月報。期間：月ごとの提出率と、未提出の多い公館）
@@ -9949,7 +9949,8 @@ function submitCutoff(now = new Date()) {
   const cur = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   return prevMonth(now.getDate() >= 16 ? cur : prevMonth(cur));
 }
-async function submitBlocks(ms, m = ms[ms.length - 1]) {
+// part："submit"＝提出状況・記載状況（医務官ごとの提出率は入れない）、"officers"＝医務官ごとの提出率だけ（レポートで選んだときだけの章）
+async function submitBlocks(ms, m = ms[ms.length - 1], part = "submit") {
   const { H, P, LI, IMG, TABLE } = rp, out = [];
   // 提出状況は、レポートのタブで選んだ期間の月ごとに示す（締め切り前の月は数えない）
   const cutoff = submitCutoff(), early = ms.filter((mm) => mm > cutoff);
@@ -9986,6 +9987,7 @@ async function submitBlocks(ms, m = ms[ms.length - 1]) {
       { widths: showMonths ? [12, 22, ...rows.map(() => Math.max(3, Math.floor(52 / rows.length))), 14] : [25, 45, 30] }));
     out.push(P(`※${showMonths ? "○＝提出、×＝未提出、△＝未提出（配置表で医務官がいない・退避中など）、―＝その月の対象外。" : "期間が12か月を超えるため、月ごとの○×は省き、提出した月数だけを示しています。"}「提出／対象」は、提出した月数／対象の月数。期間中すべて提出した${allPosts.length - some.length}公館は表に載せていません。提出率の高い順。`, "rp-note"));
   } else out.push(LI(`期間中、対象の${allPosts.length}公館すべての月報がそろっています。`));
+  if (part === "officers") out.length = 0;   // 医務官ごとの提出率の章：提出状況の部分は入れない
   // 医務官ごとの提出割合。同じ名前の医務官は1行にまとめる（空白の有無などの書き方の違い・期間中の異動も同じ人として）。
   // 名前の分からない月は公館ごとに「（不明）」
   const byOff = {}, offList = [];
@@ -10007,12 +10009,13 @@ async function submitBlocks(ms, m = ms[ms.length - 1]) {
   }
   for (const e of Object.values(byOff)) e.p = e.posts.join("→");
   const offs = Object.values(byOff).sort((a, b) => b.got / b.n - a.got / a.n || b.n - a.n || jaCmp(a.posts[0], b.posts[0]));
-  if (offs.length) {
-    out.push(H("医務官ごとの提出割合", 2));
+  if (part === "officers" && !offs.length) out.push(P("期間の医務官の名前が分からないため、医務官ごとの提出率は出せません（医務官配置表を登録してください）。"));
+  if (part === "officers" && offs.length) {
     out.push(TABLE(["医務官", "公館", "在任の月（期間内）", "対象の月数", "提出", "提出率"], offs.map((e) => [e.o, e.p, e.from === e.to ? fmtMonth(e.from) : `${fmtMonth(e.from)}〜${fmtMonth(e.to)}`, String(e.n), String(e.got), pc(e.got, e.n)]),
       { widths: [18, 20, 26, 12, 10, 14] }));
     out.push(P(`※医務官名は、提出した月は月報の記載、提出のない月は医務官配置表による。同じ名前の医務官は1行にまとめ、期間中に異動した場合は公館を「→」でつないでいます。医務官のいない月（空席・退避中）は数えていません。提出率の高い順。100%の医務官 ${offs.filter((e) => e.got === e.n).length}人／${offs.length}人。`, "rp-note"));
   }
+  if (part === "officers") return out;
   // 記載状況（集計できない・内容の薄い月報。月報を充実させてもらう参考）
   const rep = ms.flatMap((mm) => reportsOf(mm)), len = (r) => (r.hei || "").replace(/\s/g, "").length;
   const list = (rs) => { const c = {}; for (const r of rs) c[r.post] = (c[r.post] || 0) + 1; return Object.entries(c).sort((a, b) => b[1] - a[1] || jaCmp(a[0], b[0])).map(([p, n]) => (ms.length > 1 ? `${p}（${n}）` : p)).join("、"); };
@@ -10202,6 +10205,7 @@ async function periodBlocks(m, span, sections, head) {
   }
 
   if (on("submit")) { sec("submit"); (await submitBlocks(ms, m)).forEach((b) => ch.push(b)); }
+  if (on("offrate")) { sec("offrate"); (await submitBlocks(ms, m, "officers")).forEach((b) => ch.push(b)); }
   if (on("summary")) {
     ch.push(BREAK);
     sec("summary");
@@ -10412,6 +10416,7 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
   }
 
   if (on("submit")) { sec("submit"); (await submitBlocks([m], m)).forEach((b) => ch.push(b)); }
+  if (on("offrate")) { sec("offrate"); (await submitBlocks([m], m, "officers")).forEach((b) => ch.push(b)); }
   if (on("summary")) {
   ch.push(BREAK);
   sec("summary");
