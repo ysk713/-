@@ -2889,11 +2889,17 @@ def t_report_purposes(app):
     v = app.js("""async () => { const keep = ['2026-07', '2026-08'].map(m => [getReport(m, 'タイ'), getReport(m, 'タイ') && getReport(m, 'タイ').officer]);
         const r7 = getReport('2026-07', 'タイ'); if (r7) r7.officer = '試作 七美'; 
         const r8 = { ...r7, month: '2026-08', officer: '医務官 試作七美（産業医）' }; state.reports['2026-08|タイ'] = r8; clearCaches();
-        try { return (await submitBlocks(['2026-07', '2026-08'], '2026-08')).map(e => e.textContent).join('\\n'); }
+        try { return '医務官ごとの提出割合\\n' + (await submitBlocks(['2026-07', '2026-08'], '2026-08', 'officers')).map(e => e.textContent).join('\\n'); }
         finally { delete state.reports['2026-08|タイ']; if (r7) r7.officer = keep[0][1]; clearCaches(); } }""")
     j = v.find("医務官ごとの提出割合")
     ok(v.count("試作", j) == 1, "名前の書き方が違う同じ医務官が2行になる: " + v[j:j + 300])
     eq(app.js("[officerKey('髙橋 一郎'), officerKey('医務官 高橋一郎（産業医）'), officerKey('高橋　一郎')]"), ["高橋一郎", "高橋一郎", "高橋一郎"], "名前の比べ方")
+    # 医務官ごとの提出率は、選んだときだけの章（「月報の提出・記載状況」だけでは入らない）
+    ok("医務官ごとの提出割合" not in t and "見本 花子" not in t, "提出・記載状況だけで医務官ごとの提出率が入る")
+    t = app.js("async () => (await periodBlocks('2026-08', 3, new Set(['offrate']), {label: reportLabel('2026-08', 3), scope: '全世界', aiNotes: []})).map(e => e.textContent).join('\\n')")
+    ok("医務官ごとの提出率" in t and "期間の提出状況" not in t, "医務官ごとの提出率の章: " + t[:300])
+    t = t.replace("医務官ごとの提出率", "医務官ごとの提出割合", 1)
+    ok(app.page.locator('[data-rsec="offrate"]').count() == 1, "レポートの項目に医務官ごとの提出率がない")
     i = t.find("医務官ごとの提出割合")
     ok(t.count("架空 一郎", i) == 1 and ("ケニア→ウガンダ" in t[i:] or "ウガンダ→ケニア" in t[i:]), "同じ名前の医務官（異動）を1行にまとめていない: " + t[i:i + 400])
     ok("医務官ごとの提出割合" in t and "見本 花子" in t and "提出率" in t, "医務官ごとの提出割合: " + t[t.find("医務官ごと"):t.find("医務官ごと") + 300])
@@ -2917,7 +2923,7 @@ def t_pdf_cases(app):
     for w in ["緊急移送", "邦人対応", "報告なし"]:
         ok(w not in aug, f"報告のない8月に「{w}」が載っている")
     aug_all = app.js("async (m) => (await reportBlocks(m, new Set(REPORT_SECTIONS.map(s => s[0])))).map(e => e.textContent).join('\\n')", "2026-08")
-    ok("8. 公館別 5行サマリー" in aug_all and "6. 巡回健診" in aug_all and "7. 月報の提出・記載状況" in aug_all, "章の番号が詰まっていない（統計分析が5、緊急移送なしで巡回健診が6、提出・記載状況が7）")
+    ok("9. 公館別 5行サマリー" in aug_all and "6. 巡回健診" in aug_all and "7. 月報の提出・記載状況" in aug_all and "8. 医務官ごとの提出率" in aug_all, "章の番号が詰まっていない（統計分析が5、緊急移送なしで巡回健診が6、提出・記載状況が7）")
     jul = app.js(text, "2026-07")
     ok("7. 緊急移送" in jul and "8. 邦人援護" in jul and "南アフリカ" in jul, "7月の緊急移送・邦人援護が別の章で載っていない")
     # 緊急移送だけを選べる
