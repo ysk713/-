@@ -485,7 +485,17 @@ function tidyJunkai(js) {
   }
   return merged;
 }
-const junkaiOf = (m) => (m ? tidyJunkai(state.junkai[m]) : Object.entries(state.junkai).flatMap(([mm, js]) => tidyJunkai(js).map((j) => ({ ...j, month: mm }))));
+// 巡回健診のタブで手で直して保存した月（state.junkaiEdited[月]）は保存した内容を使う。
+// それ以外の月は、いまの公館の一覧・読み取りで丙表から拾い直す（取り込んだあとに公館や訓令の別表が増えても反映される）
+let JK_CACHE = {};
+function junkaiMonth(m) {
+  if (state.junkaiEdited && state.junkaiEdited[m]) return tidyJunkai(state.junkai[m]);
+  if (JK_CACHE[m]) return JK_CACHE[m];
+  const rs = reportsOf(m);
+  const auto = rs.length ? rs.flatMap((r) => detectJunkai(r.hei || "", r.post)) : (state.junkai[m] || []);
+  return (JK_CACHE[m] = tidyJunkai(auto));
+}
+const junkaiOf = (m) => (m ? junkaiMonth(m) : [...new Set([...Object.keys(state.junkai || {}), ...months()])].sort().flatMap((mm) => junkaiMonth(mm).map((j) => ({ ...j, month: mm }))));
 
 // 配置表の保存のしかた：「YYYY-MM」（月の初めから）または「YYYY-MM-DD」（月の途中で更新したときは日付で。同じ月に複数でもよい）
 const rosterKeyMonth = (k) => String(k).slice(0, 7);
@@ -1175,7 +1185,7 @@ const TREND_MARK = { "流行・増加": "↑", "減少・終息": "↓", "言及
 const PERIOD_SLASH = /(?<![\d/])(\d{1,2})\/(\d{1,2})(?:\s*\([^)]\))?\s*(?:[~〜～\-－ー]|から)\s*(?:(\d{1,2})\/)?(\d{1,2})(?![\d/])/;
 const PERIOD = /(\d{1,2})月\s*(\d{1,2})日(?:\s*\([^)]\))?\s*(?:[~〜～\-－ー]|から)\s*(?:(\d{1,2})月\s*)?(\d{1,2})日/;
 // 実際に行った（行う）巡回の文か。「在外公館を巡回する医師がいる」のような一般の話は除く
-const JUNKAI_RE = /巡回(健診|検診|診療|相談|指導)|巡回(を(実施|行)|し(た|、|て)|に(出|行|赴)|から(の)?帰|中)|(大|総|館)巡回|臨時巡回|定期巡回/;
+const JUNKAI_RE = /巡回(健診|検診|診療|相談|指導)|巡回(を(実施|行)|し(た|、|て)|に(出|行|赴)|から(の)?帰|中)|(大|総|館)巡回|臨時巡回|定期巡回|(部|館|所|事務所)への巡回/;
 function detectJunkai(heiText, own) {
   const out = [];
   // 丙表に「(4) 巡回健診」の項があれば、その項だけから拾う（項の中は「巡回」の語がない文も、行き先か期間があれば巡回として読む）
@@ -1372,7 +1382,7 @@ const dropFragmentText = (t) => typeof t !== "string" ? t : t.replace(FRAG_IN_TE
 // 地域・国で絞ってレポートを作る間だけ集計の作り置きを替え、終わったら元に戻す（全部捨てると、次のタブで作り直しになり遅い）
 const snapCaches = () => ({ REP_INDEX, CASE_CACHE, ALERT_CACHE, DIS_CACHE, OB_CACHE, OUTB_CACHE });
 const restoreCaches = (c) => { ({ REP_INDEX, CASE_CACHE, ALERT_CACHE, DIS_CACHE, OB_CACHE, OUTB_CACHE } = c); };
-function clearCaches() { dropNameFragments(); REP_INDEX = null; CASE_CACHE = {}; ALERT_CACHE = {}; DIS_CACHE = {}; OB_CACHE = {}; OUTB_CACHE = new WeakMap(); CLASS_CACHE = new Map(); }
+function clearCaches() { dropNameFragments(); REP_INDEX = null; JK_CACHE = {}; CASE_CACHE = {}; ALERT_CACHE = {}; DIS_CACHE = {}; OB_CACHE = {}; OUTB_CACHE = new WeakMap(); CLASS_CACHE = new Map(); }
 // 新着アラートは月ごとに1回だけ計算する（15行サマリーで公館ごとに使うため）
 const alertsOf = (m) => (ALERT_CACHE[m] ||= newAlerts(m));
 // 画面で直した月は保存した一覧を、そうでなければ丙表から拾った一覧を返す
@@ -2441,7 +2451,24 @@ function transfers() {
     }
     for (const [post, names] of Object.entries(t[m] || {})) for (const n of names) seenAt[n] = post;
   }
-  return out;
+  // 月報の医務官名が、前の月の月報から変わった公館（実際に着任した月が分かる。配置表の発令の月とずれることがある）。
+  // 配置表の比較で同じ月・同じ公館・同じ後任がすでに出ていれば出さない
+  for (const m of months()) {
+    const pm = prevMonth(m);
+    for (const r of reportsOf(m)) {
+      const pr = getReport(pm, r.post);
+      if (!pr || !r.officer || !pr.officer) continue;
+      const now = cleanOfficer(r.officer), before = cleanOfficer(pr.officer);
+      if (!now || !before || sameOfficer(now, before)) continue;
+      if (out.some((x) => x.month === m && x.post === r.post && sameOfficer(x.after, now))) continue;
+      // 新しい名前が、その公館の配置表（その月か前の月）に載っているときだけ（月報の名前の読み誤り・書き方の揺れで異動を出さない）
+      const inRoster = [m, pm].some((mm) => ((t[mm] || {})[r.post] || []).some((n) => sameOfficer(n, now)));
+      if (!inRoster) continue;
+      const from = Object.entries(seenAt).find(([n, p]) => p !== r.post && sameOfficer(n, now));
+      out.push({ month: m, post: r.post, before, after: now, from: from ? from[1] : null, basis: "月報" });
+    }
+  }
+  return out.sort((a, b) => a.month.localeCompare(b.month));
 }
 
 // 医務官ごとの公館の移り変わり（配置表から）。同じ人（ふりがな・表記ゆれ）は1人にまとめる
@@ -3845,7 +3872,7 @@ function shareContent(opt) {
   const out = { reports: {}, rosters: {}, junkai: {}, cases: {}, overrides: {}, groups: {} };
   if (opt.reports) {
     for (const [k, r] of Object.entries(state.reports)) if (r && inM(r.month)) out.reports[k] = r;
-    for (const [m, v] of Object.entries(state.junkai || {})) if (inM(m)) out.junkai[m] = v;
+    for (const [m, v] of Object.entries(state.junkai || {})) if (inM(m) && state.junkaiEdited && state.junkaiEdited[m]) out.junkai[m] = v;   // 手で直した月だけ（ほかの月は丙表から拾い直す）
     for (const [m, v] of Object.entries(state.cases || {})) if (inM(m)) out.cases[m] = v;
   }
   if (opt.rosters) for (const [k, v] of Object.entries(state.rosters || {})) if (inM(rosterKeyMonth(k))) out.rosters[k] = v;
@@ -3873,7 +3900,7 @@ function mergeShare(c) {
   const n = { reports: 0, skip: 0, rosters: 0 };
   for (const [k, r] of Object.entries(c.reports || {})) { if (state.reports[k]) { n.skip++; continue; } state.reports[k] = r; n.reports++; }
   for (const [k, v] of Object.entries(c.rosters || {})) if (!state.rosters[k]) { state.rosters[k] = v; n.rosters++; }
-  for (const key of ["junkai", "cases"]) { state[key] ||= {}; for (const [m, v] of Object.entries(c[key] || {})) if (!state[key][m]) state[key][m] = v; }
+  for (const key of ["junkai", "cases"]) { state[key] ||= {}; for (const [m, v] of Object.entries(c[key] || {})) if (!state[key][m] || (key === "junkai" && !(state.junkaiEdited || {})[m])) { state[key][m] = v; if (key === "junkai") (state.junkaiEdited ||= {})[m] = true; } }
   for (const key of ["overrides", "groups"]) { state[key] ||= {}; for (const [nm, v] of Object.entries(c[key] || {})) if (!(nm in state[key])) state[key][nm] = v; }
   return n;
 }
@@ -8380,6 +8407,7 @@ async function pageJunkai() {
     bindDel();
   };
   $("#saveJ").onclick = async () => {
+    (state.junkaiEdited ||= {})[m] = true;   // 手で直した月：以後は保存した内容を使う（丙表から拾い直さない）
     state.junkai[m] = [...document.querySelectorAll("#jt tbody tr")].map((tr) => {
       const o = { src: tr.dataset.src || "" };
       tr.querySelectorAll("[data-f]").forEach((i) => (o[i.dataset.f] = ["from", "dest"].includes(i.dataset.f) ? resolvePlace(i.value) || i.value.trim() : i.value.trim()));
@@ -10231,7 +10259,7 @@ async function periodBlocks(m, span, sections, head) {
     if (jk.length) ch.push(TABLE(["月", "実施公館", "巡回先", "期間", "記載"], jk.map((j) => [mlab(j.month), j.from, j.dest || "（不明）", j.period || "", (j.note || "").slice(0, 70)]), { widths: [8, 17, 17, 13, 45] }));
     else ch.push(P("期間中の巡回健診の報告なし"));
     ch.push(H("医務官の異動・交代", 2));
-    if (tr.length) ch.push(TABLE(["月", "公館", "前任", "後任", "後任の前任地"], tr.map((t) => [mlab(t.month), t.post, t.before, t.after, t.from || ""])));
+    if (tr.length) ch.push(TABLE(["月", "公館", "前任", "後任", "後任の前任地"], tr.map((t) => [mlab(t.month), t.post, t.before, t.after + (t.basis === "月報" ? "（月報の医務官名）" : ""), t.from || ""])));
     else ch.push(P("期間中の医務官の交代なし（月報ヘッダー・配置表による）"));
     ch.push(P("※各月の医務官を、その前の月の医務官（医務官配置表・月報の医務官名）と比べています。前の月の配置表・月報がない公館は比べていません。", "rp-note"));
   }
@@ -10445,7 +10473,7 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
   if (jk.length) ch.push(TABLE(["実施公館", "巡回先", "期間", "記載"], jk.map((j) => [j.from, j.dest || "（不明）", j.period || "", (j.note || "").slice(0, 80)]), { widths: [18, 18, 14, 50] }));
   else ch.push(P("今月の巡回健診の報告なし"));
   ch.push(H("医務官の異動・交代", 2));
-  if (tr.length) ch.push(TABLE(["公館", "前任", "後任", "後任の前任地"], tr.map((t) => [t.post, t.before, t.after, t.from || ""])));
+  if (tr.length) ch.push(TABLE(["公館", "前任", "後任", "後任の前任地"], tr.map((t) => [t.post, t.before, t.after + (t.basis === "月報" ? "（月報の医務官名）" : ""), t.from || ""])));
   else ch.push(P("前月からの医務官の交代なし（月報ヘッダー・配置表による）"));
   ch.push(P(`※${fmtMonth(m)}の医務官を、${fmtMonth(prevMonth(m))}の医務官（医務官配置表・月報の医務官名）と比べています。`, "rp-note"));
   }

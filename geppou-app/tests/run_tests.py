@@ -2278,6 +2278,28 @@ def t_missions_circuit(app):
     eq(app.js("[...document.querySelectorAll('#ctTable tbody tr')].filter(tr => !tr.hidden).map(tr => tr.children[1].textContent)"), ["フランス"], "別表の絞り込み")
 
 
+@test("巡回と異動の反映：保存済みの月も丙表から拾い直す（手で直した月は保存した内容）・配置表に載る医務官が月報で着任した月を異動に出す")
+def t_junkai_transfer_live(app):
+    r = app.js("""(() => {
+      const keep = { reports: state.reports, rosters: state.rosters, junkai: state.junkai, ed: state.junkaiEdited };
+      const rep = (m, post, officer, hei) => ({ month: m, post, region: regionOf(post), officer, total: 3, staff: 3, family: 0, other: 0, diseases: [], hei });
+      state.reports = { '2026-09|タイ': rep('2026-09', 'タイ', '旧任 一郎', ''), '2026-10|タイ': rep('2026-10', 'タイ', '新任 二郎', '新任医務官は8日に着任した。'),
+        '2026-10|カナダ': rep('2026-10', 'カナダ', '架空 三郎', '10月15日〜17日、在トロント総領事館への巡回検診を実施した。') };
+      state.rosters = { '2026-09': [{ post: 'タイ', officer: '新任 二郎', staffed: true }], '2026-10': [{ post: 'タイ', officer: '新任 二郎', staffed: true }] };
+      state.junkai = { '2026-10': [] }; state.junkaiEdited = {};
+      clearCaches();
+      const jk = junkaiOf('2026-10').map(j => j.from + '→' + j.dest);
+      const tr = transfers().filter(t => t.month === '2026-10').map(t => [t.post, t.before, t.after, t.basis || '']);
+      state.junkai = { '2026-10': [{ from: 'カナダ', dest: 'カルガリー総領事館', period: '', note: '手で直した' }] }; state.junkaiEdited = { '2026-10': true }; clearCaches();
+      const edited = junkaiOf('2026-10').map(j => j.from + '→' + j.dest);
+      Object.assign(state, { reports: keep.reports, rosters: keep.rosters, junkai: keep.junkai, junkaiEdited: keep.ed }); clearCaches();
+      return { jk, tr, edited };
+    })()""")
+    eq(r["jk"], ["カナダ→トロント総領事館"], "保存していない巡回を丙表から拾い直さない")
+    eq(r["tr"], [["タイ", "旧任 一郎", "新任 二郎", "月報"]], "月報で着任した月の異動")
+    eq(r["edited"], ["カナダ→カルガリー総領事館"], "手で直した月は保存した内容を使う")
+
+
 @test("実際のレポートの指摘（2026-11-30）：流行の判定（終息・未確認・入国時の対策・ワクチン・他国の話）・新着アラート・AIの回答の記号・リンク・巡回健診の重複と巡回先・遺体の搬送・上位の分類")
 def t_report_brushup(app):
     cases = [("ウガンダ", "エボラ出血熱はウガンダ国内では終息宣言済み。", "減少・終息"), ("南スーダン", "エボラ確定例は国内で未確認（10月7日時点）。", "減少・終息"),
