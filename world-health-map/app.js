@@ -93,6 +93,76 @@ const relDate = (iso) => {
 };
 const fmtDateTime = (iso) => new Date(iso).toLocaleString(L("ja-JP", "en-US"), { dateStyle: "medium", timeStyle: "short" });
 
+/* ---------- 欄を折りたたむ（動画・ニュース・ワクチン・空気の質・旅行・フライトなど。たたんだ欄は覚えておく） ---------- */
+const FOLD_KEY = "whm-fold";
+let folded = new Set();
+try { folded = new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || "[]")); } catch { /* 保存できない環境 */ }
+const saveFolded = () => { try { localStorage.setItem(FOLD_KEY, JSON.stringify([...folded])); } catch { /* */ } };
+// 見出しの文字（件数などの添え書きを除く）を、たたんだ状態を覚えるための名前にする
+const foldKey = (h) => [...h.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim()
+  .replace(/^[^\p{L}\p{N}]+/u, "").replace(/（.*$|\(.*$|の記事$|\s*news$/i, "").slice(0, 40);
+function makeFold(box, h) {
+  if (h.dataset.fold) return;
+  const key = h.dataset.foldkey || foldKey(h);
+  if (!key) return;
+  h.dataset.fold = key;
+  box.classList.add("fold");
+  h.classList.add("fold-head");
+  h.setAttribute("role", "button");
+  h.tabIndex = 0;
+  const sync = () => {
+    const isFolded = folded.has(key);
+    box.classList.toggle("folded", isFolded);
+    h.setAttribute("aria-expanded", String(!isFolded));
+    h.title = isFolded ? L("押すと開く", "Tap to expand") : L("押すとたたむ", "Tap to collapse");
+  };
+  const toggle = (ev) => {
+    if (ev.target.closest("a, button, select, input")) return;   // 見出しの中のリンク（「← 分布に戻る」など）はそのまま
+    if (folded.has(key)) folded.delete(key); else folded.add(key);
+    saveFolded();
+    sync();
+  };
+  h.addEventListener("click", toggle);
+  h.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(ev); } });
+  sync();
+}
+// 欄の中に見出しがあるもの（空気の質・ワクチン・旅行など）
+const FOLD_BOXES = ".aqi-box, .vac-box, .trip-box, .my-places, .air-result, .air-section";
+function foldify(root) {
+  root.querySelectorAll(FOLD_BOXES).forEach((box) => { const h = box.querySelector(":scope > h3"); if (h) makeFold(box, h); });
+  // 見出しが並んでいるだけのところは、見出しから次の見出しまでを1つの欄にまとめる
+  for (const h of [...root.querySelectorAll(":scope > h3:not([data-fold])")]) {
+    const sec = el("section", { class: "fold-sec" });
+    h.before(sec);
+    let n = h;
+    const stop = (x) => !x || x.matches("h3, .fold-sec, .disclaimer, " + FOLD_BOXES);
+    const take = [h];
+    for (let x = h.nextElementSibling; !stop(x); x = x.nextElementSibling) take.push(x);
+    sec.append(...take);
+    makeFold(sec, h);
+  }
+}
+function initFolding() {
+  const panel = $("#panel");
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(() => { queued = false; foldify(panel); });
+  }).observe(panel, { childList: true, subtree: true });
+}
+
+/* ---------- 地図をたたむ（ニュースを広く読みたいとき） ---------- */
+const MAPFOLD_KEY = "whm-map-folded";
+function setMapFolded(on, save = true) {
+  document.body.classList.toggle("map-folded", on);
+  const b = $("#map-fold");
+  b.textContent = on ? L("▾ 地図を開く", "▾ Show map") : L("▴ 地図をたたむ", "▴ Hide map");
+  b.setAttribute("aria-pressed", String(on));
+  if (save) { try { localStorage.setItem(MAPFOLD_KEY, on ? "1" : "0"); } catch { /* */ } }
+  if (!on) requestAnimationFrame(() => resizeMap());
+}
+
 /* ---------- 凡例をたたむ（地図の邪魔にならないように。スマホでは最初からたたむ） ---------- */
 const LEGEND_KEY = "whm-legend";
 function initLegendToggle() {
@@ -215,6 +285,9 @@ async function init() {
   } catch { /* 保存できない環境 */ }
   document.querySelectorAll("#lang button").forEach((b) => { b.onclick = () => setLang(b.dataset.lang); });
   initLegendToggle();
+  initFolding();
+  $("#map-fold").onclick = () => setMapFolded(!document.body.classList.contains("map-folded"));
+  { let mf = false; try { mf = localStorage.getItem(MAPFOLD_KEY) === "1"; } catch { /* */ } setMapFolded(mf, false); }
   $("#help-btn").onclick = () => showIntro();
   applyStaticText();
   buildRegionChips();
@@ -307,6 +380,7 @@ function setLang(lang) {
   syncFlatBtn();
   $(".legend").syncToggle?.();
   drawMyPlaces();
+  setMapFolded(document.body.classList.contains("map-folded"), false);
   buildRegionChips();
   showUpdated();
   fillCountryList();
@@ -1054,7 +1128,7 @@ function showAirPanel() {
     const hm = L(`約${Math.floor(hours)}時間${Math.round((hours % 1) * 60)}分`, `about ${Math.floor(hours)} h ${Math.round((hours % 1) * 60)} min`);
     const f = air.from.iata, t = air.to.iata;
     result = el("div", { class: "air-result" },
-      el("h3", {}, `${f} → ${t}`),
+      el("h3", { "data-foldkey": "air-route" }, L(`✈ ${f} → ${t}`, `✈ ${f} → ${t}`)),
       el("p", {}, `${airportName(air.from)} → ${airportName(air.to)}`),
       el("dl", { class: "air-facts" },
         el("dt", {}, L("距離（大圏航路）", "Great-circle distance")), el("dd", {}, L(`${km.toLocaleString()} km`, `${km.toLocaleString()} km (${Math.round(km * 0.6214).toLocaleString()} mi)`)),

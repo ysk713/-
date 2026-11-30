@@ -461,3 +461,15 @@ button, a, select, input, label, .chip { touch-action: manipulation; }
 .my-place-dot { fill: #fff; stroke: var(--accent); stroke-width: 3; }
 .my-place-label { font-size: 12px; font-weight: 700; fill: var(--text); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
 .air-mode .my-places-layer, .touring .my-places-layer { display: none; }
+
+/* 欄を折りたたむ */
+.fold-head { cursor: pointer; user-select: none; -webkit-user-select: none; }
+.fold-head::before { content: "▾"; display: inline-block; width: 1.1em; color: var(--muted); font-size: .85em; transition: transform .15s; }
+.fold.folded > .fold-head::before { transform: rotate(-90deg); }
+.fold.folded > :not(.fold-head) { display: none !important; }
+.fold-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.fold-sec { display: block; }
+
+/* 地図をたたむ */
+body.map-folded .map-wrap, body.map-folded #splitter { display: none; }
+body.map-folded .layout { grid-template-columns: 1fr; grid-template-rows: auto; }
