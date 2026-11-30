@@ -72,7 +72,18 @@ function canonical(raw) {
 }
 
 const KATA = /[゠-ヿ]/;
+// 地名探しは同じ文を何度も調べるので、結果を覚えておく（公館の一覧は起動中は変わらない）。覚える数には上限
+const FIT_MEMO = new Map();
 function findInText(text) {
+  const key = String(text || "");
+  const hit = FIT_MEMO.get(key);
+  if (hit) return hit.slice();
+  const r = findInTextRaw(key);
+  if (FIT_MEMO.size > 30000) FIT_MEMO.clear();
+  FIT_MEMO.set(key, r);
+  return r.slice();
+}
+function findInTextRaw(text) {
   let t = nfkc(text).toLowerCase().replace(/[\s・]+/g, "|").replace("トリニダード|トバゴ", "トリニダードトバゴ");
   const used = new Array(t.length).fill(false);
   const hits = [];
@@ -495,7 +506,7 @@ function junkaiMonth(m) {
   const auto = rs.length ? rs.flatMap((r) => detectJunkai(r.hei || "", r.post)) : (state.junkai[m] || []);
   return (JK_CACHE[m] = tidyJunkai(auto));
 }
-const junkaiOf = (m) => (m ? junkaiMonth(m) : [...new Set([...Object.keys(state.junkai || {}), ...months()])].sort().flatMap((mm) => junkaiMonth(mm).map((j) => ({ ...j, month: mm }))));
+const junkaiOf = (m) => (m ? junkaiMonth(m) : (JK_CACHE["*"] ||= [...new Set([...Object.keys(state.junkai || {}), ...months()])].sort().flatMap((mm) => junkaiMonth(mm).map((j) => ({ ...j, month: mm })))).map((j) => ({ ...j })));
 
 // 配置表の保存のしかた：「YYYY-MM」（月の初めから）または「YYYY-MM-DD」（月の途中で更新したときは日付で。同じ月に複数でもよい）
 const rosterKeyMonth = (k) => String(k).slice(0, 7);
@@ -1107,7 +1118,18 @@ function foreignOnly(s, post) {
 
 // 丙表から病名を拾う -> [{name, trend: "流行・増加"|"減少・終息"|"言及", sentence}]
 const HEI_PATTERNS = HEI_DISEASES.flatMap(([name, pats]) => pats.map((p) => [p, name])).sort((a, b) => b[0].length - a[0].length);
+// 丙表の病名と流行の判定は、丙表の文と公館だけで決まるので、保存のたびにやり直さない（同じ文なら覚えた結果を使う）
+const HEI_MEMO = new Map();   // 公館 → (丙表の文 → 結果)
 function heiDiseases(heiText, post) {
+  const pm = HEI_MEMO.get(post || "") || (HEI_MEMO.set(post || "", new Map()), HEI_MEMO.get(post || ""));
+  const k = heiText || "";
+  if (pm.has(k)) return pm.get(k).map((d) => ({ ...d }));
+  const v = heiDiseasesRaw(k, post);
+  if (pm.size > 400) pm.clear();
+  pm.set(k, v);
+  return v.map((d) => ({ ...d }));
+}
+function heiDiseasesRaw(heiText, post) {
   const found = {};
   const rank = { "流行・増加": 3, "言及": 2, "減少・終息": 1 };
   for (const s of sentences(heiText)) {
@@ -1186,7 +1208,17 @@ const PERIOD_SLASH = /(?<![\d/])(\d{1,2})\/(\d{1,2})(?:\s*\([^)]\))?\s*(?:[~〜�
 const PERIOD = /(\d{1,2})月\s*(\d{1,2})日(?:\s*\([^)]\))?\s*(?:[~〜～\-－ー]|から)\s*(?:(\d{1,2})月\s*)?(\d{1,2})日/;
 // 実際に行った（行う）巡回の文か。「在外公館を巡回する医師がいる」のような一般の話は除く
 const JUNKAI_RE = /巡回(健診|検診|診療|相談|指導)|巡回(を(実施|行)|し(た|、|て)|に(出|行|赴)|から(の)?帰|中)|(大|総|館)巡回|臨時巡回|定期巡回|(部|館|所|事務所)への巡回/;
+const JK_MEMO = new Map();   // 公館 → (丙表の文 → 巡回健診)
 function detectJunkai(heiText, own) {
+  const pm = JK_MEMO.get(own || "") || (JK_MEMO.set(own || "", new Map()), JK_MEMO.get(own || ""));
+  const k = heiText || "";
+  if (pm.has(k)) return pm.get(k).map((j) => ({ ...j }));
+  const v = detectJunkaiRaw(k, own);
+  if (pm.size > 400) pm.clear();
+  pm.set(k, v);
+  return v.map((j) => ({ ...j }));
+}
+function detectJunkaiRaw(heiText, own) {
   const out = [];
   // 丙表に「(4) 巡回健診」の項があれば、その項だけから拾う（項の中は「巡回」の語がない文も、行き先か期間があれば巡回として読む）
   const sec = (heiCaseSections(heiText) || []).filter((x) => x.kind === "junkai");
@@ -1315,7 +1347,17 @@ function heiCaseSections(text) {
 }
 // 同じ月・同じ公館で丙表の記載（項の文章）が同じ症例が続くときは、PDFの「丙表：」の行は最後の1件の下にだけ出す
 function sameHei(a, b) { return !!(a && b && a.month === b.month && a.post === b.post && (a.detail || a.note) && (a.detail || a.note) === (b.detail || b.note)); }
+const CASES_MEMO = new Map();   // 公館 → (丙表の文 → 事例)
 function detectCases(heiText, post) {
+  const pm = CASES_MEMO.get(post || "") || (CASES_MEMO.set(post || "", new Map()), CASES_MEMO.get(post || ""));
+  const k = heiText || "";
+  if (pm.has(k)) return pm.get(k).map((c) => ({ ...c }));
+  const v = detectCasesRaw(k, post);
+  if (pm.size > 400) pm.clear();
+  pm.set(k, v);
+  return v.map((c) => ({ ...c }));
+}
+function detectCasesRaw(heiText, post) {
   const out = [];
   const ss = [], paraOf = [];
   const secs = (heiCaseSections(heiText) || []).filter((x) => x.kind !== "junkai");
@@ -1382,7 +1424,7 @@ const dropFragmentText = (t) => typeof t !== "string" ? t : t.replace(FRAG_IN_TE
 // 地域・国で絞ってレポートを作る間だけ集計の作り置きを替え、終わったら元に戻す（全部捨てると、次のタブで作り直しになり遅い）
 const snapCaches = () => ({ REP_INDEX, CASE_CACHE, ALERT_CACHE, DIS_CACHE, OB_CACHE, OUTB_CACHE });
 const restoreCaches = (c) => { ({ REP_INDEX, CASE_CACHE, ALERT_CACHE, DIS_CACHE, OB_CACHE, OUTB_CACHE } = c); };
-function clearCaches() { dropNameFragments(); REP_INDEX = null; JK_CACHE = {}; CASE_CACHE = {}; ALERT_CACHE = {}; DIS_CACHE = {}; OB_CACHE = {}; OUTB_CACHE = new WeakMap(); CLASS_CACHE = new Map(); }
+function clearCaches() { dropNameFragments(); REP_INDEX = null; JK_CACHE = {}; TR_CACHE = null; CASE_CACHE = {}; ALERT_CACHE = {}; DIS_CACHE = {}; OB_CACHE = {}; OUTB_CACHE = new WeakMap(); CLASS_CACHE = new Map(); }
 // 新着アラートは月ごとに1回だけ計算する（15行サマリーで公館ごとに使うため）
 const alertsOf = (m) => (ALERT_CACHE[m] ||= newAlerts(m));
 // 画面で直した月は保存した一覧を、そうでなければ丙表から拾った一覧を返す
@@ -2424,7 +2466,10 @@ function officerSets() {
 // 2人体制（身体・メンタル）の公館で、月報にどちらか1人だけが書かれていても交代にしない（新しい名前が出たときだけ）
 // 医務官の異動・交代：対象月とその前の月（暦の前月）の医務官を比べる（配置表・月報の医務官名）。
 // 前の月の情報（配置表・月報）がない公館は比べられないので、交代としない。配置表に離任の発令者が書かれていれば、その人も前任とする
-function transfers() {
+// 異動の一覧は、データが変わるまで（clearCaches まで）覚えておく（ダッシュボード・レポート・AI分析の文で何度も使うため）
+let TR_CACHE = null;
+function transfers() { return (TR_CACHE ||= transfersRaw()).map((t) => ({ ...t })); }
+function transfersRaw() {
   const t = officerSets(), goneAt = t.gone, vacant = t.vacant;
   delete t.gone; delete t.vacant;
   const ms = [...new Set([...Object.keys(t), ...Object.keys(vacant)])].sort();
@@ -3831,22 +3876,32 @@ async function backupPass(interactive, msg) {
   if (a.keep) rememberPass(a.pw);
   return a.pw;
 }
+// バックアップの鍵を作る計算（PBKDF2 25万回）は重いので、このタブでは同じパスワードなら同じ salt と鍵を使い回す（IV は毎回新しく作る）
+let BK_KEY = null;   // { pass, salt, key }
+async function backupKeyCached(pass) {
+  if (BK_KEY && BK_KEY.pass === pass) return BK_KEY;
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  BK_KEY = { pass, salt, key: await backupKey(salt, pass) };
+  return BK_KEY;
+}
 async function backupKey(salt, pass) {
   const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 250000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
 async function encryptBackup(obj, interactive = true) {
   const pass = await backupPass(interactive);
-  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await backupKey(salt, pass), new TextEncoder().encode(JSON.stringify(obj))));
-  return JSON.stringify({ format: "geppou-backup-encrypted", v: 1, kdf: "PBKDF2-SHA256-250000", cipher: "AES-256-GCM", salt: b64(salt), iv: b64(iv), data: b64(data) });
+  const { salt, key } = await backupKeyCached(pass), iv = crypto.getRandomValues(new Uint8Array(12));
+  // 暗号化の前に圧縮する（月報の文は繰り返しが多く、数分の1になる。暗号化・書き出しが速く、ファイルも小さい）
+  const gz = await gzipBytes(new TextEncoder().encode(JSON.stringify(obj)), "c");
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, gz));
+  return JSON.stringify({ format: "geppou-backup-encrypted", v: 2, z: "gzip", kdf: "PBKDF2-SHA256-250000", cipher: "AES-256-GCM", salt: b64(salt), iv: b64(iv), data: b64(data) });
 }
 async function decryptBackup(text) {
   let o;
   try { o = JSON.parse(text); } catch { throw new Error("月報くんのバックアップのファイルではないか、壊れています"); }
   if (!o || typeof o !== "object") throw new Error("月報くんのバックアップのファイルではありません");
   if (o.format !== "geppou-backup-encrypted") return o;  // 以前の暗号化していないバックアップもそのまま読める
-  const tryPass = async (pw) => { try { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(o.iv) }, await backupKey(unb64(o.salt), pw), unb64(o.data)))); } catch { return null; } };
+  const tryPass = async (pw) => { try { let plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(o.iv) }, await backupKey(unb64(o.salt), pw), unb64(o.data))); if (o.z === "gzip") plain = await gzipBytes(plain, "d"); return JSON.parse(new TextDecoder().decode(plain)); } catch { return null; } };
   const s0 = savedPass();
   if (s0) { const r = await tryPass(s0); if (r) return r; }
   for (let k = 0; k < 2; k++) {
