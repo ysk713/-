@@ -776,10 +776,11 @@ function rapExam(){
   const pick=[];for(let r=0;pick.length<12&&r<20;r++)pools.forEach(pl=>{if(pl[r]&&pick.length<12)pick.push(pl[r])});
   const cp=(p,sec)=>[L(p.sub,p.i,0,sec),L(p.sub,p.i,1,sec)];
   const hook=[L(subs[0],"h",0,"サビ"),L(subs[0],"h",1,"サビ")];
-  if(RAPGEN&&RAPGEN._hot){// 手書き4組 → サビ → 過去問の組4つ → サビ → 熱いメッセージ → 過去問の組4つ → サビ
+  if(RAPGEN&&RAPGEN._hot){// 手書き4組 → サビ → メッセージ → 過去問の組4つ → サビ → メッセージ → 過去問の組4つ → サビ
     const gp=shuffle(subs.flatMap(sub=>(RAPGEN[sub]||[]).map((_,k)=>({sub,k})))).slice(0,8),gc=(g,sec)=>[genLine(g.sub,g.k,0,sec),genLine(g.sub,g.k,1,sec)];
-    const hk=Math.floor(Math.random()*RAPGEN._hot.length),msg=[genLine("_hot",hk,0,"メッセージ"),genLine("_hot",hk,1,"メッセージ")];
-    if(gp.length>=4)return {title:subjLabel()+" 国試ラップ",lines:[...pick.slice(0,4).flatMap(p=>cp(p,"A")),...hook,...gp.slice(0,4).flatMap(g=>gc(g,"B")),...hook.map(x=>({...x})),...msg,...(gp.length>=8?gp.slice(4,8).flatMap(g=>gc(g,"C")):pick.slice(4,8).flatMap(p=>cp(p,"C"))),...hook.map(x=>({...x}))],src:"auto",level:"exam"};
+    // 熱いメッセージは1曲に2組（1回目のサビのあとと、ブリッジ）
+    const hs=shuffle(RAPGEN._hot.map((_,k)=>k)).slice(0,2),msg=hs.map(hk=>[genLine("_hot",hk,0,"メッセージ"),genLine("_hot",hk,1,"メッセージ")]);
+    if(gp.length>=4)return {title:subjLabel()+" 国試ラップ",lines:[...pick.slice(0,4).flatMap(p=>cp(p,"A")),...hook,...msg[0],...gp.slice(0,4).flatMap(g=>gc(g,"B")),...hook.map(x=>({...x})),...(msg[1]||[]),...(gp.length>=8?gp.slice(4,8).flatMap(g=>gc(g,"C")):pick.slice(4,8).flatMap(p=>cp(p,"C"))),...hook.map(x=>({...x}))],src:"auto",level:"exam"};
   }
   return {title:subjLabel()+" 国試ラップ",lines:[...pick.slice(0,4).flatMap(p=>cp(p,"A")),...hook,...pick.slice(4,8).flatMap(p=>cp(p,"B")),...hook.map(x=>({...x})),...pick.slice(8,12).flatMap(p=>cp(p,"C")),...hook.map(x=>({...x}))],src:"auto",level:"exam"};
 }
