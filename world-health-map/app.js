@@ -154,6 +154,67 @@ function initFolding() {
   }).observe(panel, { childList: true, subtree: true });
 }
 
+/* ---------- 国歌を聞く（録音は Wikimedia Commons。一覧は data/anthems.json） ---------- */
+let anthems = null, anthemsLoading = null;
+const anthem = { audio: null, a2: null };
+const loadAnthems = () => (anthemsLoading ??= loadJSON("data/anthems.json").then((d) => (anthems = d.anthems || {})).catch(() => (anthems = {})));
+function syncAnthemButtons() {
+  document.querySelectorAll("[data-anthem]").forEach((b) => {
+    const a = anthems?.[b.dataset.anthem];
+    if (!a) { b.hidden = true; return; }
+    b.hidden = false;
+    const playing = anthem.a2 === b.dataset.anthem;
+    b.classList.toggle("on", playing);
+    b.setAttribute("aria-pressed", String(playing));
+    const name = L(a.ja, a.en);
+    b.textContent = playing ? L("⏸ 国歌を止める", "⏸ Stop anthem") : b.dataset.compact ? L("🎵 国歌を聞く", "🎵 Play anthem") : L(`🎵 国歌を聞く（${name}）`, `🎵 Play the anthem (${name})`);
+    b.title = L(`${name}。録音: Wikimedia Commons「${a.file}」`, `${name}. Recording: Wikimedia Commons "${a.file}"`);
+  });
+}
+function stopAnthem() {
+  if (anthem.audio) { anthem.audio.pause(); anthem.audio = null; }
+  anthem.a2 = null;
+  // 国歌のためにツアーを止めていたら、続きを再開する
+  if (anthem.pausedTour) { anthem.pausedTour = false; if (tour?.paused) togglePause(); }
+  syncAnthemButtons();
+}
+async function toggleAnthem(a2) {
+  if (anthem.a2 === a2) { stopAnthem(); return; }
+  stopAnthem();
+  await loadAnthems();
+  const a = anthems[a2];
+  if (!a) return;
+  // iPhone でも鳴るよう MP3 版を先に、だめなら元のファイルを試す
+  const tries = [a.mp3, a.src].filter(Boolean);
+  const au = new Audio();
+  anthem.audio = au;
+  anthem.a2 = a2;
+  if (tour && !tour.paused && tour.flying == null) { togglePause(); anthem.pausedTour = true; }
+  syncAnthemButtons();
+  const next = () => {
+    const u = tries.shift();
+    if (!u || anthem.audio !== au) { if (anthem.audio === au) { stopAnthem(); window.alert(L("国歌の録音を再生できませんでした。", "Could not play the anthem recording.")); } return; }
+    au.src = u;
+    au.play().catch(() => {});
+  };
+  au.onerror = next;
+  au.onended = () => { if (anthem.audio === au) stopAnthem(); };
+  next();
+}
+// 国歌のボタン（録音のない国では隠れる）。compact は吹き出し用の短い表示
+function anthemButton(a2, { compact = false } = {}) {
+  const b = el("button", { type: "button", class: "chip anthem", "data-anthem": a2, hidden: "", ...(compact ? { "data-compact": "1" } : {}),
+    onclick: (ev) => { ev.stopPropagation(); toggleAnthem(a2); } });
+  loadAnthems().then(() => { syncAnthemButtons(); if (compact) placeCallout(); });
+  return b;
+}
+// 録音の出どころ（ツアーの画面に小さく出す）
+function anthemCredit(a2) {
+  const span = el("span", { class: "anthem-credit muted small" });
+  loadAnthems().then(() => { const a = anthems[a2]; if (a) span.append(L("国歌の録音: ", "Anthem recording: "), el("a", { href: a.page, target: "_blank", rel: "noopener noreferrer" }, "Wikimedia Commons")); });
+  return span;
+}
+
 /* ---------- 文字の大きさ（小・標準・大・特大。上の操作部分とニュースの欄を大きくする。地図はそのまま） ---------- */
 const FONT_KEY = "whm-font";
 const FONT_SCALE = { s: 0.9, m: 1, l: 1.15, xl: 1.3 };
@@ -518,6 +579,7 @@ function fillCallout() {
       `${per(countOf(c), "", "article", "articles").trim()} · ${per(info?.videos || 0, "", "video", "videos").trim()}`)),
     NO_DOMESTIC_TOUR.has(c.a2) ? null : el("button", { type: "button", class: "callout-tour", onclick: () => startTour(c.a2) },
       L("🧭 国内ツアーを始める", "🧭 Start a tour of this country")),
+    anthemButton(c.a2, { compact: true }),
     // アプリ版: このカードから通知の登録（国・都市）ができる
     alertButton(c.a2, { compact: true }),
     // スマホではニュースが地図の下にあるので、そこまで送るボタンを出す
@@ -2364,6 +2426,7 @@ function stopZoom(stop) {
 }
 
 function flyTo(next) {
+  if (anthem.a2) stopAnthem();   // 次の国へ向かうときは国歌を止める
   clearTimeout(tour.timer);
   const from = tour.stops[tour.i];
   const to = tour.stops[next];
@@ -2449,6 +2512,7 @@ function togglePause() {
 
 function endTour({ silent = false, goto = null } = {}) {
   if (!tour) return;
+  if (anthem.a2) stopAnthem();
   clearTimeout(tour.timer);
   tour.flying = null;
   svg.interrupt("tour");
@@ -2536,7 +2600,8 @@ function tourOverlay() {
   box.replaceChildren(...[
     el("div", { class: "to-head" }, el("b", {}, stopName(stop)), " ",
       el("span", { class: "muted" }, `${tour.i} / ${tour.stops.length - 2}`),
-      stop.tags?.length ? el("span", { class: "to-tags" }, stop.tags.slice(0, 3).map(dname).join(L("・", ", "))) : null),
+      stop.tags?.length ? el("span", { class: "to-tags" }, stop.tags.slice(0, 3).map(dname).join(L("・", ", "))) : null,
+      !tour.domestic && !stop.place && !stop.home ? anthemButton(stop.a2, { compact: true }) : null),
     landed,
     el("ul", { class: "to-news" }, items),
     stop.fresh.length > 3 ? el("div", { class: "muted to-more" }, L(`ほか ${stop.fresh.length - 3} 件はパネルに`, `${stop.fresh.length - 3} more in the panel`)) : null,
@@ -2617,6 +2682,7 @@ function showTourCard() {
   const video = stop.data?.videos?.[0];
   panel.replaceChildren(head, landed,
     el("h2", {}, stopName(stop)),
+    !tour.domestic && !stop.place ? el("div", { class: "tour-anthem" }, anthemButton(stop.a2), anthemCredit(stop.a2)) : null,
     el("div", { class: "muted" }, tour.domestic ? cname(state.byA2.get(tour.kind)) : stop.place ? cname(state.byA2.get(stop.a2)) : rname(state.byA2.get(stop.a2).region)),
     stop.tags.length ? el("div", { class: "tags" }, stop.tags.map((t) => el("span", { class: "tag" }, dname(t)))) : null,
     bar,

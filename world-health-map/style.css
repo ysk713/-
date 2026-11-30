@@ -513,3 +513,11 @@ body.map-folded .layout { grid-template-columns: 1fr; grid-template-rows: auto; 
 .alert-hours select:disabled { opacity: .5; }
 .alert-anytime { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; }
 .alert-hours p { flex-basis: 100%; margin: 2px 0 0; }
+/* 国歌のボタン */
+.chip.anthem { border-color: #b8860b; color: #8a6400; }
+.chip.anthem.on { background: #b8860b; border-color: #b8860b; color: #fff; }
+.callout .chip.anthem { width: 100%; margin-top: 6px; }
+.tour-anthem { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0; }
+.anthem-credit a { color: inherit; }
+.to-head .chip.anthem { margin-left: 6px; padding: 2px 8px; font-size: 12px; }
+@media (prefers-color-scheme: dark) { .chip.anthem { color: #e0b84a; } }

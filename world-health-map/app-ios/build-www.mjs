@@ -16,7 +16,7 @@ fs.mkdirSync(path.join(out, "lib"), { recursive: true });
 fs.mkdirSync(path.join(out, "data"), { recursive: true });
 
 for (const f of ["app.js", "style.css"]) fs.copyFileSync(path.join(src, f), path.join(out, f));
-for (const f of ["countries.json", "airports.json", "airports-all.json", "missions.json"]) fs.copyFileSync(path.join(src, "data", f), path.join(out, "data", f));
+for (const f of ["countries.json", "airports.json", "airports-all.json", "missions.json", "anthems.json"]) fs.copyFileSync(path.join(src, "data", f), path.join(out, "data", f));
 fs.cpSync(path.join(src, "data", "places"), path.join(out, "data", "places"), { recursive: true });
 // 通知の見張り役（Background Runner が読む）
 fs.cpSync(path.join(here, "runners"), path.join(out, "runners"), { recursive: true });
