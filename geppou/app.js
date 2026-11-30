@@ -466,7 +466,26 @@ function eventsOf(m) {
   for (const r of reportsOf(m)) for (const e of r.events || []) out.push({ ...e, post: r.post, month: r.month });
   return out;
 }
-const junkaiOf = (m) => (m ? state.junkai[m] || [] : Object.entries(state.junkai).flatMap(([mm, js]) => js.map((j) => ({ ...j, month: mm }))));
+// 巡回健診の一覧（表示用に整える。保存したデータは書き換えない）：
+// ・巡回先が空の行は、記載の文から巡回先を探す（以前の版で取り込んだ月報も、いまの公館の一覧で読み直す。複数あれば行を分ける）
+// ・同じ月の同じ実施公館→巡回先は1行にまとめる（期間の分かる行を残す）
+function tidyJunkai(js) {
+  const out = [];
+  for (const j of js || []) {
+    if (j.dest || !j.note) { out.push(j); continue; }
+    const ps = findInText(j.note).filter((p) => p !== j.from && p !== j.src);
+    if (!ps.length) { out.push(j); continue; }
+    for (const p of ps) out.push({ ...j, dest: p });
+  }
+  const merged = [];
+  for (const j of out) {
+    const same = merged.find((x) => x.from === j.from && x.dest === j.dest && x.dest && (!x.period || !j.period || x.period === j.period));
+    if (!same) { merged.push({ ...j }); continue; }
+    if (!same.period && j.period) { same.period = j.period; same.note = j.note; }
+  }
+  return merged;
+}
+const junkaiOf = (m) => (m ? tidyJunkai(state.junkai[m]) : Object.entries(state.junkai).flatMap(([mm, js]) => tidyJunkai(js).map((j) => ({ ...j, month: mm }))));
 
 // 配置表の保存のしかた：「YYYY-MM」（月の初めから）または「YYYY-MM-DD」（月の途中で更新したときは日付で。同じ月に複数でもよい）
 const rosterKeyMonth = (k) => String(k).slice(0, 7);
@@ -1061,12 +1080,24 @@ const HEI_DISEASES = [
   // 感染症ではないが病名の一部が重なるもの（長い方で先に照合して読み飛ばす）
   ["", ["蕁麻疹", "じんま疹", "じん麻疹"]],
 ];
-const RISING = /流行|増加|急増|拡大|多発|発生|アウトブレイク|蔓延|まん延|感染者|患者が|症例|報告が続|警戒|注意喚起|高水準|高止まり|依然|続いている|相次/;
-const FALLING = /減少|終息|収束|落ち着|沈静|新規.{0,6}(なし|ない)|確認されていない/;
+const RISING = /流行|増加|急増|拡大|多発|発生|アウトブレイク|蔓延|まん延|感染者|患者が|症例|報告が続|警戒|注意喚起|高水準|高止まり|依然|続いている|相次|発症|[0-9０-９,，]+\s*例/;
+const FALLING = /減少|終息|収束|落ち着|沈静|新規.{0,6}(なし|ない)|確認されていない|未確認|(発生|感染|報告|患者|症例)(は|も)?(なし|ない|ありません|していない|出ていない)|国内(で|に|では)?(は)?.{0,8}(未確認|ない|なし)/;
+// 流行・増加にしない文：入国時の対策・他国の話（輸入例・渡航者・国境・空港・検疫）、ワクチンの話（接種キャンペーンで病名が並ぶだけ）、「言及」と書かれたもの
+const ENTRY_CTX = /入国|検疫|スクリーニング|国境|空港|渡航者|渡航制限|輸入(症)?例|輸入感染|からの(渡航|入国|旅行者)|隣国|周辺国|に対して|(言及)|情報提供/;
+const VACC_CTX = /ワクチン|予防接種|接種キャンペーン|キャンペーン/;
+const LOCAL_SPREAD = /接触者|二次感染|国内感染|市中感染|国内(で|の)(感染|発生|流行)が(拡大|増加|続)/;
+const STRONG_RISE = /流行(して|中|が拡大|が続|・増加)|増加|急増|拡大|多発|アウトブレイク|蔓延|まん延|相次/;
+// 文の中の地名が、その公館の国以外だけなら「他国の話」
+function foreignOnly(s, post) {
+  if (!post || !INFO[post]) return false;
+  const iso = INFO[post].iso3, places = findInText(s);
+  if (!places.length || /国内|当地|当国|市内|首都|館内|館員/.test(s)) return false;
+  return places.every((p) => INFO[p] && INFO[p].iso3 !== iso);
+}
 
 // 丙表から病名を拾う -> [{name, trend: "流行・増加"|"減少・終息"|"言及", sentence}]
 const HEI_PATTERNS = HEI_DISEASES.flatMap(([name, pats]) => pats.map((p) => [p, name])).sort((a, b) => b[0].length - a[0].length);
-function heiDiseases(heiText) {
+function heiDiseases(heiText, post) {
   const found = {};
   const rank = { "流行・増加": 3, "言及": 2, "減少・終息": 1 };
   for (const s of sentences(heiText)) {
@@ -1080,7 +1111,10 @@ function heiDiseases(heiText) {
         i = s.indexOf(pat, i + 1);
       }
     }
-    const trend = FALLING.test(s) ? "減少・終息" : RISING.test(s) ? "流行・増加" : "言及";
+    let trend = FALLING.test(s) ? "減少・終息" : RISING.test(s) ? "流行・増加" : "言及";
+    // 入国時の対策・他国の流行・ワクチンの話は「言及」にとどめる（その国で流行しているとは限らない）
+    // ただし国内で広がっている書き方（接触者・二次感染・国内感染・市中感染）は流行のまま
+    if (trend === "流行・増加" && !LOCAL_SPREAD.test(s) && (ENTRY_CTX.test(s) || foreignOnly(s, post) || (VACC_CTX.test(s) && !STRONG_RISE.test(s)))) trend = "言及";
     for (const name of names) {
       if (!name) continue;
       const cur = found[name];
@@ -1099,7 +1133,7 @@ function reportOutbreaksRaw(r) {
   // 同じ病名グループの記述が複数あれば、流行・増加 ＞ 言及 ＞ 減少・終息 の順で1つにまとめる
   const best = {};
   const rank = { "流行・増加": 3, "言及": 2, "減少・終息": 1 };
-  for (const d of heiDiseases(r.hei)) {
+  for (const d of heiDiseases(r.hei, r.post)) {
     const name = groupOf(d.name);
     if (!best[name] || rank[d.trend] > rank[best[name].trend]) best[name] = { ...d, name };
   }
@@ -1121,9 +1155,10 @@ function newAlerts(m) {
   for (const r of reportsOf(m)) {
     const pr = getReport(prevMonth(m), r.post);
     if (!pr) continue;
-    const before = new Set(reportOutbreaks(pr).filter((o) => o.trend !== "減少・終息").map((o) => o.name));
+    // 丙表の新登場は「流行・増加」として新しく書かれた病気だけ（名前が出ただけ・ワクチンの話・他国の話は新着にしない）
+    const before = new Set(reportOutbreaks(pr).filter((o) => o.trend === "流行・増加").map((o) => o.name));
     for (const o of reportOutbreaks(r))
-      if (o.trend !== "減少・終息" && !before.has(o.name))
+      if (o.trend === "流行・増加" && !before.has(o.name))
         out.push({ post: r.post, region: r.region, kind: "丙表に新登場", name: o.name, detail: o.sentence });
     const cur = groupCounts(r), prv = groupCounts(pr);
     for (const [g, c] of Object.entries(cur)) {
@@ -1174,7 +1209,7 @@ function detectJunkai(heiText, own) {
 // 緊急移送：「緊急移送」などの言葉があるか、移送・搬送した先の国（日本を含む）が書かれている文だけ。「該当なし」「移送が必要な場合は」などは除く
 const EVAC_RE = /緊急移送|医療搬送|患者移送|航空搬送|エア・?アンビュランス|医療専用機|メディバック|medevac|(移送|搬送)(した|された|し、|され、|を行|を実施|となった|する予定|される予定)|へ(移送|搬送)/i;
 const EVAC_STRONG = /緊急移送|医療搬送|患者移送|航空搬送|エア・?アンビュランス|医療専用機|メディバック|medevac/i;
-const EVAC_NOT = /(移送|搬送)[^。]{0,12}(不要|なし|無し|行わ|しなかった|なかった|ありません)|(該当|事例|案件|関与|特記事項|特記)[^。]{0,8}(なし|無し|なかった|ない|ありません)/;
+const EVAC_NOT = /(移送|搬送)[^。]{0,12}(不要|なし|無し|行わ|しなかった|なかった|ありません)|(該当|事例|案件|関与|特記事項|特記)[^。]{0,8}(なし|無し|なかった|ない|ありません)|遺体|遺骨|ご遺体|火葬|霊柩|(逝去|死亡|亡くな)[^。]{0,30}(搬送|移送)/;   // 亡くなった後の搬送（遺体・遺骨）は緊急移送ではない（邦人援護の死亡として扱う）
 const EVAC_GENERIC = /場合|際は|際には|可能|体制|保険|手配でき|必要な(とき|時)|1日に|ハイシーズン|ことがある|件数|統計/;
 // 邦人対応：邦人（日本人・出張者・留学生）の、実際の事例の文だけ。「邦人保護 なし」「被害は報告されていない」「邦人が利用する病院」などは除く
 const HOGO_RE = /邦人|日本人|出張者|留学生|(旅行者|観光客)[^。]{0,6}(案件|事案)/;
@@ -6533,7 +6568,8 @@ function topDiseases(dis, k = 10) {
     o.c += d.count; o.posts.add(d.post); o.cats[d.category] = (o.cats[d.category] || 0) + d.count;
   }
   return Object.entries(g).sort((a, b) => b[1].c - a[1].c).slice(0, k).map(([name, o]) => ({
-    name, count: o.c, posts: o.posts.size, category: Object.entries(o.cats).sort((a, b) => b[1] - a[1])[0][0] }));
+    // 表の「分類」は病名（まとめ）そのものの分類で示す（公館が乙表のどの行に書いたかの多数決だと、関節痛が「外傷」に見えることがある）。分からなければ多数決
+    name, count: o.c, posts: o.posts.size, category: (() => { const c = classify(name); return c && c !== OTHER && c !== Z ? c : Object.entries(o.cats).sort((a, b) => b[1] - a[1])[0][0]; })() }));
 }
 function topTable(dis) {
   const t = topDiseases(dis);
@@ -7544,7 +7580,7 @@ function postCardHtml(post, m) {
       <div><div class="muted">受診者数（${fmtMonth(m)}）</div><b class="big">${n(r.total)}</b>${d === null ? "" : ` <span class="${d >= 0 ? "up" : "down"}">${d >= 0 ? "+" : ""}${d}</span>`}</div></div>
     ${hist.length > 1 ? `<div class="muted">受診者数の推移（赤＝表示中の月）</div>${sparkline(hist)}` : ""}
     ${al.length ? `<div class="pcblock"><div class="muted">新着アラート</div>${al.map((a) => `<div><span class="badge new">新着</span> ${utd(a.name)}（${esc(a.kind)}${a.kind === "丙表に新登場" ? "" : "：" + esc(a.detail)}）</div>`).join("")}</div>` : ""}
-    <div class="pcblock"><div class="muted">${summaryLines()}行サマリー</div><ul>${(r.summary || ruleSummary(m, post)).split("\n").slice(0, summaryLines()).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>${reportFullHtml(r)}</div>
+    <div class="pcblock"><div class="muted">${summaryLines()}行サマリー</div><ul>${(r.summary || ruleSummary(m, post)).split("\n").slice(0, summaryLines()).map((l) => `<li>${esc(mdPlain(l))}</li>`).join("")}</ul>${reportFullHtml(r)}</div>
     ${top.length ? `<div class="pcblock"><div class="muted">主な病名（乙表）</div>${top.map(([g, c]) => `<span class="chip">${utd(g)} ${c}</span>`).join(" ")}</div>` : ""}
     ${ob.length ? `<div class="pcblock"><div class="muted">丙表に出てくる病気</div>${ob.map((o) => `<div><span class="badge${o.trend === "流行・増加" ? " warn" : ""}">${utd(o.name)} ${TREND_MARK[o.trend]}</span> ${esc(o.sentence)}</div>`).join("")}</div>` : ""}`}
     ${pcCases(post, m)}
@@ -9521,11 +9557,18 @@ async function withRegions(regs, fn, posts = []) {
 
 // PDFにする章（選んだものだけを、この順で番号を振って入れる）
 // ---- AI分析の結果（AI分析タブで保存した回答）をレポートの文に変える。見出し・箇条書き・表（| 区切り）を読み分ける
+// Markdown の記号（太字・斜体・リンク・コード・引用）を外して、レポートに載せる文にする。リンクは文字だけ残し、URL は載せない
+const mdPlain = (t) => String(t || "")
+  .replace(/\[([^\]]+)\]\((?:https?:\/\/|www\.)[^)\s]*\)/g, "$1")   // [文字](URL) → 文字
+  .replace(/\(\s*https?:\/\/[^)\s]+\s*\)/g, "").replace(/https?:\/\/\S+/g, "")   // 裸の URL
+  .replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1")
+  .replace(/(^|[^*])\*(?!\s)([^*\n]+?)\*(?!\*)/g, "$1$2")   // *斜体*
+  .replace(/^\*+|\*+$/g, "").replace(/`/g, "").replace(/\s{2,}/g, " ").trim();
 function aiNoteBlocks(note) {
   const { H, P, LI, TABLE } = rp;
   const out = [H(`${note.title}（${note.periodLabel || fmtMonth(note.month)}・${note.scope || "全世界"}）`, 2),
     P(`MOFA GaiXer／政府AI源内による分析の回答（${new Date(note.at).toLocaleDateString("ja-JP")} 保存）。AIの回答のため、内容と数値は医務官が確認のうえ利用すること。`, "rp-note")];
-  const clean = (t) => t.replace(/\*\*(.+?)\*\*/g, "$1").replace(/`/g, "").trim();
+  const clean = (t) => mdPlain(t);
   let table = null;
   const flush = () => {
     if (!table) return;
@@ -9540,11 +9583,16 @@ function aiNoteBlocks(note) {
     if (!l || /専用です。それ以外のサービスに入力した場合/.test(l)) { flush(); continue; }
     if (/^\|.*\|$/.test(l)) { (table ||= []).push(l.slice(1, -1).split("|")); continue; }
     flush();
+    if (/^([-*_])(\s*\1){2,}$/.test(l)) continue;   // 区切り線（---・***）は載せない
+    const q = l.match(/^>+\s?(.*)$/);   // 引用（> …）：外部の参照情報などは注の書き方で
+    if (q) { const t = clean(q[1]); if (t) out.push((q[1].trim().match(/^[-*・]\s+/) ? LI : P)(clean(q[1].replace(/^[-*・]\s+/, "")), "rp-note")); continue; }
     const h = l.match(/^#{1,6}\s*(.+)$/);
     if (h) { out.push(H(clean(h[1]), 3)); continue; }
-    const li = l.match(/^(?:[-*・●]|\d{1,2}[.)．、])\s*(.+)$/);
+    // 箇条書きの印は「- 」「* 」（後ろに空白）・「・」「●」・「1.」。「**太字**」で始まる行は箇条書きにしない
+    const li = l.match(/^(?:[-*]\s+|[・●]\s*|\d{1,2}[.)．、]\s*)(.+)$/);
     if (li) { out.push(LI(clean(li[1]))); continue; }
-    out.push(P(clean(l)));
+    const t = clean(l);
+    if (t) out.push(P(t));
   }
   flush();
   return out;
@@ -10429,7 +10477,7 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
       // PDFはレポートのタブで選んだ行数（はじめは5行）で載せる（手で書き換えたサマリーはその文のまま）
       // 「特記なし」「未記載」の行は載せない（内容のある行だけ）
       pdfSummaryLines(m, r, pdfSumLines(head && head.sumLines))
-        .filter((l) => l.trim() && !/：\s*(特記なし|未記載)\s*$/.test(l)).forEach((l) => ch.push(LI(l)));
+        .map(mdPlain).filter((l) => l.trim() && !/：\s*(特記なし|未記載)\s*$/.test(l)).forEach((l) => ch.push(LI(l)));
     }
     for (const x of mm) {
       ch.push(H(`${x.post}（医務官：${x.officer || "―"}）`, 3));
