@@ -306,6 +306,8 @@ async function init() {
   }
   state.index = index;
   prefetchMyPlaces();   // アプリ版: 登録した国のニュースを先に取りに行く
+  // 開いたときに登録内容を見張り役へ渡し直し（英語・日本語の名前など新しい項目を入れるため）、すぐに一度新着を確かめる
+  if (alertRunner() && alertEntries().length) saveAlerts(alertEntries()).catch(() => {});
   showUpdated();
   fillCountryList();
   drawMap(world);
@@ -2725,8 +2727,9 @@ async function saveAlerts(list) {
   drawMyPlaces();
   const r = alertRunner();
   if (!r) return;
-  const entries = list.map((e) => ({ a2: e.a2, name: cname(state.byA2.get(e.a2)),
-    city: e.city ? { id: e.city.id, name: L(e.city.ja, e.city.en), aliases: e.city.aliases } : null }));
+  // 見張り役が Google ニュースを英語と日本語の名前で直接見に行けるよう、両方の名前も渡す
+  const entries = list.map((e) => { const c = state.byA2.get(e.a2); return { a2: e.a2, name: cname(c), nameEn: c?.en, nameJa: c?.ja,
+    city: e.city ? { id: e.city.id, name: L(e.city.ja, e.city.en), nameEn: e.city.en, nameJa: e.city.ja, aliases: e.city.aliases } : null }; });
   await r.dispatchEvent({ label: RUNNER_LABEL, event: "saveAlert", details: { entries, lang: state.lang, types: alertTypes(),
     typeNames: Object.fromEntries(NEWS_TYPES.map(([k]) => [k, typeName(k)])) } });
   // 登録した直後に一度見て、今ある記事を既読にしておく（次から新しい記事だけ知らせる）

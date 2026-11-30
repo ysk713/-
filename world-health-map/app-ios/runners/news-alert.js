@@ -3,6 +3,8 @@
 //   - 国: 病名の付いた新しい医療ニュース
 //   - 都市: その都市の名前が見出しに出た新しい医療ニュース（日本・中国は国内ニュースも見る）
 // 画面（app.js）から saveAlert で登録内容を受け取り、端末に保存しておく。
+// できるだけ早く知らせるため、毎朝まとめて集めたデータに加えて、登録した場所の最新の見出しを
+// Google ニュースから直接見に行く（DISEASES・CATEGORIES はアプリを組み立てるときに先頭へ書き込まれる）。
 const BASE = "https://ysk713.github.io/-/world-health-map/data/news/";
 const KEEP_DAYS = 3;     // これより古い記事は知らせない
 const SEEN_MAX = 400;    // 登録ごとに覚えておく記事の数
@@ -24,6 +26,35 @@ function mentions(n, aliases) {
   return aliases.some((a) => (/^[\x00-\x7f]+$/.test(a)
     ? new RegExp(`\\b${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(t)
     : t.includes(a)));
+}
+
+// ---- Google ニュースの最新の見出し（直近1日） ----
+const DIS = typeof DISEASES === "object" ? Object.entries(DISEASES).map(([label, words]) => [label, new RegExp(words.map((w) =>
+  /^[\x00-\x7f]+$/.test(w) ? `(?:^|[^A-Za-z])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z])` : w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"),
+  words.every((w) => !/^[\x00-\x7f]+$/.test(w) || w === w.toUpperCase()) ? "" : "i")]) : [];
+const CAT = typeof CATEGORIES === "object" ? Object.entries(CATEGORIES).filter(([k]) => !k.startsWith("_")).map(([k, v]) => [k,
+  [...(v.ja || [])].map((w) => (t) => t.includes(w)).concat((v.en || []).map((w) => { const re = new RegExp(`(?:^|[^A-Za-z])${w}(?![A-Za-z])`, w === w.toUpperCase() ? "" : "i"); return (t) => re.test(t); }))]) : [];
+const tagsOf = (t) => DIS.filter(([, re]) => re.test(t)).map(([label]) => label);
+const catsOf = (t) => CAT.filter(([, tests]) => tests.some((f) => f(t))).map(([k]) => k);
+const unescape = (s) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").trim();
+async function liveNews(name, lang) {
+  if (!name) return [];
+  const p = lang === "ja" ? "hl=ja&gl=JP&ceid=JP:ja" : "hl=en-US&gl=US&ceid=US:en";
+  try {
+    const r = await fetch(`https://news.google.com/rss/search?q=${encodeURIComponent(`"${name}" when:1d`)}&${p}`);
+    if (!r.ok) return [];
+    const xml = await r.text();
+    return (xml.match(/<item>[\s\S]*?<\/item>/g) || []).slice(0, 40).map((it) => {
+      const get = (tag) => { const m = it.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`)); return m ? unescape(m[1]) : ""; };
+      const source = get("source");
+      let title = get("title");
+      if (source && title.endsWith(" - " + source)) title = title.slice(0, -source.length - 3);
+      const date = get("pubDate");
+      return { title, link: get("link"), source, date: date ? new Date(date).toISOString() : "", lang, tags: tagsOf(title), cats: catsOf(title) };
+    }).filter((n) => n.title && n.link);
+  } catch (e) {
+    return [];
+  }
 }
 
 addEventListener("saveAlert", (resolve, reject, args) => {
@@ -64,13 +95,30 @@ addEventListener("checkNews", async (resolve, reject) => {
       const fresh = (l) => l.filter((n) => n.date && Date.parse(n.date) >= since);
       return (cache[a2] = { health: types.has("health") ? fresh(health) : [], other: fresh(other) });
     };
+    // 登録した場所の名前で、Google ニュースの最新の見出しを直接見に行く（毎朝の収集を待たない）
+    const live = {};
+    const liveOf = async (e) => {
+      const key = e.city ? e.a2 + ":" + e.city.id : e.a2;
+      if (live[key]) return live[key];
+      const names = e.city ? [[e.city.nameEn, "en"], [e.city.nameJa, "ja"]] : [[e.nameEn, "en"], [e.nameJa, "ja"]];
+      const got = (await Promise.all(names.map(([n, l]) => liveNews(n, l)))).flat().filter((n) => n.date && Date.parse(n.date) >= since);
+      return (live[key] = {
+        health: types.has("health") ? got.filter((n) => n.tags.length) : [],
+        other: got.filter((n) => !n.tags.length && n.cats.some((k) => types.has(k))),
+      });
+    };
     let sent = 0;
     for (const e of entries) {
       const key = e.city ? e.a2 + ":" + e.city.id : e.a2;
       const got = await newsOf(e.a2);
+      const lv = await liveOf(e);
       // 国: 医療は病名の付いた記事、ほかの種類はその種類の記事。都市: 名前が見出しに出た記事
       const all = [...(e.city ? got.health : got.health.filter((n) => n.tags && n.tags.length)), ...got.other];
-      const news = e.city ? all.filter((n) => mentions(n, e.city.aliases || [e.city.name])) : all;
+      const fromData = e.city ? all.filter((n) => mentions(n, e.city.aliases || [e.city.name])) : all;
+      // 最新の見出しを先に（同じ見出しは1つにする）
+      const seenTitle = new Set();
+      const news = [...lv.health, ...lv.other, ...fromData].sort((a, b) => (b.date || "").localeCompare(a.date || ""))
+        .filter((n) => { const t = (n.title || "").toLowerCase(); if (seenTitle.has(t)) return false; seenTitle.add(t); return true; });
       const first = !seen[key];     // 登録した直後は、今ある記事を「既読」にするだけで知らせない
       const known = new Set(seen[key] || []);
       const fresh = news.filter((n) => !known.has(n.link));

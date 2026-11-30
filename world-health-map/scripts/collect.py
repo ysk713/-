@@ -35,37 +35,9 @@ UA = "Mozilla/5.0 (compatible; WorldHealthMap/1.0; +https://github.com/)"
 NOW = dt.datetime.now(dt.timezone.utc)
 
 # 見出しから病名タグを付ける（表示名: 検出語）
-DISEASES = {
-    "COVID-19": ["COVID", "新型コロナ", "SARS-CoV-2", "コロナウイルス"],
-    "インフルエンザ": ["influenza", "インフルエンザ", "flu"],
-    "鳥インフルエンザ": ["avian influenza", "bird flu", "H5N1", "H5N", "H7N9", "鳥インフル"],
-    "デング熱": ["dengue", "デング"],
-    "マラリア": ["malaria", "マラリア"],
-    "コレラ": ["cholera", "コレラ"],
-    "麻しん": ["measles", "麻しん", "麻疹", "はしか"],
-    "エムポックス": ["mpox", "monkeypox", "エムポックス", "サル痘"],
-    "エボラ": ["ebola", "エボラ"],
-    "マールブルグ": ["marburg", "マールブルグ"],
-    "結核": ["tuberculosis", "結核"],
-    "HIV/エイズ": ["HIV", "AIDS", "エイズ"],
-    "ポリオ": ["polio", "ポリオ"],
-    "黄熱": ["yellow fever", "黄熱"],
-    "狂犬病": ["rabies", "狂犬病"],
-    "チクングニア": ["chikungunya", "チクングニア"],
-    "ジカ熱": ["zika", "ジカ"],
-    "MERS": ["MERS", "中東呼吸器症候群"],
-    "ペスト": ["plague", "ペスト"],
-    "ジフテリア": ["diphtheria", "ジフテリア"],
-    "百日せき": ["pertussis", "whooping cough", "百日せき", "百日咳"],
-    "髄膜炎": ["meningitis", "髄膜炎"],
-    "ラッサ熱": ["lassa", "ラッサ"],
-    "ニパウイルス": ["nipah", "ニパ"],
-    "オロプーシェ": ["oropouche", "オロプーシェ"],
-    "手足口病": ["hand, foot and mouth", "HFMD", "手足口病"],
-    "食中毒": ["food poisoning", "foodborne", "食中毒"],
-    "熱中症": ["heatstroke", "heat stroke", "heatwave", "熱中症", "熱波"],
-    "大気汚染": ["air pollution", "smog", "大気汚染", "PM2.5"],
-}
+# 病名と見分けるための言葉（iPhone アプリの通知の見張り役も同じものを使う）
+DISEASES = json.loads((Path(__file__).parent / "diseases.json").read_text(encoding="utf-8"))
+
 _DISEASE_RE = [
     (label, re.compile("|".join(
         # 英字の語は単語境界つき・大文字小文字を区別しない（略語は区別する）

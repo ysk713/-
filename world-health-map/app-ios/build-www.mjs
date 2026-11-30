@@ -20,6 +20,13 @@ for (const f of ["countries.json", "airports.json", "airports-all.json", "missio
 fs.cpSync(path.join(src, "data", "places"), path.join(out, "data", "places"), { recursive: true });
 // 通知の見張り役（Background Runner が読む）
 fs.cpSync(path.join(here, "runners"), path.join(out, "runners"), { recursive: true });
+// 見張り役が自分で最新のニュースを見に行くときに使う、病名とニュースの種類の見分け方（収集と同じもの）を書き込む
+{
+  const diseases = JSON.parse(fs.readFileSync(path.join(src, "scripts", "diseases.json"), "utf8"));
+  const categories = JSON.parse(fs.readFileSync(path.join(src, "scripts", "sources.json"), "utf8")).general_news?.categories || {};
+  const runner = path.join(out, "runners", "news-alert.js");
+  fs.writeFileSync(runner, `const DISEASES = ${JSON.stringify(diseases)};\nconst CATEGORIES = ${JSON.stringify(categories)};\n` + fs.readFileSync(runner, "utf8"));
+}
 
 const mod = (p) => path.join(here, "node_modules", p);
 fs.copyFileSync(mod("d3/dist/d3.min.js"), path.join(out, "lib", "d3.min.js"));
