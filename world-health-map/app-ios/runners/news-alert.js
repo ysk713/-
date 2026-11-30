@@ -61,7 +61,7 @@ addEventListener("saveAlert", (resolve, reject, args) => {
   try {
     // 以前の形（countries）も受け取る
     const entries = args.entries || (args.countries || []).map((c) => ({ a2: c.a2, name: c.name }));
-    kvSet("alert", { entries: entries.slice(0, 10), lang: args.lang || "en", types: args.types || ["health"], typeNames: args.typeNames || {} });
+    kvSet("alert", { entries: entries.slice(0, 10), lang: args.lang || "en", types: args.types || ["health"], typeNames: args.typeNames || {}, hours: args.hours || null });
     resolve();
   } catch (e) {
     reject(e);
@@ -73,6 +73,13 @@ addEventListener("checkNews", async (resolve, reject) => {
     const cfg = kvGet("alert", null);
     const entries = (cfg && (cfg.entries || (cfg.countries || []).map((c) => ({ a2: c.a2, name: c.name })))) || [];
     if (!entries.length) return resolve({ checked: 0 });
+    // 通知する時間帯の外では知らせない（既読にもしないので、時間帯に入ってから知らせる）
+    const quiet = (() => {
+      const h = cfg.hours;
+      if (!h || h.from === h.to) return false;
+      const now = new Date().getHours();
+      return h.from < h.to ? !(now >= h.from && now < h.to) : !(now >= h.from || now < h.to);   // 22時〜6時のように日をまたぐ指定もできる
+    })();
     const seen = kvGet("alert-seen", {});
     let nextId = kvGet("alert-id", 1000);
     const since = Date.now() - KEEP_DAYS * 86400e3;
@@ -120,6 +127,7 @@ addEventListener("checkNews", async (resolve, reject) => {
       const news = [...lv.health, ...lv.other, ...fromData].sort((a, b) => (b.date || "").localeCompare(a.date || ""))
         .filter((n) => { const t = (n.title || "").toLowerCase(); if (seenTitle.has(t)) return false; seenTitle.add(t); return true; });
       const first = !seen[key];     // 登録した直後は、今ある記事を「既読」にするだけで知らせない
+      if (quiet && !first) continue;
       const known = new Set(seen[key] || []);
       const fresh = news.filter((n) => !known.has(n.link));
       if (!first && fresh.length) {

@@ -2682,6 +2682,11 @@ const alertTypes = () => {
   const ok = Array.isArray(t) ? t.filter((k) => NEWS_TYPES.some((x) => x[0] === k)) : [];
   return ok.length ? ok : ["health"];
 };
+// 通知する時間帯（null ならいつでも）。{ from: 7, to: 22 } なら 7時〜22時（22時ちょうどまで）
+const ALERT_HOURS_KEY = "whm-alert-hours";
+const alertHours = () => {
+  try { const h = JSON.parse(localStorage.getItem(ALERT_HOURS_KEY) || "null"); return h && h.from !== h.to ? h : null; } catch { return null; }
+};
 // 登録した場所のニュース（通知と同じ選び方: 国は医療なら病名の付いた記事、都市は名前が見出しに出た記事）
 function placeNews(entry, data, types) {
   const t = new Set(types);
@@ -2717,7 +2722,7 @@ function myPlacesFeed() {
       for (const n of placeNews(e, data, types)) rows.push({ ...n, _place: alertName(e) });
     }
     const seen = new Set();
-    const sorted = rows.sort((a, b) => (b.date || "").localeCompare(a.date || "")).filter((n) => !seen.has(n.link) && seen.add(n.link));
+    const sorted = rows.sort((a, b) => (b.date || "").localeCompare(a.date || "")).filter((n) => { const t = (n.title || "").trim().toLowerCase(); if (seen.has(n.link) || seen.has(t)) return false; seen.add(n.link); seen.add(t); return true; });   // 同じ見出し（別の媒体）は1つにする
     // 医療のニュースを先に（最大15件）、そのあとにほかの種類（最大10件）
     const isHealth = (n) => !n.cats?.length;
     const items = [...sorted.filter(isHealth).slice(0, 15), ...sorted.filter((n) => !isHealth(n)).slice(0, 10)];
@@ -2744,7 +2749,7 @@ async function saveAlerts(list) {
   // 見張り役が Google ニュースを英語と日本語の名前で直接見に行けるよう、両方の名前も渡す
   const entries = list.map((e) => { const c = state.byA2.get(e.a2); return { a2: e.a2, name: cname(c), nameEn: c?.en, nameJa: c?.ja,
     city: e.city ? { id: e.city.id, name: L(e.city.ja, e.city.en), nameEn: e.city.en, nameJa: e.city.ja, aliases: e.city.aliases } : null }; });
-  await r.dispatchEvent({ label: RUNNER_LABEL, event: "saveAlert", details: { entries, lang: state.lang, types: alertTypes(),
+  await r.dispatchEvent({ label: RUNNER_LABEL, event: "saveAlert", details: { entries, lang: state.lang, types: alertTypes(), hours: alertHours(),
     typeNames: Object.fromEntries(NEWS_TYPES.map(([k]) => [k, typeName(k)])) } });
   // 登録した直後に一度見て、今ある記事を既読にしておく（次から新しい記事だけ知らせる）
   await r.dispatchEvent({ label: RUNNER_LABEL, event: "checkNews", details: {} }).catch(() => {});
@@ -2865,7 +2870,31 @@ function alertBox() {
       el("button", { type: "button", class: "alert-remove", "aria-label": L("登録をやめる", "Remove"), onclick: () => toggleEntry(e) }, "×")))) : null,
     list.length ? el("button", { type: "button", class: "chip alert-tour", onclick: () => startTour("mine") }, L("📌 登録した場所をめぐるツアー", "📌 Tour your places")) : null,
     list.length < MAX_ALERTS ? placePicker() : null,
-    alertTypeChips());
+    alertTypeChips(),
+    alertHoursPicker());
+}
+
+// 通知を受け取る時間帯（夜中は鳴らさない、など）。時間外に見つけたニュースは、時間帯に入ってから知らせる
+function alertHoursPicker() {
+  const cur = alertHours();
+  const hourSel = (val) => el("select", { class: "alert-hour" }, ...Array.from({ length: 24 }, (_, h) =>
+    el("option", { value: String(h), ...(h === val ? { selected: "" } : {}) }, L(`${h}時`, `${String(h).padStart(2, "0")}:00`))));
+  const anytime = el("input", { type: "checkbox", ...(cur ? {} : { checked: "" }) });
+  const from = hourSel(cur ? cur.from : 7), to = hourSel(cur ? cur.to : 22);
+  const save = async () => {
+    from.disabled = to.disabled = anytime.checked;
+    const v = anytime.checked ? null : { from: +from.value, to: +to.value };
+    try { localStorage.setItem(ALERT_HOURS_KEY, JSON.stringify(v)); } catch { /* 保存できない環境 */ }
+    if (alertEntries().length) await saveAlerts(alertEntries()).catch(() => {});
+  };
+  anytime.onchange = from.onchange = to.onchange = save;
+  from.disabled = to.disabled = anytime.checked;
+  return el("div", { class: "alert-hours" },
+    el("span", { class: "muted" }, L("通知する時間帯：", "Alert hours: ")),
+    el("label", { class: "alert-anytime" }, anytime, L("いつでも", "Any time")),
+    from, el("span", {}, "〜"), to,
+    el("p", { class: "muted small" }, L("時間外に入ったニュースは、時間帯に入ってから知らせます（確かめる時刻は iPhone が決めるので、少し遅れることがあります）。",
+      "News found outside these hours is sent once the window opens (your iPhone decides when to check, so it may be a little late).")));
 }
 
 // 登録する場所を選ぶ（国 → 必要なら都市。日本・中国は都道府県・省、米国は州、ほかは人口100万人以上の都市）

@@ -507,3 +507,8 @@ body.map-folded .layout { grid-template-columns: 1fr; grid-template-rows: auto; 
 #tour-overlay { font-size: calc(13px * var(--fs)); }
 .legend { font-size: calc(12px * var(--fs)); }
 .my-place-label { font-size: calc(12px * var(--fs)); }
+.alert-hours { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.alert-hours select { padding: 4px 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
+.alert-hours select:disabled { opacity: .5; }
+.alert-anytime { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; }
+.alert-hours p { flex-basis: 100%; margin: 2px 0 0; }
