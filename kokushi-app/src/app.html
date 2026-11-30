@@ -1284,7 +1284,7 @@ function tick(){
 function play(from){
   if(!SG.song)return;
   if(useClips()&&!P._waited){const ids=SG.song.lines.flatMap(l=>l.clips||[]).filter(id=>CLIP.man.clips[id]&&!CLIP.buf[id]);
-    if(ids.length){unlockAudio();audio();A.ctx.resume();P._waited=true;Promise.race([Promise.all(ids.map(loadClip)),new Promise(r=>setTimeout(r,6000))]).then(()=>{play(from);P._waited=false});return}}unlockAudio();audio();A.ctx.resume();stopPlay(true);preload();preloadClips();P.paused=false;
+    if(ids.length){unlockAudio();audio();A.ctx.resume();P._waited=true;Promise.race([Promise.all(ids.map(loadClip)),new Promise(r=>setTimeout(r,20000))]).then(()=>{play(from);P._waited=false});return}}unlockAudio();audio();A.ctx.resume();stopPlay(true);preload();preloadClips();P.paused=false;
   P.bus=makeBus();P.on=true;P.bar=Math.max(0,Math.min(totalBars()-1,from|0));P.next=A.ctx.currentTime+.15;P.log=[];P.line=-2;P.end=0;
   P.timer=setInterval(tick,40);tick();P.raf=requestAnimationFrame(frame);updateMini();syncPlayBtn();
 }
@@ -1457,18 +1457,30 @@ async function loadClipManifest(){
   try{const r=await fetch("voice/clips.json");if(r.ok)CLIP.man=await r.json();else CLIP.err="HTTP "+r.status}catch(e){CLIP.err=String(e&&e.message||e)}
   return CLIP.man;
 }
+// 声の読み込み：一度に4本まで。失敗したら少し待って読み直す（iPhone で一度に大量に読むと失敗することがあるため）
+const CLIPQ={run:0,wait:[]};
+function clipSlot(){return new Promise(r=>{if(CLIPQ.run<4){CLIPQ.run++;r()}else CLIPQ.wait.push(r)})}
+function clipFree(){const n=CLIPQ.wait.shift();if(n)n();else CLIPQ.run--}
+const decodeAB=ab=>new Promise((res,rej)=>{try{const pr=audio().ctx.decodeAudioData(ab,res,rej);if(pr&&pr.then)pr.then(res,rej)}catch(e){rej(e)}});
+async function fetchClip(id){
+  let ab;if(window.EMBED_VOICE){const s=window.EMBED_VOICE.files[id];if(!s)return null;const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);ab=u.buffer}
+  else if(/\.json$/.test(CLIP.man.clips[id])){// 声をまとめたファイル（claude.ai 版はファイル数に上限があるため）
+    const f=CLIP.man.clips[id];CLIP.packs=CLIP.packs||{};CLIP.packs[f]=CLIP.packs[f]||fetch("voice/"+f).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).catch(e=>{delete CLIP.packs[f];throw e});
+    const s=(await CLIP.packs[f])[id];if(!s)return null;const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);ab=u.buffer}
+  else{const r=await fetch("voice/"+CLIP.man.clips[id]);if(!r.ok)throw new Error("HTTP "+r.status);ab=await r.arrayBuffer()}
+  return await decodeAB(ab);
+}
 function loadClip(id){
   if(!CLIP.man||!CLIP.man.clips[id])return Promise.resolve(null);
   if(CLIP.buf[id])return Promise.resolve(CLIP.buf[id]);
   if(!CLIP.loading[id])CLIP.loading[id]=(async()=>{
-    let ab;if(window.EMBED_VOICE){const s=window.EMBED_VOICE.files[id];if(!s)return null;const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);ab=u.buffer}
-    else if(/\.json$/.test(CLIP.man.clips[id])){// 声をまとめたファイル（claude.ai 版はファイル数に上限があるため）
-      const f=CLIP.man.clips[id];CLIP.packs=CLIP.packs||{};CLIP.packs[f]=CLIP.packs[f]||fetch("voice/"+f).then(r=>r.ok?r.json():{});
-      const s=(await CLIP.packs[f])[id];if(!s)return null;const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);ab=u.buffer}
-    else{const r=await fetch("voice/"+CLIP.man.clips[id]);if(!r.ok)return null;ab=await r.arrayBuffer()}
-    const b=await audio().ctx.decodeAudioData(ab);CLIP.buf[id]=b;return b})().catch(()=>null);
+    for(let k=0;k<3;k++){await clipSlot();try{const b=await fetchClip(id);clipFree();if(b){CLIP.buf[id]=b;updVoiceStat();return b}return null}catch(e){clipFree();CLIP.lastErr=String(e&&e.message||e).slice(0,80);await new Promise(r=>setTimeout(r,400*(k+1)))}}
+    delete CLIP.loading[id];updVoiceStat();return null})();
   return CLIP.loading[id];
 }
+// この曲の声が何本準備できたかを表示する
+function voiceStat(){if(!SG.song||!CLIP.man)return null;const ids=SG.song.lines.flatMap(l=>l.clips||[]).filter(id=>CLIP.man.clips[id]);return {ok:ids.filter(id=>CLIP.buf[id]).length,all:ids.length}}
+function updVoiceStat(){const el=document.getElementById("s-vstat");if(!el)return;const v=voiceStat();el.textContent=v?`ずんだもんの声：この曲 ${v.ok} / ${v.all} 本 準備OK${v.ok<v.all?"（読み込み中…）":""}${CLIP.lastErr&&v.ok<v.all?"　※読み込みエラー："+CLIP.lastErr:""}`:(CLIP.err?"声の一覧を読み込めませんでした（"+CLIP.err+"）":"声を準備しています…")}
 function preloadClips(){if(!CLIP.man||!SG.song)return;SG.song.lines.forEach((l,i)=>{if(l.clip)loadClip(l.clip);if(l.clips)l.clips.forEach(loadClip);const a=adlibClipId(adlibFor(l,i));if(a)loadClip(a)})}
 const useClips=()=>!!CLIP.man&&(SG.vocal==="rap"||SG.vocal==="sing"&&!vvReady());
 // 行の頭で人の声を流す。あれば true
@@ -1685,7 +1697,7 @@ function songHTML(){
       <div style="min-width:0"><span class="label">${s.src==="claude"?"Claude作詞":"かんたん作詞"}・${esc(G_().name)}・${esc(M_().name)}・${VOCALS[SG.vocal].replace(/（.*）/,"")}</span><p class="song-title">${esc(s.title)}</p></div>
       <button class="playbtn" id="s-play" aria-label="${P.on?"一時停止":"再生"}">${P.on?"⏸":"▶"}</button>
     </div>
-    <div class="transport"><button class="btn ghost" id="s-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="s-stop" aria-label="停止して最初に戻る">■ 停止</button><button class="btn ghost" id="s-fwd" aria-label="10秒進む">10秒 ⏩</button><span class="num" id="s-time">${fmtT(posSec())} / ${fmtT(totalBars()*barSec())}</span></div>
+    <div class="transport"><button class="btn ghost" id="s-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="s-stop" aria-label="停止して最初に戻る">■ 停止</button><button class="btn ghost" id="s-fwd" aria-label="10秒進む">10秒 ⏩</button><span class="note" id="s-vstat" style="flex-basis:100%"></span><span class="num" id="s-time">${fmtT(posSec())} / ${fmtT(totalBars()*barSec())}</span></div>
     <canvas id="viz" aria-hidden="true"></canvas>
     <div class="toggles">
       <button class="opt" id="s-loop" aria-pressed="${SG.loop}">ループ</button>
@@ -1741,7 +1753,7 @@ on("s-voice",e=>{SG.voice=e.target.value},"change");on("s-singer",e=>{SG.singer=
   on("s-vibe",e=>{SG.vibe=e.target.value},"input");
   on("s-auto",()=>{SG.err="";newSong(autoLyrics());render()});
   on("s-claude",claudeLyrics);
-  on("s-play",()=>{P.on?pausePlay():resumePlay()});on("s-back",()=>seek(-10));on("s-fwd",()=>seek(10));on("s-stop",()=>{stopPlay();P.paused=false;P.pauseBar=0;updTime()});
+  updVoiceStat();  on("s-play",()=>{P.on?pausePlay():resumePlay()});on("s-back",()=>seek(-10));on("s-fwd",()=>seek(10));on("s-stop",()=>{stopPlay();P.paused=false;P.pauseBar=0;updTime()});
   on("s-loop",()=>{SG.loop=!SG.loop;if(SG.loop&&P.end)P.end=0;render()});
   on("s-mel",()=>{SG.melody=!SG.melody;if(P.bus)P.bus.lead.gain.value=leadGain();render()});
   on("s-blank",()=>{SG.blank=!SG.blank;render()});
