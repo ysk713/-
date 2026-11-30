@@ -534,7 +534,7 @@ const NEWGENRES={
  gospel:{name:"ゴスペル",bpm:84,sw8:.3,sw16:0,sev:true,maj:[0,3,0,4],min:[5,3,0,4],k:[0,10],s:[4,12],h:2,cp:"quarter",bs:"root2",bw:"sine",rev:.32},
  house:{name:"ハウス",bpm:124,sw8:0,sw16:.05,sev:true,maj:[5,3,0,4],min:[0,5,2,6],k:[0,4,8,12],s:[4,12],h:[2,6,10,14],cp:"offbeat",bs:"pump",bw:"sawtooth",rev:.2,clap:true},
 };
-const VOCALS={sing:"歌う（ずんだもん）",rap:"ラップ（ずんだもん）"};
+const VOCALS={sing:"歌う",rap:"ラップ"};
 const SINGERS={f:"女性の声",m:"男性の声"};
 const VOICES={buttery:"やわらか",airy:"軽やか",glassy:"クリア",rounded:"まろやか"};
 {const _c=GENRES.chip;delete GENRES.chip;Object.assign(GENRES,NEWGENRES,{chip:_c});for(const [k,g] of Object.entries(GENRES)){const r=REC[k];g.lead=r.lead[0];g.comp=r.comp[0];g.bass=r.bass[0];g.kit=r.kit[0]}}
@@ -1165,14 +1165,17 @@ async function copyXML(){
 }
 
 let P={on:false,bar:0,next:0,timer:0,raf:0,log:[],line:-2,bus:null,end:0,vinyl:null};
-const leadGain=()=>SG.melody?(SG.vocal==="sing"&&vvReady()?0:SG.vocal==="sing"&&!useClips()?.14:.3):0;
+const leadGain=()=>SG.melody?(SG.vocal==="sing"&&vvReady()?0:SG.vocal==="sing"&&!useClips()?.12:.18):0;
 function makeBus(){
   const c=A.ctx,G=G_(),o=c.createGain();o.gain.value=1;
   const lp=c.createBiquadFilter();lp.type="lowpass";lp.frequency.value=G.lp||20000;o.connect(lp).connect(A.comp);
   const an=c.createAnalyser();an.fftSize=256;lp.connect(an);
   const rv=c.createConvolver();rv.buffer=A.ir;const rvg=c.createGain();rvg.gain.value=G.rev||.18;rv.connect(rvg).connect(o);
   const mk=(v,pan,send)=>{const g=c.createGain();g.gain.value=v;const p=c.createStereoPanner();p.pan.value=pan;g.connect(p).connect(o);const s=c.createGain();s.gain.value=send;p.connect(s).connect(rv);return g};
-  const b={out:o,an,drum:mk(.85,0,.35),bass:mk(.7,0,.05),comp:mk(.5,-.18,.9),comp2:mk(.32,.25,1),lead:mk(leadGain(),.08,1),voice:mk(.85,0,1.1)};
+  // 声がはっきり聞こえるように：楽器は控えめ、声は圧縮して前に出し、残響も少なめ
+  const vc=c.createDynamicsCompressor();vc.threshold.value=-24;vc.knee.value=6;vc.ratio.value=4;vc.attack.value=.003;vc.release.value=.15;
+  const vg=c.createGain();vg.gain.value=1;const vin=c.createGain();vin.gain.value=2.2;vin.connect(vc).connect(vg).connect(o);const vs=c.createGain();vs.gain.value=.25;vg.connect(vs).connect(rv);
+  const b={out:o,an,drum:mk(.5,0,.25),bass:mk(.45,0,.05),comp:mk(.28,-.18,.7),comp2:mk(.16,.25,.8),lead:mk(leadGain(),.08,.8),voice:vin};
   if(G.vinyl){const len=c.sampleRate*2,buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*.03+(Math.random()<.0004?(Math.random()*2-1)*.8:0);const s=c.createBufferSource();s.buffer=buf;s.loop=true;const g=c.createGain();g.gain.value=.1;s.connect(g).connect(o);s.start();P.vinyl=s}
   return b;
 }
@@ -1599,13 +1602,13 @@ function songHTML(){
   const s=SG.song,subjItems=Object.fromEntries(SUBJECTS.map(x=>[x,x]));
   return `<div style="display:flex;flex-direction:column;gap:20px">
   <section class="panel" aria-label="作曲の設定">
-    <div class="row"><h2>分野 × 音楽で暗記ソングを作る</h2><span class="note">分野は複数選べます。選ばなければ全分野から作ります</span></div>
-    <div class="field"><span class="label">分野</span><div class="opts">${optBtns("subj",subjItems,SG.subjs,true)}</div></div>
+    <div class="row"><h2>分野 × 音楽で暗記ソングを作る</h2><span class="note">分野は1つ選びます。選ばなければ全分野から作ります</span></div>
+    <div class="field"><span class="label">分野</span><div class="opts">${optBtns("subj",subjItems,SG.subjs.slice(0,1),true)}</div></div>
     <p class="note">歌詞はどのジャンルでも、国試の頻出事項を韻を踏んだラップ調で歌います（各行の前半・後半を拍に乗せ、韻の言葉が同じ位置に来ます）。</p>
     <div class="field"><span class="label">ジャンル</span><div class="opts">${optBtns("genre",Object.fromEntries(Object.entries(GENRES).map(([k,g])=>[k,g.name])),SG.genre)}</div></div>
     <div class="field"><span class="label">ムード</span><div class="opts">${optBtns("mood",Object.fromEntries(Object.entries(MOODS).map(([k,m])=>[k,m.name])),SG.mood)}</div></div>
-    <div class="field"><span class="label">ボーカル</span><div class="opts">${optBtns("vocal",VOCALS,SG.vocal)}</div>${CLIP.err&&window.KOKUSHI_IOS?`<p class="err">録音した人の声を読み込めませんでした（${esc(CLIP.err)}）。</p>`:""}<p class="note">${SG.vocal==="sing"?(vvReady()?"VOICEVOX のずんだもんがメロディを歌います。":(CLIP.man?"ずんだもんの声で歌詞を拍に乗せ、メロディは楽器が演奏します。":"ずんだもんの声を読み込んでいます…")+(CAN_VV?"ずんだもんにメロディそのものを歌わせるには、プレーヤーの下の「VOICEVOX が直接歌う」で歌声を作ってください（このPCで VOICEVOX を起動しておく必要があります）。":"")):(CLIP.man?"ずんだもんがラップします。":"ずんだもんの声を読み込んでいます…")}${CLIP.man?" 声："+esc(CLIP.man.credit||"VOICEVOX:ずんだもん"):""}</p>${s&&(SG.vocal==="sing"||SG.vocal==="vv"||SG.vocal==="vox")&&s.lines.some(l=>!l.yomi)?'<p class="note" style="color:var(--warn)">この歌詞（問題・過去問から作ったもの）には読みがないため、歌う声は「ら」で歌います。ボーカルは「読み上げ」か「ラップ」がおすすめです。</p>':""}</div>
-    <div class="field"><span class="label">楽器（自動）</span><p class="note">${SG.genre==="chip"?"ピコピコ音（チップチューン）":"シンセ（メロディ）・"+(SG.comp==="distguitar"?"ひずんだエレキギター":"エレキギター")+"・"+(SG.bass==="bass_synth"?"シンセベース":"エレキベース")+"・"+(SG.kit==="808"?"打ち込みドラム":"ドラム")}・ボーカル（ずんだもん）。ジャンルに合わせて音色を自動で選びます。</p></div>
+    <div class="field"><span class="label">ボーカル</span><div class="opts">${optBtns("vocal",VOCALS,SG.vocal)}</div>${CLIP.err&&window.KOKUSHI_IOS?`<p class="err">録音した人の声を読み込めませんでした（${esc(CLIP.err)}）。</p>`:""}<p class="note">${SG.vocal==="sing"?(vvReady()?"VOICEVOX がメロディを歌います。":(CLIP.man?"歌詞を拍に乗せて歌い、メロディは楽器が演奏します。":"声を読み込んでいます…")+(CAN_VV?"メロディそのものを歌わせるには、プレーヤーの下の「VOICEVOX が直接歌う」で歌声を作ってください（このPCで VOICEVOX を起動しておく必要があります）。":"")):(CLIP.man?"前半・後半を拍に乗せてラップします。":"声を読み込んでいます…")}${CLIP.man?" 声："+esc(CLIP.man.credit||"VOICEVOX:ずんだもん"):""}</p>${s&&(SG.vocal==="sing"||SG.vocal==="vv"||SG.vocal==="vox")&&s.lines.some(l=>!l.yomi)?'<p class="note" style="color:var(--warn)">この歌詞（問題・過去問から作ったもの）には読みがないため、歌う声は「ら」で歌います。ボーカルは「読み上げ」か「ラップ」がおすすめです。</p>':""}</div>
+    <div class="field"><span class="label">楽器（自動）</span><p class="note">${SG.genre==="chip"?"ピコピコ音（チップチューン）":"シンセ（メロディ）・"+(SG.comp==="distguitar"?"ひずんだエレキギター":"エレキギター")+"・"+(SG.bass==="bass_synth"?"シンセベース":"エレキベース")+"・"+(SG.kit==="808"?"打ち込みドラム":"ドラム")}・ボーカル。ジャンルに合わせて音色を自動で選びます。</p></div>
     <div class="grid2">
       <div class="field" hidden><label class="label" for="s-singer">歌う声</label><select id="s-singer">${selOpts(SINGERS,SG.singer)}</select></div>
       <div class="field" ${SG.vocal==="read"||SG.vocal==="rap"?"":"hidden"}><label class="label" for="s-voice">声（読み上げ・ラップ）</label><select id="s-voice" ${SG.vocal==="read"||SG.vocal==="rap"?"":"disabled"} ${caps.tts?"":"hidden"}>${selOpts(VOICES,SG.voice)}</select></div>
@@ -1661,7 +1664,7 @@ function songHTML(){
 }
 function bindSong(){
   const q=s=>document.querySelectorAll(s),on=(id,f,ev)=>{const e=document.getElementById(id);if(e)e.addEventListener(ev||"click",f)};
-  q("[data-subj]").forEach(b=>b.onclick=()=>{const k=b.dataset.subj;SG.subjs=SG.subjs.includes(k)?SG.subjs.filter(x=>x!==k):[...SG.subjs,k];render()});
+  q("[data-subj]").forEach(b=>b.onclick=()=>{const k=b.dataset.subj;SG.subjs=SG.subjs[0]===k?[]:[k];render()});
   q("[data-level]").forEach(b=>b.onclick=async()=>{SG.level=b.dataset.level;SG.err="";const keep=SG.song&&SG.song.seed;newSong(autoLyrics());if(keep)SG.song.seed=keep;if(P.on)play();render()});
   q("[data-genre]").forEach(b=>b.onclick=()=>{SG.genre=b.dataset.genre;SG.rowScroll=null;applyAuto();SG.bpm=null;preload();melCache.clear();if(P.on)swapBus();render()});
   q("[data-mood]").forEach(b=>b.onclick=()=>{SG.mood=b.dataset.mood;SG.bpm=null;melCache.clear();render()});
