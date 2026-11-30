@@ -9886,13 +9886,15 @@ async function statsBlocks(m, span, items, noteIds = null) {
   const regOf = (f) => f.region;
   const monthsShown = ms.length > 12 ? ms.slice(-12) : ms;
   const cntBy = (fs, fn) => sum(fs, (f) => sum(f.dl, (d) => (fn(d) ? d.k : 0)));
+  // 患者が0件の疾患群でも、丙表で流行・増加の報告があれば示す（「0件」だけだと流行がないように読める）
+  const obPostsFor = (fn) => [...new Set([...new Set(facts.map((f) => f.month))].flatMap((mm) => outbreaksOf(mm)).filter((o) => o.trend === "流行・増加" && fn({ n: o.name, c: INF_CAT, k: 1 })).map((o) => o.post))];
   if (on("watch")) {
     out.push(H("注目する疾患群の推移", 2));
     const rows = WATCH_GROUPS.map(([t, fn]) => { const tot = cntBy(facts, fn);
       if (t === "こころの不調" && !mentalOk(facts)) return [t, ...monthsShown.map(() => "―"), HIDDEN, "―"];
       // 期間を通して0件の群は「報告なし」（該当する病名が乙表に1件も書かれていない）とはっきり示す
       return tot ? [t, ...monthsShown.map((mm) => String(cntBy(facts.filter((f) => f.month === mm), fn))), String(tot), String(new Set(facts.filter((f) => f.dl.some((d) => fn(d))).map((f) => f.post)).size)]
-        : [t, ...monthsShown.map(() => "―"), "0（該当する病名なし）", "0"]; });
+        : [t, ...monthsShown.map(() => "―"), (() => { const ps = obPostsFor(fn); return ps.length ? `0（患者の報告なし。丙表では流行・増加の報告あり：${ps.slice(0, 4).join("・")}${ps.length > 4 ? ` ほか${ps.length - 4}公館` : ""}）` : "0（該当する病名なし）"; })(), "0"]; });
     out.push(TABLE(["疾患群", ...monthsShown.map((mm) => `${Number(mm.slice(5))}月`), "期間の計", "報告公館数"], rows));
     if (monthsShown.length >= 2) {
       const pal = ["#c0392b", "#e67e22", "#2a78d6", "#8e44ad", "#7f8c8d", "#27ae60", "#d81b60", "#16a085", "#a0522d"];
@@ -9928,7 +9930,8 @@ async function statsBlocks(m, span, items, noteIds = null) {
       out.push(P("※報告した公館が5つ以下のときは国名、それより多いときは、1つの地域の中なら件数の多い国から5つ、複数の地域にわたるときは地域を示します。後半に新たに報告した公館が3つ以下なら国名も示します。期間を前半と後半に分け、報告した公館の数が増えているもの・新たに報告した公館があるものは、地理的に広がっている可能性があります。右の列は丙表（報告事項）で「流行・増加」と書かれた公館（乙表の件数がなくても丙表だけで報告されることがあります）。胃腸炎・インフルエンザ・新型コロナは分類にかかわらず感染症として数えています。", "rp-note"));
     }
   }
-  if (on("rate")) {
+  // 受診率：在籍人数（分母）が1つも入っていなければ、章ごと載せない（「計算できません」だけの節は読み手の役に立たない）
+  if (on("rate") && facts.some((f) => headcountOf(f.post, f.month))) {
     out.push(H("受診率（在籍人数あたり）", 2));
     const hc = facts.filter((f) => headcountOf(f.post, f.month));
     if (!hc.length) {
@@ -9999,6 +10002,18 @@ async function statsBlocks(m, span, items, noteIds = null) {
     for (const x of ns) {
       out.push(H(x.title, 3));
       if (x.img) out.push(IMG(x.img, 640));
+      // 件数の異常な増加：幹部が読めるよう、まず「いつもより明らかに多いもの」を平易な文で。表は公館・病名・件数・判定だけ（p値・補正の説明は注へ）
+      const ji = x.head ? x.head.indexOf("判定") : -1;
+      if (ji >= 0 && /件数の異常な増加/.test(x.title)) {
+        const hot = x.rows.filter((r) => r[ji] === "要注意"), col = (n) => x.head.indexOf(n);
+        out.push(P(hot.length ? `いつもより明らかに多く、偶然とは言いにくいもの（${hot.length}件）：${hot.slice(0, 5).map((r) => `${r[col("公館")]}の${r[col("病名")]}（今月${r[col("今月")]}件、いつもは月${String(r[col("いつもの月平均")]).replace(/（.*$/, "")}件）`).join("、")}${hot.length > 5 ? " ほか" : ""}。流行の始まりか、受診・記載のしかたの変化かを丙表で確かめてください。`
+          : "いつもより明らかに多い（偶然とは言いにくい）公館×病名はありませんでした。"));
+        const keep = ["公館", "病名", "今月", "いつもの月平均", "判定"].map(col).filter((k) => k >= 0);
+        const rows = x.rows.slice(0, 10);
+        if (rows.length) out.push(TABLE(keep.map((k) => x.head[k]), rows.map((r) => keep.map((k) => r[k]))));
+        out.push(P("※" + [...x.text, ...(x.notes || [])].join(" "), "rp-note"));
+        continue;
+      }
       x.text.forEach((t) => out.push(P(t, x.kind === "free" ? "rp-note" : "")));
       if (x.head) out.push(TABLE(x.head, x.rows));
       if (x.notes && x.notes.length) out.push(P("※" + x.notes.join(" "), "rp-note"));
@@ -10006,8 +10021,37 @@ async function statsBlocks(m, span, items, noteIds = null) {
   }
   return out;
 }
-const REPORT_SECTIONS = [["aisum", "AIによる概況"], ["overview", "全体概況"], ["map", "世界地図（疾病分布）"], ["visits", "受診者数統計（甲表）"], ["diseases", "疾病分類統計（乙表）"], ["stats", "統計分析"], ["ai", "AI分析の結果"],
-  ["junkai", "巡回健診・医務官の異動"], ["evac", "緊急移送"], ["hogo", "邦人援護"], ["submit", "月報の提出・記載状況"], ["offrate", "医務官ごとの提出率"], ["summary", "公館別サマリー"]];
+// レポートの1ページ目の「要旨」：幹部が1ページで分かるように、受診者数と比較・提出・注意すべき流行・主な病名・出来事・確かめる事項・数字の確からしさ
+function keyPointBlocks(ms) {
+  const { H, P, LI } = rp, out = [H("要旨", 1)];
+  const m = ms[ms.length - 1], rep = ms.flatMap((mm) => reportsOf(mm)), tot = sum(rep, (r) => r.total);
+  const pms = []; let x = ms[0]; for (let i = 0; i < ms.length; i++) { x = prevMonth(x); pms.unshift(x); }
+  const prep = pms.flatMap((mm) => reportsOf(mm)), ptot = sum(prep, (r) => r.total);
+  const pc = (a, b) => (b ? `${a - b >= 0 ? "+" : ""}${Math.round((100 * (a - b)) / b)}%` : "―");
+  const lab = ms.length === 1 ? "前月" : `前の${ms.length}か月`;
+  out.push(LI(`受診者数：延べ${tot.toLocaleString()}名（${lab} ${prep.length ? `${ptot.toLocaleString()}名、${pc(tot, ptot)}` : "のデータなし"}）。月報 ${rep.length}件${ms.length > 1 ? `（${ms.length}か月）` : ""}。`));
+  const miss = missingPosts(m), ro = rosterFor(m);
+  if (miss) out.push(LI(`提出（${fmtMonth(m)}）：${reportsOf(m).length}公館が提出、未提出 ${miss.length}公館${miss.length ? `（${miss.slice(0, 8).map((y) => y.post).join("、")}${miss.length > 8 ? " ほか" : ""}）` : ""}。${ro ? `医務官配置表の${ro.length}公館のうち、医務官がいない（空席・退避中など）${ro.filter((r) => !r.staffed).length}公館は対象外。` : ""}`));
+  const ob = {};
+  for (const mm of ms) for (const o of outbreaksOf(mm)) if (o.trend === "流行・増加") (ob[o.name] ||= new Set()).add(o.post);
+  const obs = Object.entries(ob).sort((a, b) => b[1].size - a[1].size).slice(0, 3);
+  out.push(LI(obs.length ? `注意すべき流行（丙表で流行・増加の報告が多い順）：${obs.map(([n, ps]) => `${n}（${ps.size}公館）`).join("、")}。` : "注意すべき流行：丙表で流行・増加の報告はなし。"));
+  const dis = ms.flatMap((mm) => diseasesOf(mm)), top = topDiseases(privDis(dis), 3);
+  if (top.length) out.push(LI(`主な病名（乙表、検診・予防接種を除く）：${top.map((t) => `${t.name} ${t.count}件`).join("、")}。`));
+  const ev = ms.flatMap((mm) => casesOf(mm, "evac")).length, hg = ms.flatMap((mm) => casesOf(mm, "hogo")).length, jk = ms.flatMap((mm) => junkaiOf(mm)).length, tr = transfers().filter((t) => ms.includes(t.month)).length;
+  // 出来事は報告のあったものだけ（0件の項目は書かない）
+  const evs2 = [["緊急移送", ev], ["邦人援護", hg], ["巡回健診", jk], ["医務官の交代", tr]].filter(([, n]) => n);
+  out.push(LI(evs2.length ? `出来事：${evs2.map(([t, n]) => `${t} ${n}件`).join("・")}。` : "出来事：期間中の報告はなし。"));
+  const al = newAlerts(m);
+  if (al.length) out.push(LI(`確かめる事項：前月から新しく増えた・報告された病気 ${al.length}件（${al.slice(0, 3).map((a) => `${a.post}の${a.name}`).join("、")}${al.length > 3 ? " ほか" : ""}）。`));
+  const other = sum(dis.filter((d) => d.category === OTHER), (d) => d.count), real = sum(dis.filter((d) => d.category !== Z), (d) => d.count);
+  const noKou = rep.filter((r) => r.total === null || r.total === undefined || r.total === "").length, noOtsu = rep.filter((r) => !(r.diseases || []).length).length;
+  out.push(LI(`数字の確からしさ：乙表の病名のうち分類できなかったもの ${other}件（${real ? Math.round((100 * other) / real) : 0}%）、甲表の受診者数がない月報 ${noKou}件、乙表が空の月報 ${noOtsu}件。`));
+  out.push(P("※流行は丙表の記載から、病名は乙表から自動で数えたもの。AIの回答（参考）はこのレポートの後ろの章にあります。", "rp-note"));
+  return out;
+}
+const REPORT_SECTIONS = [["overview", "全体概況"], ["map", "世界地図（疾病分布）"], ["visits", "受診者数統計（甲表）"], ["diseases", "疾病分類統計（乙表）"], ["stats", "統計分析"], 
+  ["junkai", "巡回健診・医務官の異動"], ["evac", "緊急移送"], ["hogo", "邦人援護"], ["submit", "月報の提出・記載状況"], ["offrate", "医務官ごとの提出率"], ["aisum", "AIによる概況（参考・未検証）"], ["ai", "AI分析の結果（参考・未検証）"], ["summary", "公館別サマリー"]];
 // 以前の「緊急移送・邦人対応」（cases）は、緊急移送と邦人援護の2つの章に分けた
 const secsCompat = (xs) => [...xs].flatMap((k) => (k === "cases" ? ["evac", "hogo"] : [k]));
 // 提出状況・記載状況の章（1か月：提出率と未提出の公館・記載の足りない月報。期間：月ごとの提出率と、未提出の多い公館）
@@ -10137,16 +10181,12 @@ async function periodBlocks(m, span, sections, head) {
     <p class="rp-cn">本資料には在外公館職員・家族の健康情報が含まれます。<br>取扱いに注意し、関係者以外への開示・複製・転送をしないでください。</p>
     <p class="rp-cd">作成日：${fmtDate(Date.now())}</p>`));
   ch.push(BREAK);
+  keyPointBlocks(ms).forEach((b) => ch.push(b));
+  ch.push(BREAK);
   const secs = chosen.map(([k]) => titleOf[k]);
   ch.push(H("目次", 1));
   for (const s2 of secs) { const e = rp.el("div", "rp-toc", `<span>${esc(s2)}</span><span class="dots"></span><span class="pg"></span>`); e.dataset.toc = s2; ch.push(e); }
   ch.push(BREAK);
-  // AIによる概況（全公館の5行サマリーをAIにまとめさせたもの）は、目次のすぐ後（最初の章）に置く
-  if (on("aisum")) {
-    sec("aisum");
-    for (const nt of aiSumNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b));
-    ch.push(BREAK);
-  }
 
   const tot = sum(repAll, (r) => r.total), ptot = sum(prevAll, (r) => r.total);
   if (on("overview")) {
@@ -10247,11 +10287,6 @@ async function periodBlocks(m, span, sections, head) {
     (await statsBlocks(m, span, head.stats || STAT_ITEMS.map((x) => x[0]), head.statNotes)).forEach((b) => ch.push(b));
   }
 
-  if (on("ai")) {
-    ch.push(BREAK);
-    sec("ai");
-    for (const nt of aiNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b));
-  }
 
   if (on("junkai")) {
     sec("junkai");
@@ -10281,6 +10316,11 @@ async function periodBlocks(m, span, sections, head) {
 
   if (on("submit")) { sec("submit"); (await submitBlocks(ms, m)).forEach((b) => ch.push(b)); }
   if (on("offrate")) { sec("offrate"); (await submitBlocks(ms, m, "officers")).forEach((b) => ch.push(b)); }
+  // AIの回答は、データの章のあとに「参考（未検証）」として置く（アプリで確かめた数字と区別するため）
+  if (on("aisum") || on("ai")) {
+    if (on("aisum")) { ch.push(BREAK); sec("aisum"); ch.push(P("※この章はAI（MOFA GaiXer／政府AI源内）の回答をそのまま載せた参考です。数字・事実はこのレポートの前の章（アプリの集計）で確かめてください。", "rp-note")); for (const nt of aiSumNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); }
+    if (on("ai")) { ch.push(BREAK); sec("ai"); ch.push(P("※AIの回答をそのまま載せた参考です。数字・事実はアプリの集計で確かめてください。", "rp-note")); for (const nt of aiNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); }
+  }
   if (on("summary")) {
     ch.push(BREAK);
     sec("summary");
@@ -10354,17 +10394,12 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
     <p class="rp-cn">本資料には在外公館職員・家族の健康情報が含まれます。<br>取扱いに注意し、関係者以外への開示・複製・転送をしないでください。</p>
     <p class="rp-cd">作成日：${fmtDate(Date.now())}</p>`));
   ch.push(BREAK);
-
+  keyPointBlocks([m]).forEach((b) => ch.push(b));
+  ch.push(BREAK);
   const secs = chosen.map(([k]) => titleOf[k]);
   ch.push(H("目次", 1));
   for (const s of secs) { const e = rp.el("div", "rp-toc", `<span>${esc(s)}</span><span class="dots"></span><span class="pg"></span>`); e.dataset.toc = s; ch.push(e); }
   ch.push(BREAK);
-  // AIによる概況（全公館の5行サマリーをAIにまとめさせたもの）は、目次のすぐ後（最初の章）に置く
-  if (on("aisum")) {
-    sec("aisum");
-    for (const nt of aiSumNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b));
-    ch.push(BREAK);
-  }
 
   if (on("overview")) {
     sec("overview");
@@ -10461,11 +10496,6 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
   (await statsBlocks(m, 1, head.stats || STAT_ITEMS.map((x) => x[0]), head.statNotes)).forEach((b) => ch.push(b));
   }
 
-  if (on("ai")) {
-  ch.push(BREAK);
-  sec("ai");
-  for (const nt of aiNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b));
-  }
 
   if (on("junkai")) {
   sec("junkai");
@@ -10493,6 +10523,11 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
 
   if (on("submit")) { sec("submit"); (await submitBlocks([m], m)).forEach((b) => ch.push(b)); }
   if (on("offrate")) { sec("offrate"); (await submitBlocks([m], m, "officers")).forEach((b) => ch.push(b)); }
+  // AIの回答は、データの章のあとに「参考（未検証）」として置く（アプリで確かめた数字と区別するため）
+  if (on("aisum") || on("ai")) {
+    if (on("aisum")) { ch.push(BREAK); sec("aisum"); ch.push(P("※この章はAI（MOFA GaiXer／政府AI源内）の回答をそのまま載せた参考です。数字・事実はこのレポートの前の章（アプリの集計）で確かめてください。", "rp-note")); for (const nt of aiSumNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); }
+    if (on("ai")) { ch.push(BREAK); sec("ai"); ch.push(P("※AIの回答をそのまま載せた参考です。数字・事実はアプリの集計で確かめてください。", "rp-note")); for (const nt of aiNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); }
+  }
   if (on("summary")) {
   ch.push(BREAK);
   sec("summary");
