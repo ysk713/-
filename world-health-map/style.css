@@ -482,3 +482,13 @@ body.map-folded .layout { grid-template-columns: 1fr; grid-template-rows: auto; 
 .news-tab .n { margin-left: 5px; font-size: 12px; color: var(--muted); background: var(--bg); border-radius: 999px; padding: 1px 7px; }
 .news-tab.on { color: var(--accent); font-weight: 700; border-bottom-color: var(--accent); }
 .news-tab.on .n { background: var(--accent); color: #fff; }
+
+/* スマホ: 地図の左右の端（幅28px）を触ると、地図ではなく画面がスクロールする */
+.map-edge { display: none; }
+@media (max-width: 860px) {
+  .map-edge { display: block; position: absolute; top: 0; bottom: 0; width: 28px; z-index: 3; touch-action: pan-y; }
+  .map-edge.left { left: 0; background: linear-gradient(to right, rgba(127, 127, 127, .22), transparent); }
+  .map-edge.right { right: 0; background: linear-gradient(to left, rgba(127, 127, 127, .22), transparent); }
+  .map-edge::after { content: "⋮"; position: absolute; top: 50%; transform: translateY(-50%); width: 100%; text-align: center; color: var(--muted); font-size: 18px; opacity: .6; }
+}
+@media (max-width: 860px) { .map-tools, .legend { z-index: 4; } }

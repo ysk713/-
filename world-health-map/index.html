@@ -18,7 +18,7 @@
   <meta property="og:locale:alternate" content="ja_JP">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://ysk713.github.io/-/world-health-map/">
-  <link rel="stylesheet" href="style.css?v=20261130l">
+  <link rel="stylesheet" href="style.css?v=20261130m">
 </head>
 <body>
   <header class="topbar">
@@ -50,6 +50,9 @@
 
   <main class="layout">
     <section class="map-wrap" aria-label="World map" data-ja-label="世界地図" data-en-label="World map">
+      <!-- スマホ: 地図の左右の端は指で画面をスクロールできる帯（地図は動かさない） -->
+      <div class="map-edge left" aria-hidden="true"></div>
+      <div class="map-edge right" aria-hidden="true"></div>
       <svg id="map" role="img" aria-label="Click a country to see its health news" data-ja-label="国をクリックすると医療情報が表示されます" data-en-label="Click a country to see its health news"></svg>
       <div id="tooltip" class="tooltip" hidden></div>
       <button id="tour-btn" type="button" class="map-tour" aria-pressed="false" aria-haspopup="menu" aria-expanded="false" aria-controls="tour-menu" data-en="✈ World tour" data-ja="✈ ワールドツアー">✈ World tour</button>
@@ -83,6 +86,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-  <script src="app.js?v=20261130l"></script>
+  <script src="app.js?v=20261130m"></script>
 </body>
 </html>
