@@ -25,7 +25,7 @@ title = m.group(0).strip() if m else "<title>医師国試ドリル</title>"
 src = src.replace(m.group(0), "") if m else src
 src = re.sub(r'<meta name="claude:viewport-fit-sides"[^>]*>\s*', "", src)
 
-CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; "
        "img-src data: blob:; media-src 'self' blob: data:; font-src data:; "
        "connect-src 'self' blob: data: http://127.0.0.1:50021 http://localhost:50021; "
        "base-uri 'none'; form-action 'none'")

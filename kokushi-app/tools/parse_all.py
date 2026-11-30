@@ -1,9 +1,5 @@
-"""厚生労働省の医師国家試験 問題PDF（文字を取り出せる年）を、アプリ用の JSON（out/kokushiNNN.json）にする。
-使い方:
-  1. pages.txt の各回のページから、問題PDF（別冊を除く）と正答PDFを pdf/ に入れる（NNN_A.pdf … NNN_ans.pdf）
-  2. pdftotext -layout で txt/ に文字を取り出す（poppler-data が必要）
-  3. python3 parse_all.py 108 109 117 118 119 120
-数字が化ける年（第107・110〜116回）と、画像だけの年（第101〜105回）はまだ対象外。"""
+"""厚生労働省の医師国家試験 問題PDF（文字を取り出せる年）を、アプリ用の JSON にする。
+使い方: python3 parse_all.py 107 108 ... （txt/ と pages.txt がある場所で）"""
 import re, json, sys, os
 from collections import Counter
 
@@ -11,9 +7,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PAGES = dict(l.split() for l in open(os.path.join(HERE, 'pages.txt')))
 ZL = 'ａｂｃｄｅｆｇｈｉｊｋ'
 AL = 'ABCDEFGHIJK'
-ERA = {101: '平成19年', 102: '平成20年', 103: '平成21年', 104: '平成22年', 105: '平成23年', 107: '平成25年', 108: '平成26年', 109: '平成27年', 110: '平成28年', 111: '平成29年', 112: '平成30年', 113: '平成31年', 114: '令和2年', 115: '令和3年', 116: '令和4年', 117: '令和5年', 118: '令和6年', 119: '令和7年', 120: '令和8年'}
+ERA = {101: '平成19年', 106: '平成24年', 102: '平成20年', 103: '平成21年', 104: '平成22年', 105: '平成23年', 107: '平成25年', 108: '平成26年', 109: '平成27年', 110: '平成28年', 111: '平成29年', 112: '平成30年', 113: '平成31年', 114: '令和2年', 115: '令和3年', 116: '令和4年', 117: '令和5年', 118: '令和6年', 119: '令和7年', 120: '令和8年'}
 
 def clean(s, pair=False):
+    s = re.sub(r'\s*\S*\.smd\s+Page\s+\d+\s+\d+/\d+/\d+\s+\d+:\d+\s+v[\d.]+', '', s)
     s = re.sub(r'\s+[A-Za-z]{3,}[A-Za-z0-9]*-[A-Za-z0-9０-９\-]+(\s+[A-Za-z]{3,}[A-Za-z0-9]*-[A-Za-z0-9０-９\-]+)*\s*$', '', s)
     s = re.sub(r'\s+\d{1,3}\s*$', '', s) if re.search(r'[ぁ-んァ-ン一-龥]\s+\d{1,3}\s*$', s) and not re.search(r'(〜|-|以上|以下|基準)\s*\d{1,3}\s*$', s) else s
     toks = s.split()
@@ -132,11 +129,34 @@ def build(n):
             if any(len(c) > 160 for c in it['c']): bad.append('long')
             if any(re.search(r'どれか|[ａ-ｅ][\s\u3000]\S+[ａ-ｅ][\s\u3000]', c) for c in it['c']): bad.append('mix')
             if res and 'mix' in res[-1].get('chk', []) and res[-1]['blk'] == blk: bad.append('afterm')
+            if re.search(r'(?<![0-9０-９.数半約])\s?(週間?前|日前|か月前|年前|時間前)', re.sub(r'(\d)\s+', r'\1', it.get('case', '') + it['q'])): bad.append('digit')
             if bad: it['chk'] = bad
             it['s'] = '必修' if (n >= 112 and blk in 'BE') or (n < 112 and blk in 'CFH') else ('臨床' if (it.get('case') or re.match(r'^\d+\s*(歳|か月|日|週)', it['q'])) else '一般')
             res.append(it)
+    # 〈 〉が回ごとに別の記号の組（Í…Ö、Î…×、~…\x8b など。第113回は J…O も）に化けているのを戻す。
+    # 英字の略語を囲んでいる記号の組をその回の本文から見つけ、その組だけを〈 〉にする
+    if n == 113:
+        for it in res:
+            for k in ('q', 'case'):
+                if it.get(k): it[k] = re.sub(r'(?<=[下大])[ü\x9d]', '腿', it[k])
+            it['c'] = [re.sub(r'(?<=[下大])[ü\x9d]', '腿', c) for c in it['c']]
+    KJ = lambda t: re.sub(r'(?<=末)[\u0080-\u02ff](?=[血神優])', '梢', re.sub(r'[\u0080-\u02ff](?=怠)', '倦', t))
+    for it in res:  # 外字の倦・梢が記号になっているのを戻す
+        it['q'] = KJ(it['q']); it['c'] = [KJ(c) for c in it['c']]
+        if it.get('case'): it['case'] = KJ(it['case'])
+    alltxt = ' '.join(it['q'] + ' ' + it.get('case', '') + ' ' + ' '.join(it['c']) for it in res)
+    pc = Counter((m.group(1), m.group(3)) for m in re.finditer(r'([\u0080-\u02ff~])([a-z]?[A-Z][A-Za-z0-9\-]*)([\u0080-\u02ff])', alltxt))
+    pairs = [p for p, k in pc.items() if k >= 2 and p[0] != p[1]] + ([('J', 'O')] if n == 113 else [])
+    def fx(t):
+        for a, b in pairs:
+            t = re.sub(re.escape(a) + r'([^"' + re.escape(a + b) + r']{1,40}?)' + re.escape(b), r'〈\1〉', t)
+        return t
+    for it in res:
+        it['q'] = fx(it['q']); it['c'] = [fx(c) for c in it['c']]
+        if it.get('case'): it['case'] = fx(it['case'])
     if n == 119:  # 第119回は原本と照らした手直しを当てる
-        ns = {}; exec(open(os.path.join(HERE, 'fixes119.py'), encoding='utf-8').read(), ns)
+        src_ = open('/tmp/claude-0/-home-user/4d9f67a0-258b-5ed1-a1f9-6baf307d23d5/scratchpad/mhlw/parse.py', encoding='utf-8').read()
+        ns = {}; exec(src_[src_.index('FIX = {'):src_.index('# 仕上げ')], ns)
         for it in res:
             for a, b in ns['FIX'].get(it['id'], []):
                 if a in it['q']: it['q'] = it['q'].replace(a, b)
