@@ -442,6 +442,7 @@ const SHAM='<rect x="9" y="26" width="15" height="14" rx="2"/><path d="M17 26L38
 const CAT={
  piano:["ピアノ",'<path d="M6 30V18c0-6 6-10 14-10 9 0 12 5 14 9l8 4v9z"/><path d="M6 30h36v6H6z"/><path d="M12 30v6M18 30v6M24 30v6M30 30v6M36 30v6"/>'],
  epiano:["エレピ",'<rect x="5" y="14" width="38" height="12" rx="2"/><path d="M11 20v6M17 20v6M23 20v6M29 20v6M35 20v6"/><path d="M12 26l-4 14M36 26l4 14M10 33h28"/>'],
+ pipeorgan:["パイプオルガン",'<path d="M8 40V18M14 40V12M20 40V8M26 40V8M32 40V12M38 40V18"/><path d="M6 40h36"/><circle cx="8" cy="18" r="1.5"/><circle cx="14" cy="12" r="1.5"/><circle cx="20" cy="8" r="1.5"/><circle cx="26" cy="8" r="1.5"/><circle cx="32" cy="12" r="1.5"/><circle cx="38" cy="18" r="1.5"/>'],
  organ:["オルガン",'<rect x="6" y="10" width="36" height="28" rx="2"/><path d="M6 20h36M6 28h36M12 20v4M18 20v4M24 20v4M30 20v4M36 20v4M12 28v4M18 28v4M24 28v4M30 28v4M36 28v4"/>'],
  clavinet:["クラビネット",'<path d="M6 18l4-6h28l4 6"/><rect x="6" y="18" width="36" height="14" rx="1"/><path d="M12 25v7M18 25v7M24 25v7M30 25v7M36 25v7"/>'],
  harpsichord:["チェンバロ",'<path d="M6 34V14h10l26 14v6z"/><path d="M6 28h36M11 28v6M17 28v6M23 28v6M29 28v6"/>'],
@@ -519,7 +520,7 @@ const REC={
  punk:{lead:["distguitar","eguitar","organ"],comp:["distguitar","eguitar","guitar"],bass:["bass_pick","bass_finger"],kit:["standard","power"]},
  country:{lead:["banjo","harmonica","violin","eguitar","accordion"],comp:["guitar","banjo","piano","nylon"],bass:["bass_acoustic","bass_finger"],kit:["brush","standard"]},
  classic:{lead:["violin","flute","piano","cello","harp","harpsichord","trumpet"],comp:["strings","piano","harp","harpsichord"],bass:["cello_bass","bass_acoustic"],kit:["none","brush"]},
- gospel:{lead:["choir","organ","piano","sax"],comp:["organ","piano","choir"],bass:["bass_finger","bass_synth"],kit:["standard","room"]},
+ gospel:{lead:["pipeorgan","choir","organ","piano","sax"],comp:["pipeorgan","organ","piano","choir"],bass:["bass_finger","bass_synth"],kit:["standard","room"]},
  house:{lead:["synth","piano","choir","brass"],comp:["piano","pad","organ","synth"],bass:["bass_synth","bass_finger"],kit:["808","standard"]},
  chip:{lead:["chip","synth"],comp:["chip","synth","pad"],bass:["chip","bass_synth"],kit:["chip","808"]},
 };
@@ -909,14 +910,12 @@ function loadInst(name){
   })().catch(()=>null).then(x=>{updateLoad();return x});
   updateLoad();return SND.loading[name];
 }
-// 楽器は自動：基本はシンセ（メロディ）・エレキギター（伴奏）・エレキベース・ドラム ＋ ずんだもんの声。ジャンルで音色だけ少し変える
-function applyAuto(){const g=SG.genre;
-  SG.lead=g==="chip"?"chip":"synth";
-  SG.comp=["rock","metal","punk"].includes(g)?"distguitar":"eguitar";
-  SG.bass=["edm","house"].includes(g)?"bass_synth":g==="chip"?"chip":["jazz","reggae"].includes(g)?"bass_finger":"bass_pick";
-  SG.kit=g==="chip"?"chip":["hiphop","edm","lofi","house","trap"].includes(g)?"808":["rock","metal"].includes(g)?"power":"standard";
+// 楽器は自動：ジャンルに合うもの（REC の先頭＝いちばんのおすすめ）を選ぶ。例：沖縄は三線、ゴスペルはパイプオルガン、ロックはひずんだギター
+function applyAuto(){const g=SG.genre,r=REC[g]||REC.jpop,G=G_();
+  SG.lead=r.lead[0]||G.lead;SG.comp=(r.comp.find(x=>x!==SG.lead))||G.comp;SG.bass=r.bass[0]||G.bass;SG.kit=r.kit[0]||G.kit;
+  SG.padI=g==="chip"?null:g==="gospel"?"pipeorgan":["ballad","classic","wa","okinawa","country","bossa"].includes(g)?"strings":"pad";
 }
-const wanted=()=>[...new Set([SG.lead,SG.comp,SG.bass,...(SG.kit==="chip"||SG.kit==="none"?[]:SG.kit==="taiko"?["taiko","drums_standard"]:["drums_"+SG.kit]),G_().chip?null:"pad"].filter(x=>x&&x!=="chip").map(x=>ALIAS[x]||x))];
+const wanted=()=>[...new Set([SG.lead,SG.comp,SG.bass,...(SG.genre==="reggae"?["organ"]:[]),...(SG.kit==="chip"||SG.kit==="none"?[]:SG.kit==="taiko"?["taiko","drums_standard"]:["drums_"+SG.kit]),SG.padI].filter(x=>x&&x!=="chip").map(x=>ALIAS[x]||x))];
 function preload(){wanted().forEach(loadInst)}
 function loadState(){const w=wanted();const ready=w.filter(n=>SND.buf[n]).length;return {ready,total:w.length}}
 function updateLoad(){const el=document.getElementById("s-load");if(!el)return;if(SND.fail){el.textContent="録音音源を読み込めないため、電子音で再生しています";return}const s=loadState();el.textContent=s.ready>=s.total?"録音音源で再生します":`録音音源を読み込み中… ${s.ready}/${s.total}`}
@@ -1239,9 +1238,9 @@ function scheduleBar(bar,t){
   else if(G.cp==="bossa"){[0,3,6,10,12].forEach(s=>hit(s,1.6,cv*.9))}
   else if(G.cp==="metal"){const r=ch[0]-(ch[0]>57?12:0);for(let s=0;s<16;s++){const accent=s%4===0;[r,r+7].forEach((m,i)=>note(b.comp,SG.comp,st(s)+i*.003,m,(accent?1.6:.6)*sd,(accent?.45:.3)*hv(),.03))}}
   else if(G.cp==="afterbeat"){[4,12].forEach(s=>hit(s,2,cv));if(chorus)[6,14].forEach(s=>hit(s,1.2,cv*.7,true))}
-  else if(G.cp==="orch"){hit(0,15.5,cv*.85);ch.forEach(m=>note(b.comp2,"pad",t,m,16*sd,.22,.8))}
+  else if(G.cp==="orch"){hit(0,15.5,cv*.85);if(SG.padI)ch.forEach(m=>note(b.comp2,SG.padI,t,m,16*sd,.22,.8))}
   else if(G.cp==="offbeat"){[2,6,10,14].forEach(s=>hit(s,1.2,cv))}
-  else if(G.cp==="skank"){[4,12].concat(chorus?[6,14]:[]).forEach(s=>hit(s,.9,cv*1.1));if(G.organ)[2,6,10,14].forEach(s=>ch.forEach(m=>note(b.comp2,"synth",st(s),m,sd*1.2,.14)))}
+  else if(G.cp==="skank"){[4,12].concat(chorus?[6,14]:[]).forEach(s=>hit(s,.9,cv*1.1));if(G.organ)[2,6,10,14].forEach(s=>ch.forEach(m=>note(b.comp2,"organ",st(s),m,sd*1.2,.16)))}
   else if(G.cp==="stabs")[0,6,10].forEach(s=>hit(s,s?3:5));
   else if(G.cp==="quarter")(chorus?[0,2,4,6,8,10,12,14]:[0,4,8,12]).forEach((s,i)=>hit(s,chorus?1.8:3.5,null,STRUM[SG.comp]&&i%2===1));
   else if(G.cp==="power8"){const r=ch[0]-(ch[0]>57?12:0);for(let s=0;s<16;s+=2)[r,r+7,r+12].forEach((m,i)=>note(b.comp,SG.comp,st(s)+i*.004,m,1.8*sd,.42*hv(),.04))}
@@ -1249,7 +1248,7 @@ function scheduleBar(bar,t){
   else if(G.cp==="arp"){const tn=[ch[0]-12,...ch,ch[1]+12];for(let i=0;i<8;i++)note(b.comp,SG.comp,st(i*2)+hum(.01),tn[i%tn.length],6*sd,.5*hv(),.4)}
   else if(G.cp==="arp16"){const tn=[...ch,ch[0]+12];for(let s=0;s<16;s++)note(b.comp,SG.comp,st(s),tn[s%tn.length],sd*.9,.3)}
   // サビは弦を重ねる
-  if((chorus||(G.cp==="arp"&&li>=0))&&!G.chip)ch.forEach(m=>note(b.comp2,"pad",t,m+12,16*sd,chorus?.3:.18,.6));
+  if((chorus||(G.cp==="arp"&&li>=0))&&!G.chip&&SG.padI)ch.forEach(m=>note(b.comp2,SG.padI,t,m+12,16*sd,chorus?.3:.18,.6));
   // メロディ
   if(li>=0&&newSec){if(SG.vocal==="sing"&&vvReady())scheduleVVLine(li,t);else if(scheduleClipLine(li,t)){}else if(SG.vocal==="sing")singLine(li,t)}
   if(li>=0){const off=(bar-lineStart(li))*16;melody(li).filter(n=>n.s>=off&&n.s<off+16).forEach(n=>note(b.lead,SG.lead,st(n.s-off)+hum(.008),pitchOf(n)+(SG.vocal==="sing"&&SG.singer==="m"?12:0),n.d*sd*.97,.75*hv(),.25))}
@@ -1611,7 +1610,7 @@ function songHTML(){
     <div class="field"><span class="label">ジャンル</span><div class="opts">${optBtns("genre",Object.fromEntries(Object.entries(GENRES).map(([k,g])=>[k,g.name])),SG.genre)}</div></div>
     <div class="field"><span class="label">ムード</span><div class="opts">${optBtns("mood",Object.fromEntries(Object.entries(MOODS).map(([k,m])=>[k,m.name])),SG.mood)}</div></div>
     <div class="field"><span class="label">ボーカル</span><div class="opts">${optBtns("vocal",VOCALS,SG.vocal)}</div>${CLIP.err&&window.KOKUSHI_IOS?`<p class="err">録音した人の声を読み込めませんでした（${esc(CLIP.err)}）。</p>`:""}<p class="note">${SG.vocal==="sing"?(vvReady()?"VOICEVOX がメロディを歌います。":(CLIP.man?"歌詞を拍に乗せて歌い、メロディは楽器が演奏します。":"声を読み込んでいます…")+(CAN_VV?"メロディそのものを歌わせるには、プレーヤーの下の「VOICEVOX が直接歌う」で歌声を作ってください（このPCで VOICEVOX を起動しておく必要があります）。":"")):(CLIP.man?"前半・後半を拍に乗せてラップします。":"声を読み込んでいます…")}${CLIP.man?" 声："+esc(CLIP.man.credit||"VOICEVOX:ずんだもん"):""}</p>${s&&(SG.vocal==="sing"||SG.vocal==="vv"||SG.vocal==="vox")&&s.lines.some(l=>!l.yomi)?'<p class="note" style="color:var(--warn)">この歌詞（問題・過去問から作ったもの）には読みがないため、歌う声は「ら」で歌います。ボーカルは「読み上げ」か「ラップ」がおすすめです。</p>':""}</div>
-    <div class="field"><span class="label">楽器（自動）</span><p class="note">${SG.genre==="chip"?"ピコピコ音（チップチューン）":"シンセ（メロディ）・"+(SG.comp==="distguitar"?"ひずんだエレキギター":"エレキギター")+"・"+(SG.bass==="bass_synth"?"シンセベース":"エレキベース")+"・"+(SG.kit==="808"?"打ち込みドラム":"ドラム")}・ボーカル。ジャンルに合わせて音色を自動で選びます。</p></div>
+    <div class="field"><span class="label">楽器（自動）</span><p class="note">${[CAT[SG.lead]&&CAT[SG.lead][0]+"（メロディ）",CAT[SG.comp]&&CAT[SG.comp][0]+"（伴奏）",BCAT[SG.bass]&&BCAT[SG.bass][0],SG.kit!=="none"&&KCAT[SG.kit]&&(/太鼓|808|ドラム|打ち込み/.test(KCAT[SG.kit][0])?KCAT[SG.kit][0]:"ドラム（"+KCAT[SG.kit][0]+"）")].filter(Boolean).map(esc).join("・")}・ボーカル。ジャンルに合う楽器を自動で選びます。</p></div>
     <div class="grid2">
       <div class="field" hidden><label class="label" for="s-singer">歌う声</label><select id="s-singer">${selOpts(SINGERS,SG.singer)}</select></div>
       <div class="field" ${SG.vocal==="read"||SG.vocal==="rap"?"":"hidden"}><label class="label" for="s-voice">声（読み上げ・ラップ）</label><select id="s-voice" ${SG.vocal==="read"||SG.vocal==="rap"?"":"disabled"} ${caps.tts?"":"hidden"}>${selOpts(VOICES,SG.voice)}</select></div>
