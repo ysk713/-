@@ -2278,6 +2278,27 @@ def t_missions_circuit(app):
     eq(app.js("[...document.querySelectorAll('#ctTable tbody tr')].filter(tr => !tr.hidden).map(tr => tr.children[1].textContent)"), ["フランス"], "別表の絞り込み")
 
 
+@test("実際のレポートの指摘（2026-11-30）：流行の判定（終息・未確認・入国時の対策・ワクチン・他国の話）・新着アラート・AIの回答の記号・リンク・巡回健診の重複と巡回先・遺体の搬送・上位の分類")
+def t_report_brushup(app):
+    cases = [("ウガンダ", "エボラ出血熱はウガンダ国内では終息宣言済み。", "減少・終息"), ("南スーダン", "エボラ確定例は国内で未確認（10月7日時点）。", "減少・終息"),
+             ("ウズベキスタン", "エボラ（DRC・ケニア・ナイジェリア）に対してウズベキスタン航空が入国検疫スクリーニングを強化。", "言及"),
+             ("アンゴラ", "10月23〜27日に全国でポリオ・麻疹・黄熱ワクチン接種キャンペーンを実施。", "言及"),
+             ("ケニア", "10月6日にエボラ輸入例が確認、接触者135名中8例が発症。", "流行・増加"),
+             ("コンゴ民主共和国", "エボラは確定10,367例と過去最大規模に拡大している。", "流行・増加"), ("ザンビア", "コレラは首都で増加している。", "流行・増加")]
+    for post, t, want in cases:
+        got = app.js(f"heiDiseases({t!r}, {post!r}).map(d => d.trend)")
+        eq(got and got[0], want, f"{post}：{t}")
+    eq(app.js("mdPlain('**対象期間**　[省の発表](https://example.com/x) と https://example.com/y')"), "対象期間\u3000省の発表 と", "記号とリンクを外す")
+    b = app.js("aiNoteBlocks({ title: 't', at: Date.now(), month: '2026-10', text: '**管理番号：AI-1**\\n---\\n> 外部参照：\\n- 項目A\\n本文*' }).slice(2).map(e => e.className + '|' + e.textContent)")
+    eq(b, ["|管理番号：AI-1", "rp-note|外部参照：", "rp-li|項目A", "|本文"], "AIの回答の記号（太字・区切り線・引用・箇条書き）")
+    j = app.js("""tidyJunkai([{ from: 'フィリピン', dest: '', src: 'フィリピン', note: '在サイパン領事事務所、在ハガッニャ総、在パラオ大定期巡回検診' },
+      { from: 'サンパウロ総領事館', dest: '', src: 'サンパウロ総領事館', note: '巡回検診 11月24日~25日:在クリチバ総' },
+      { from: 'コロンビア', dest: 'ベネズエラ', period: '11/17〜11/19', note: 'a' }, { from: 'コロンビア', dest: 'ベネズエラ', period: '11/17〜11/19', note: 'b' }]).map(j => j.from + '→' + j.dest)""")
+    eq(j, ["フィリピン→サイパン領事事務所", "フィリピン→ハガッニャ総領事館", "フィリピン→パラオ", "サンパウロ総領事館→クリチバ総領事館", "コロンビア→ベネズエラ"], "巡回健診の巡回先・重複")
+    eq(app.js("[isEvacSentence('急遽、フィジーに遺体航空搬送することとなった。', 'フィジー'), isEvacSentence('旅行客が逝去し、民間航空機にて日本へ搬送された。', 'モンゴル'), isEvacSentence('重症マラリアのため南アフリカへ緊急移送した。', 'モザンビーク')]"), [False, False, True], "遺体の搬送は緊急移送にしない")
+    eq(app.js("topDiseases([{ name: '関節痛', count: 5, post: 'A', category: '損傷、中毒及びその他の外因の影響' }]).map(x => shortCat(x.category))"), ["筋骨格"], "上位の表の分類は病名の分類")
+
+
 @test("異動は対象月とその前の月を比べる（前の月の情報がない公館は交代としない）。保存した巡回健診はレポートに入る（デモ表示中も）")
 def t_transfer_prev_month(browser, base):
     app = App(browser, base, "")
