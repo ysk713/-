@@ -492,3 +492,18 @@ body.map-folded .layout { grid-template-columns: 1fr; grid-template-rows: auto; 
   .map-edge::after { content: "⋮"; position: absolute; top: 50%; transform: translateY(-50%); width: 100%; text-align: center; color: var(--muted); font-size: 18px; opacity: .6; }
 }
 @media (max-width: 860px) { .map-tools, .legend { z-index: 4; } }
+
+/* 文字の大きさ（--fs の倍率で、上の操作部分とニュースの欄を拡大する） */
+:root { --fs: 1.15; }
+.topbar > *, #panel > *, #intro .intro-card { zoom: var(--fs); }
+.font-size-pick { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
+.font-size-pick select { padding: 3px 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+@media (max-width: 860px) { .font-size-pick select { font-size: 16px; } }
+.alert-box > .alert-title { margin: 0; font-size: 15px; }
+/* 地図の上のカード（吹き出し・公館カード・ツアーのカード・凡例）も文字の大きさに合わせる */
+.callout { font-size: calc(13px * var(--fs)); max-width: calc(260px * var(--fs)); }
+.callout strong { font-size: calc(15px * var(--fs)); }
+.callout button, .callout select { font-size: calc(13px * var(--fs)); }
+#tour-overlay { font-size: calc(13px * var(--fs)); }
+.legend { font-size: calc(12px * var(--fs)); }
+.my-place-label { font-size: calc(12px * var(--fs)); }

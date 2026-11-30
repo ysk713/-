@@ -129,7 +129,7 @@ function makeFold(box, h) {
   sync();
 }
 // 欄の中に見出しがあるもの（空気の質・ワクチン・旅行など）
-const FOLD_BOXES = ".aqi-box, .vac-box, .trip-box, .my-places, .air-result, .air-section";
+const FOLD_BOXES = ".aqi-box, .vac-box, .trip-box, .my-places, .air-result, .air-section, .alert-box";
 function foldify(root) {
   root.querySelectorAll(FOLD_BOXES).forEach((box) => { const h = box.querySelector(":scope > h3"); if (h) makeFold(box, h); });
   // 見出しが並んでいるだけのところは、見出しから次の見出しまでを1つの欄にまとめる
@@ -152,6 +152,18 @@ function initFolding() {
     queued = true;
     queueMicrotask(() => { queued = false; foldify(panel); });
   }).observe(panel, { childList: true, subtree: true });
+}
+
+/* ---------- 文字の大きさ（小・標準・大・特大。上の操作部分とニュースの欄を大きくする。地図はそのまま） ---------- */
+const FONT_KEY = "whm-font";
+const FONT_SCALE = { s: 0.9, m: 1, l: 1.15, xl: 1.3 };
+function setFontSize(k, save = true) {
+  if (!FONT_SCALE[k]) k = "l";
+  document.documentElement.style.setProperty("--fs", FONT_SCALE[k]);
+  document.documentElement.dataset.font = k;
+  $("#font-size").value = k;
+  if (save) { try { localStorage.setItem(FONT_KEY, k); } catch { /* */ } }
+  requestAnimationFrame(() => resizeMap());
 }
 
 /* ---------- 地図をたたむ（ニュースを広く読みたいとき） ---------- */
@@ -288,6 +300,8 @@ async function init() {
   document.querySelectorAll("#lang button").forEach((b) => { b.onclick = () => setLang(b.dataset.lang); });
   initLegendToggle();
   initFolding();
+  { let fk = null; try { fk = localStorage.getItem(FONT_KEY); } catch { /* */ } setFontSize(fk || "l", false); }   // ふだんは「大」
+  $("#font-size").onchange = (ev) => setFontSize(ev.target.value);
   $("#map-fold").onclick = () => setMapFolded(!document.body.classList.contains("map-folded"));
   { let mf = false; try { mf = localStorage.getItem(MAPFOLD_KEY) === "1"; } catch { /* */ } setMapFolded(mf, false); }
   $("#help-btn").onclick = () => showIntro();
@@ -2840,7 +2854,7 @@ function alertBox() {
       "🔔 Registering places for news alerts is available in the iPhone app (Health Map)."));
   const list = alertEntries();
   return el("div", { class: "alert-box" },
-    el("strong", {}, L(`🔔 登録した場所のニュース通知（${list.length} / ${MAX_ALERTS}）`, `🔔 News alerts for your places (${list.length} / ${MAX_ALERTS})`)),
+    el("h3", { class: "alert-title", "data-foldkey": "alert-settings" }, L(`🔔 登録した場所のニュース通知（${list.length} / ${MAX_ALERTS}）`, `🔔 News alerts for your places (${list.length} / ${MAX_ALERTS})`)),
     el("p", { class: "muted" }, list.length
       ? L("登録した場所のニュースを、下で選んだ種類だけ通知します（医療は国なら病名の付いた記事、都市はその都市の名前が出た記事）。アプリを開くと登録した場所のニュースを先に取りに行き、下の「登録した場所の新着」に並べます。",
         "You get alerts for the news types chosen below (health: disease news for countries, news naming the city for cities). When you open the app, news for your places is fetched first and listed below.")

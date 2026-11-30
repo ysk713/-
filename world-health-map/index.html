@@ -18,7 +18,7 @@
   <meta property="og:locale:alternate" content="ja_JP">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://ysk713.github.io/-/world-health-map/">
-  <link rel="stylesheet" href="style.css?v=20261130m">
+  <link rel="stylesheet" href="style.css?v=20261130n">
 </head>
 <body>
   <header class="topbar">
@@ -29,6 +29,13 @@
         <button type="button" role="tab" data-lang="en" aria-selected="true">English</button>
         <button type="button" role="tab" data-lang="ja" aria-selected="false">日本語</button>
       </div>
+      <label class="font-size-pick"><span data-en="Text" data-ja="文字">Text</span>
+        <select id="font-size" aria-label="Text size" data-ja-label="文字の大きさ" data-en-label="Text size">
+          <option value="s" data-en="Small" data-ja="小">Small</option>
+          <option value="m" data-en="Normal" data-ja="標準">Normal</option>
+          <option value="l" data-en="Large" data-ja="大">Large</option>
+          <option value="xl" data-en="Extra large" data-ja="特大">Extra large</option>
+        </select></label>
       <button type="button" id="help-btn" class="help-btn" aria-label="How to use" data-ja-label="使い方" data-en-label="How to use" title="How to use" data-ja-title="使い方" data-en-title="How to use">?</button>
       <div id="mode" class="lang-tabs mode-tabs" role="tablist" aria-label="View" data-ja-label="表示" data-en-label="View">
         <button type="button" role="tab" data-mode="news" aria-selected="true" data-en="🗺 News map" data-ja="🗺 ニュース地図">🗺 News map</button>
@@ -86,6 +93,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-  <script src="app.js?v=20261130m"></script>
+  <script src="app.js?v=20261130n"></script>
 </body>
 </html>
