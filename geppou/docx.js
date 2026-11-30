@@ -67,6 +67,8 @@
     const media = [];          // { name, bytes, rid }
     let docPrId = 1;
     // 目次から章へ飛べるように：章の見出し（h1[data-sec]）にブックマークを置き、目次の行（.rp-toc[data-toc]）をそのブックマークへのリンクにする
+    // 目次のページ番号：見出しのブックマークを指すページ参照（開いたときに Word が更新する）
+    const pageRef = (name) => `<w:r><w:tab/></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGEREF ${name} \\h </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t></w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
     const anchors = new Map();
     const anchorOf = (sec) => { if (!anchors.has(sec)) anchors.set(sec, anchors.size + 1); return anchors.get(sec); };
     const drawing = async (imgEl) => {
@@ -128,11 +130,11 @@
       }
       if (cl.contains("rp-li")) return para(`<w:r><w:t xml:space="preserve">・</w:t></w:r>${runs(el)}`, { indent: 240 });
       if (cl.contains("rp-toc2")) {
-        if (el.dataset && el.dataset.toc2) return para(`<w:hyperlink w:anchor="_Toc_${el.dataset.toc2}" w:history="1">${runs(el).replace(/<w:rPr>/g, '<w:rPr><w:rStyle w:val="TocLink"/>').replace(/<w:r>(?!<w:rPr>)/g, '<w:r><w:rPr><w:rStyle w:val="TocLink"/></w:rPr>')}</w:hyperlink>`, { style: "TocLine2" });
+        if (el.dataset && el.dataset.toc2) return para(`<w:hyperlink w:anchor="_Toc_${el.dataset.toc2}" w:history="1">${runs(el).replace(/<w:rPr>/g, '<w:rPr><w:rStyle w:val="TocLink"/>').replace(/<w:r>(?!<w:rPr>)/g, '<w:r><w:rPr><w:rStyle w:val="TocLink"/></w:rPr>')}</w:hyperlink>${pageRef("_Toc_" + el.dataset.toc2)}`, { style: "TocLine2" });
         return para(runs(el), { style: "TocLine2" });
       }
       if (cl.contains("rp-toc")) {
-        if (el.dataset && el.dataset.toc) return para(`<w:hyperlink w:anchor="_Toc_sec${anchorOf(el.dataset.toc)}" w:history="1">${runs(el).replace(/<w:rPr>/g, '<w:rPr><w:rStyle w:val="TocLink"/>').replace(/<w:r>(?!<w:rPr>)/g, '<w:r><w:rPr><w:rStyle w:val="TocLink"/></w:rPr>')}</w:hyperlink>`, { style: "TocLine" });
+        if (el.dataset && el.dataset.toc) return para(`<w:hyperlink w:anchor="_Toc_sec${anchorOf(el.dataset.toc)}" w:history="1">${runs(el).replace(/<w:rPr>/g, '<w:rPr><w:rStyle w:val="TocLink"/>').replace(/<w:r>(?!<w:rPr>)/g, '<w:r><w:rPr><w:rStyle w:val="TocLink"/></w:rPr>')}</w:hyperlink>${pageRef("_Toc_sec" + anchorOf(el.dataset.toc))}`, { style: "TocLine" });
         return para(runs(el), { style: "TocLine" });
       }
       if (cl.contains("rp-coverbox")) {
@@ -164,8 +166,10 @@
 
     let body = "";
     let prevBreak = true;
-    for (const b of blocks) {
-      if (b === "break") { if (!prevBreak) body += PAGE_BREAK; prevBreak = true; continue; }
+    // 章の見出し（見出し1）は「改ページしてから」の書式なので、その直前の改ページは入れない（白いページができないように）
+    const nextIsH1 = (i) => { for (let k = i + 1; k < blocks.length; k++) { const x = blocks[k]; if (x === "break" || !x || x.nodeType !== 1) continue; return x.tagName === "H1"; } return false; };
+    for (const [bi, b] of blocks.entries()) {
+      if (b === "break") { if (!prevBreak && !nextIsH1(bi)) body += PAGE_BREAK; prevBreak = true; continue; }
       const x = await conv(b);
       if (x) { body += x; prevBreak = false; }
     }
@@ -183,13 +187,13 @@
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
 <w:docDefaults><w:rPrDefault><w:rPr>${font}<w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="en-US" w:eastAsia="ja-JP"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
 <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/><w:rPr><w:color w:val="1C2430"/></w:rPr></w:style>
-${st("Heading1", "heading 1", '<w:keepNext/><w:spacing w:before="240" w:after="160"/><w:pBdr><w:bottom w:val="single" w:sz="12" w:space="2" w:color="1F3864"/></w:pBdr><w:outlineLvl w:val="0"/>', '<w:b/><w:color w:val="1F3864"/><w:sz w:val="32"/><w:szCs w:val="32"/>', '<w:next w:val="Normal"/>')}
+${st("Heading1", "heading 1", '<w:keepNext/><w:pageBreakBefore/><w:spacing w:before="240" w:after="160"/><w:pBdr><w:bottom w:val="single" w:sz="12" w:space="2" w:color="1F3864"/></w:pBdr><w:outlineLvl w:val="0"/>', '<w:b/><w:color w:val="1F3864"/><w:sz w:val="32"/><w:szCs w:val="32"/>', '<w:next w:val="Normal"/>')}
 ${st("Heading2", "heading 2", '<w:keepNext/><w:spacing w:before="200" w:after="80"/><w:outlineLvl w:val="1"/>', '<w:b/><w:color w:val="1F3864"/><w:sz w:val="26"/><w:szCs w:val="26"/>', '<w:next w:val="Normal"/>')}
 ${st("Heading3", "heading 3", '<w:keepNext/><w:spacing w:before="160" w:after="40"/><w:outlineLvl w:val="2"/>', '<w:b/><w:color w:val="1F3864"/><w:sz w:val="22"/><w:szCs w:val="22"/>', '<w:next w:val="Normal"/>')}
 ${st("Note", "注記", '<w:spacing w:after="80"/>', '<w:color w:val="5A6474"/><w:sz w:val="17"/><w:szCs w:val="17"/>')}
 ${st("TableText", "表の文字", '<w:spacing w:before="20" w:after="20" w:line="240" w:lineRule="auto"/>', '<w:sz w:val="17"/><w:szCs w:val="17"/>')}
-${st("TocLine", "目次の行", '<w:spacing w:after="100"/><w:ind w:left="360"/>', '<w:sz w:val="22"/><w:szCs w:val="22"/>')}
-${st("TocLine2", "目次の行（章の中の見出し）", '<w:spacing w:after="40"/><w:ind w:left="900"/>', '<w:sz w:val="19"/><w:szCs w:val="19"/>')}
+${st("TocLine", "目次の行", `<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="${CONTENT_TW - 20}"/></w:tabs>` + '<w:spacing w:after="100"/><w:ind w:left="360"/>', '<w:sz w:val="22"/><w:szCs w:val="22"/>')}
+${st("TocLine2", "目次の行（章の中の見出し）", `<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="${CONTENT_TW - 20}"/></w:tabs>` + '<w:spacing w:after="40"/><w:ind w:left="900"/>', '<w:sz w:val="19"/><w:szCs w:val="19"/>')}
 <w:style w:type="character" w:styleId="TocLink"><w:name w:val="目次のリンク"/><w:rPr><w:color w:val="1F3864"/><w:u w:val="single" w:color="9AA9C4"/></w:rPr></w:style>
 ${st("CoverTitle", "表紙の題", '<w:jc w:val="center"/><w:spacing w:after="360"/>', '<w:b/><w:color w:val="1F3864"/><w:sz w:val="56"/><w:szCs w:val="56"/>')}
 ${st("CoverSub", "表紙の期間", '<w:jc w:val="center"/><w:spacing w:after="240"/>', '<w:sz w:val="32"/><w:szCs w:val="32"/>')}
@@ -202,11 +206,11 @@ ${st("Footer", "footer", "", '<w:color w:val="6B7280"/><w:sz w:val="16"/><w:szCs
     const exts = [...new Set(media.map((x) => x.ext))];
     const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${exts.map((e) => `<Default Extension="${e}" ContentType="image/${e}"/>`).join("")}
-<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`;
+<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`;
     const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`;
     const docRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdHdr" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdFtr" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>${
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rIdHdr" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdFtr" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>${
       media.map((x) => `<Relationship Id="${x.rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${x.name}"/>`).join("")}</Relationships>`;
     const now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
     const core = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -218,6 +222,8 @@ ${st("Footer", "footer", "", '<w:color w:val="6B7280"/><w:sz w:val="16"/><w:szCs
     zip.file("docProps/core.xml", core);
     zip.file("word/document.xml", documentXml);
     zip.file("word/styles.xml", stylesXml);
+    // 開いたときに目次のページ番号（ページ参照）を更新する
+    zip.file("word/settings.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:updateFields w:val="true"/></w:settings>`);
     zip.file("word/header1.xml", headerXml);
     zip.file("word/footer1.xml", footerXml);
     zip.file("word/_rels/document.xml.rels", docRels);

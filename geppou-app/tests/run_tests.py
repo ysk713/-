@@ -1952,7 +1952,7 @@ def t_daily_cardio(app):
     ok(r["cvd"] and r["cvdHit"], "心血管・脳血管疾患の群")
 
 
-@test("PDFレポート：サマリーのタブで全公館の5行サマリーからAIの概況を作り、PDFの最初の章にする（AI分析の結果は途中、5行サマリーは最後）")
+@test("PDFレポート：サマリーのタブで全公館の5行サマリーからAIの概況を作り、PDFに入れる（AIの回答はデータの章のあとに参考として。5行サマリーは最後）")
 def t_ai_overview(app):
     app.tab("summary")
     app.page.click("#ovCard summary")
@@ -1978,9 +1978,10 @@ def t_ai_overview(app):
         state.aiNotes = [...keep, { id: 'NA', at: new Date().toISOString(), month: '2026-08', title: 'ふつうのAI分析', scope: '全世界', text: 'AIの分析（途中）' }];
         try { return (await reportBlocks('2026-08', new Set(['aisum', 'overview', 'ai', 'visits', 'summary']), { label: reportLabel('2026-08'), scope: '全世界', aiNotes: [ov.id, 'NA'] })).map(e => e.textContent).join('\\n'); }
         finally { state.aiNotes = keep.filter(x => x.kind !== 'overview'); } }""")
-    ok("1. AIによる概況" in t and "2. 全体概況" in t, "章の番号: " + t[:300])
-    p1 = t.index("テストの概況（先頭）"); p2 = t.find("2. 全体概況", p1); p3 = t.find("AIの分析（途中）", p2); p4 = t.find("公館別 5行サマリー", p3)
-    ok(p1 < p2 < p3 < p4 and min(p2, p3, p4) > 0, f"概況が最初、AI分析は途中、5行サマリーは最後: {[p1, p2, p3, p4]}")
+    ok("1. 全体概況" in t and "3. AIによる概況（参考・未検証）" in t and "4. AI分析の結果（参考・未検証）" in t, "章の番号: " + t[:300])
+    ok(t.index("要旨") < t.index("目次"), "要旨が目次の前にない")
+    p1 = t.index("1. 全体概況", t.index("目次") + 40); p2 = t.find("テストの概況（先頭）", p1); p3 = t.find("AIの分析（途中）", p2); p4 = t.find("公館別 5行サマリー", p3)
+    ok(p1 < p2 < p3 < p4 and min(p2, p3, p4) > 0, f"データの章 → AIの概況（参考）→ AI分析（参考）→ 5行サマリー の順: {[p1, p2, p3, p4]}")
 
 
 @test("サマリー：表示中の公館のサマリーを、まとめて保存できる")
@@ -2276,6 +2277,27 @@ def t_missions_circuit(app):
     app.page.wait_for_selector("#ctTable")
     app.page.fill("#ctFilter", "チェコ")
     eq(app.js("[...document.querySelectorAll('#ctTable tbody tr')].filter(tr => !tr.hidden).map(tr => tr.children[1].textContent)"), ["フランス"], "別表の絞り込み")
+
+
+@test("レポートの読みやすさ（11-30 の辛口レビュー 2・3・5・6・8）：要旨・AIは後ろに参考として・分母のない受診率は省く・検定は文で・Word の目次にページ番号と章ごとの改ページ")
+def t_report_readability(app):
+    t = app.js("async () => (await reportBlocks('2026-08', new Set(['overview', 'stats', 'summary']), { label: reportLabel('2026-08'), scope: '全世界', stats: ['rate', 'watch'] })).map(e => e.textContent).join('\\n')")
+    ok(t.index("要旨") < t.index("目次") and "受診者数：延べ" in t and "数字の確からしさ" in t, "要旨: " + t[:400])
+    ok("受診率（在籍人数あたり）" not in t and "計算できません" not in t, "分母のない受診率が載る")
+    r = app.js("""async () => { const keep = state.statNotes;
+      state.statNotes = [{ id: 'X', at: new Date().toISOString(), month: '2026-08', kind: 'test', title: '件数の異常な増加（2026年8月・全世界）', text: ['903通り（公館×病名）を調べ、いつもより明らかに多いもの（今月3件以上で p<0.01）が2件ありました。'],
+        head: ['公館', '病名', '今月', 'いつもの月平均', '比', 'p値', '判定'], rows: [['ケニア', 'インフルエンザ', '10', '0.8（12か月）', '12倍', 'p<0.001', '要注意'], ['タイ', 'デング熱', '5', '1.5（12か月）', '3.3倍', 'p=0.005', '']], notes: ['注'] }];
+      try { return (await statsBlocks('2026-08', 1, ['infer'], ['X'])).map(e => e.tagName + '|' + e.textContent); } finally { state.statNotes = keep; } }""")
+    body = "\n".join(r)
+    ok("ケニアのインフルエンザ（今月10件、いつもは月0.8件）" in body, "検定の結果を文で示していない: " + body[:400])
+    ok("p値" not in [x for x in r if x.startswith("TABLE")][0], "表に p値の列が残る")
+    # Word：目次にページ番号（ページ参照）、章の見出しは改ページ、開いたときに更新
+    x = app.js("""async () => { const blocks = await reportBlocks('2026-08', new Set(['overview', 'visits']), { label: reportLabel('2026-08'), scope: '全世界' });
+      const host = document.createElement('div'); document.body.appendChild(host); blocks.forEach(b => b && b.nodeType === 1 && host.appendChild(b));
+      try { const z = await JSZip.loadAsync(await DocxReport.buildDocx(blocks, { title: 't', header: 'h', footer: 'f' }));
+        return [await z.file('word/document.xml').async('string'), await z.file('word/styles.xml').async('string'), z.file('word/settings.xml') ? await z.file('word/settings.xml').async('string') : '']; } finally { host.remove(); } }""")
+    ok("PAGEREF _Toc_sec" in x[0], "Word の目次にページ番号がない")
+    ok("<w:pageBreakBefore/>" in x[1] and "updateFields" in x[2], "章ごとの改ページ・ページ番号の更新")
 
 
 @test("巡回と異動の反映：保存済みの月も丙表から拾い直す（手で直した月は保存した内容）・配置表に載る医務官が月報で着任した月を異動に出す")
@@ -3000,7 +3022,7 @@ def t_pdf_cases(app):
     ok("7. 緊急移送" in jul and "8. 邦人援護" in jul and "南アフリカ" in jul, "7月の緊急移送・邦人援護が別の章で載っていない")
     # 緊急移送だけを選べる
     ev = app.js("async () => (await reportBlocks('2026-07', new Set(['evac']))).map(e => e.textContent).join('\\n')")
-    ok("1. 緊急移送" in ev and "邦人援護" not in ev, "緊急移送だけを選んだのに邦人援護が入る")
+    ok("1. 緊急移送" in ev and ". 邦人援護" not in ev, "緊急移送だけを選んだのに邦人援護が入る")
     # 以前の保存（cases）は両方の章になる
     old = app.js("async () => (await reportBlocks('2026-07', new Set(['cases']))).map(e => e.textContent).join('\\n')")
     ok("1. 緊急移送" in old and "2. 邦人援護" in old, "以前の「緊急移送・邦人対応」の選択が両方の章にならない")
