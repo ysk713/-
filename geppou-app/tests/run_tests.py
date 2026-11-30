@@ -2278,6 +2278,35 @@ def t_missions_circuit(app):
     eq(app.js("[...document.querySelectorAll('#ctTable tbody tr')].filter(tr => !tr.hidden).map(tr => tr.children[1].textContent)"), ["フランス"], "別表の絞り込み")
 
 
+@test("異動は対象月とその前の月を比べる（前の月の情報がない公館は交代としない）。保存した巡回健診はレポートに入る（デモ表示中も）")
+def t_transfer_prev_month(browser, base):
+    app = App(browser, base, "")
+    try:
+        r = app.js("""(() => { const keep = state.rosters, keepR = state.reports; state.reports = {};
+          const row = (post, n) => ({ post, officer: n, staffed: true });
+          state.rosters = { '2026-05': [row('ケニア', '架空 一郎'), row('タイ', '架空 三郎')], '2026-06': [row('タイ', '架空 三郎')], '2026-07': [row('ケニア', '架空 二郎'), row('タイ', '架空 四郎')] };
+          clearCaches(); const out = transfers().map(t => [t.month, t.post, t.before, t.after]);
+          state.rosters = keep; state.reports = keepR; clearCaches(); return out; })()""")
+        eq(r, [["2026-07", "タイ", "架空 三郎", "架空 四郎"]], "前の月と比べた交代（ケニアは6月の情報がないので比べない）")
+    finally:
+        app.close()
+    demo = App(browser, base, "?demo=1")
+    try:
+        pg = demo.page; pg.wait_for_function("demoMode", timeout=30000)
+        demo.tab("junkai"); pg.click("#addJ")
+        tr = pg.locator("#jt tbody tr").last
+        tr.locator('[data-f="from"]').fill("ケニア"); tr.locator('[data-f="dest"]').fill("セーシェル"); tr.locator('[data-f="note"]').fill("確認用の巡回メモ")
+        pg.click("#saveJ"); pg.wait_for_timeout(500)
+        m = demo.js("curMonth()")
+        with demo.ctx.expect_page() as pi:
+            demo.js(f"window.open('/geppou/?pdfjob=1&fmt=docx&m={m}&span=1&regs=&posts=&ains=&secs=junkai&demo=1', '_blank'); 0")
+        j = pi.value; j.wait_for_selector("#jobdocx", timeout=120000)
+        j.wait_for_function("(() => { const f = document.querySelector('#jobdocview'); return f && f.contentDocument && f.contentDocument.body && f.contentDocument.body.innerText.length > 50; })()", timeout=30000)
+        ok("確認用の巡回メモ" in j.evaluate("document.querySelector('#jobdocview').contentDocument.body.innerText"), "デモで保存した巡回健診がレポートに入らない")
+    finally:
+        demo.close()
+
+
 @test("守り：外部への送信を CSP で止める・パスワードとメールアドレスを公開コードに書かない・パスワードは利用者が入れてこのPCに覚える")
 def t_security_basics(browser, base):
     # CSP を効かせたままのブラウザで確かめる
