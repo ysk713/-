@@ -420,6 +420,8 @@ async function loadState() {
 }
 // デモ表示中は実データと混ざらないよう、保存（IndexedDB）には書き込まない
 let demoMode = false;
+// レポートを作る別のタブから、このタブの今のデータ（デモ表示中に直した内容）を読めるようにする（同じアプリのタブだけ）
+window.geppouLive = { demo: () => demoMode, state: () => state };
 // 地域を絞ってレポートを作っている間（withRegions）は保存しない（絞った状態を保存しないように）。元に戻してから保存する
 let scopedView = 0, saveAfterScope = false;
 // 同じアプリを開いているほかのタブに「保存した」と知らせる（受け取ったタブは読み直す。下の stateChannel.onmessage）
@@ -2375,36 +2377,32 @@ function officerSets() {
 
 // 医務官の交代：公館ごとに、前に分かっている医務官（間の月の月報・配置表がなくてもよい）にいなかった人が新しく出てきたら交代とみなす。
 // 2人体制（身体・メンタル）の公館で、月報にどちらか1人だけが書かれていても交代にしない（新しい名前が出たときだけ）
+// 医務官の異動・交代：対象月とその前の月（暦の前月）の医務官を比べる（配置表・月報の医務官名）。
+// 前の月の情報（配置表・月報）がない公館は比べられないので、交代としない。配置表に離任の発令者が書かれていれば、その人も前任とする
 function transfers() {
   const t = officerSets(), goneAt = t.gone, vacant = t.vacant;
   delete t.gone; delete t.vacant;
   const ms = [...new Set([...Object.keys(t), ...Object.keys(vacant)])].sort();
-  const last = {}, seenAt = {};   // 公館 → 前に分かっている医務官、人 → 最後にいた公館
+  const seenAt = {};   // 人 → 前にいた公館（後任の前任地）
   const out = [];
   for (const m of ms) {
-    // 配置表で空席になった公館（月報の医務官名もない）：前の医務官の離任
+    const pm = prevMonth(m), prevAt = t[pm] || {};
+    // 前の月に医務官がいて、対象月に配置表で空席になった公館（月報の医務官名もない）：前の医務官の離任
     for (const [post, note] of Object.entries(vacant[m] || {})) {
-      if ((t[m] || {})[post] || !(last[post] || []).length) continue;
-      out.push({ month: m, post, before: last[post].join("・"), after: `（${note}）`, from: null });
-      last[post] = [];
+      if ((t[m] || {})[post] || !(prevAt[post] || []).length) continue;
+      out.push({ month: m, post, before: prevAt[post].join("・"), after: `（${note}）`, from: null });
     }
     for (const [post, names] of Object.entries(t[m] || {})) {
-      // 配置表に離任の発令者が書かれていれば、その人も前任として扱う（前の月の配置表・月報がなくても交代が分かる）
-      const leaving = (goneAt[m] || {})[post] || [];
-      const prev = [...(last[post] || []), ...leaving.filter((g) => !(last[post] || []).some((p) => sameOfficer(p, g)))];
-      if (prev.length) {
-        const fresh = names.filter((n) => !prev.some((p) => sameOfficer(p, n)));
-        if (fresh.length) {
-          const gone = prev.filter((p) => !names.some((n) => sameOfficer(p, n)));
-          for (const after of fresh) {
-            const from = Object.entries(seenAt).find(([n, p]) => p !== post && sameOfficer(n, after));
-            out.push({ month: m, post, before: gone.join("・") || "（空席）", after, from: from ? from[1] : null });
-          }
-        }
-        // 2人体制で月報に1人だけのときは、もう1人も残す
-        const base = last[post] || [];
-        last[post] = fresh.length || names.length >= base.length ? names : [...names, ...base.filter((p) => !names.some((n) => sameOfficer(p, n)))];
-      } else last[post] = names;
+      const before = prevAt[post] || [], leaving = (goneAt[m] || {})[post] || [];
+      const prev = [...before, ...leaving.filter((g) => !before.some((p) => sameOfficer(p, g)))];
+      if (!prev.length) continue;   // 前の月の医務官が分からない（前の月の配置表・月報がない、または空席だった）
+      const fresh = names.filter((n) => !prev.some((p) => sameOfficer(p, n)));
+      if (!fresh.length) continue;
+      const gone = prev.filter((p) => !names.some((n) => sameOfficer(p, n)));
+      for (const after of fresh) {
+        const from = Object.entries(seenAt).find(([n, p]) => p !== post && sameOfficer(n, after));
+        out.push({ month: m, post, before: gone.join("・") || "（空席）", after, from: from ? from[1] : null });
+      }
     }
     for (const [post, names] of Object.entries(t[m] || {})) for (const n of names) seenAt[n] = post;
   }
@@ -10187,6 +10185,7 @@ async function periodBlocks(m, span, sections, head) {
     ch.push(H("医務官の異動・交代", 2));
     if (tr.length) ch.push(TABLE(["月", "公館", "前任", "後任", "後任の前任地"], tr.map((t) => [mlab(t.month), t.post, t.before, t.after, t.from || ""])));
     else ch.push(P("期間中の医務官の交代なし（月報ヘッダー・配置表による）"));
+    ch.push(P("※各月の医務官を、その前の月の医務官（医務官配置表・月報の医務官名）と比べています。前の月の配置表・月報がない公館は比べていません。", "rp-note"));
   }
 
   // 緊急移送と邦人援護は別の章（報告のない方は章ごと載せない）
@@ -10400,6 +10399,7 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
   ch.push(H("医務官の異動・交代", 2));
   if (tr.length) ch.push(TABLE(["公館", "前任", "後任", "後任の前任地"], tr.map((t) => [t.post, t.before, t.after, t.from || ""])));
   else ch.push(P("前月からの医務官の交代なし（月報ヘッダー・配置表による）"));
+  ch.push(P(`※${fmtMonth(m)}の医務官を、${fmtMonth(prevMonth(m))}の医務官（医務官配置表・月報の医務官名）と比べています。`, "rp-note"));
   }
 
   // 緊急移送と邦人援護は別の章（報告のない方は章ごと載せない）
@@ -13047,6 +13047,8 @@ async function runPdfJob(params) {
   $("#jobStop").onclick = () => { pdfCancel = true; $("#jobStop").disabled = true; $("#jobst").textContent = "中止しています…（いま作っているページが終わったら止まります）"; };
   try {
     if (params.get("demo") ? !(await loadDemoData()) : (await loadState(), false)) throw new Error("データを読み込めませんでした");
+    // デモ表示中に直した内容（巡回健診・緊急移送の一覧など）は保存されないので、レポートを頼んだタブのデモのデータをそのまま使う
+    if (params.get("demo")) { try { const o = window.opener && window.opener.geppouLive; if (o && o.demo()) { state = structuredClone(o.state()); clearCaches(); } } catch (e) { /* 開いたタブが閉じられた・別の場所：作り直したデモのデータで作る */ } }
     // 見出しの期間は、データを読み込んでから書く（読み込む前は「全期間」が1か月に見えてしまう）
     if (m) main.querySelector("h2").textContent = `統合レポート（${reportLabel(m, span) + (regs.length || posts.length ? "・" + regionsLabel(regs, posts) : "")}）`;
     const inS = inReportScope(regs, posts);
