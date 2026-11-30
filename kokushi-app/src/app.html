@@ -112,6 +112,8 @@ canvas#viz{width:100%;height:56px;display:block}
 .ly.cur{background:var(--accent-soft)}
 .ly.cur .tx{font-weight:700}
 .ly.chorus .sec{color:var(--accent)}
+/* 長い URL などが画面の右にはみ出さないよう折り返す */
+p,li,.note,.alert,.point,.stem,.panel,.err{overflow-wrap:anywhere;word-break:normal}
 .fl{opacity:.35;font-weight:400}
 .srcq{font-size:.72em;opacity:.6;margin-left:.5em;white-space:nowrap}
 mark.kw{background:none;color:var(--accent);font-weight:700;border-bottom:2px solid var(--accent);cursor:default}
