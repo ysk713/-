@@ -38,6 +38,7 @@ const NEWS_TYPES = [["health", "医療", "Health"], ["diplomacy", "外交", "Dip
   ["economy", "経済", "Economy"], ["culture", "文化", "Culture"], ["society", "社会", "Society"], ["sports", "スポーツ", "Sports"]];
 const TYPES_KEY = "whm-types";
 const typeName = (k) => { const t = NEWS_TYPES.find((x) => x[0] === k); return t ? L(t[1], t[2]) : k; };
+const NEWS_TAB_KEY = "whm-news-tab";   // 国の画面で開いているニュースのタブ
 const onlyHealth = () => state.types.size === 1 && state.types.has("health");
 // 同じ箇所の日本語と英語を並べて書き、表示中の言語のほうを返す
 const L = (ja, en) => (state.lang === "en" ? en : ja);
@@ -58,6 +59,7 @@ const state = {
   lang: "en",         // 表示言語（ふだんは英語）
   dz: null,           // Map<a2, Map<病名, 記事数>>
   types: new Set(["health"]),  // 表示するニュースの種類（複数選べる）
+  newsTab: (() => { try { return localStorage.getItem("whm-news-tab"); } catch { return null; } })(),   // 国の画面のニュースのタブ
   mode: "news",       // "news"（ニュース地図）か "air"（空港・路線）
   aqiMode: false,     // 地図を首都の空気の質（AQI）で塗っているとき
   aqiData: null,      // data/news/aqi.json（毎朝の首都の AQI）
@@ -3007,8 +3009,6 @@ async function showCountry(a2) {
         L(`🧭 ${cname(c)}の国内ツアーを始める`, `🧭 Tour ${cname(c)}`)),
       alertButton(a2),
       shareButton(L(`${cname(c)}の医療ニュース — 世界医療情報マップ`, `${cname(c)} health news — World Health News Map`), a2)),
-    // ニュースの種類はフィードのいちばん上（動画の上）に置く
-    typeChips(),
     aqiSection(c),
     vaccineSection(c),
     tripSection(c),
@@ -3035,12 +3035,23 @@ async function showCountry(a2) {
     panel.append(el("h3", {}, L("世界の注目動画", "Featured videos")), videoBlock(gv));
   }
 
+  // ニュースは種類ごとの横のタブで分ける（医療・外交・政治・経済・文化・社会・スポーツ）
   const listWrap = el("div");
-  const shown = typedNews(data);
+  const byType = Object.fromEntries(NEWS_TYPES.map(([k]) => [k, (k === "health" ? data.news || [] : (data.other || []).filter((n) => n.cats?.includes(k)))
+    .slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""))]));
+  let tab = byType[state.newsTab] ? state.newsTab : "health";
+  const tabs = el("div", { class: "news-tabs", role: "tablist", "aria-label": L("ニュースの種類", "News types") });
+  const countEl = el("span", { class: "count" });
   const renderNews = () => {
-    const items = applyLang(shown);
-    listWrap.replaceChildren(langFilterBar(renderNews), newsList(items),
-      !onlyHealth() && !("other" in data) ? el("p", { class: "muted" },
+    tabs.replaceChildren(...NEWS_TYPES.map(([k]) => el("button", { type: "button", role: "tab", class: "news-tab" + (k === tab ? " on" : ""),
+      "aria-selected": String(k === tab), onclick: (ev) => { tab = k; state.newsTab = k; store(NEWS_TAB_KEY, k); renderNews(); } },
+      typeName(k), el("span", { class: "n" }, String(byType[k].length)))));
+    // 選んだタブが見える位置まで、タブの列だけを横に送る（画面全体は動かさない）
+    requestAnimationFrame(() => { const on = tabs.querySelector(".on"); if (on) tabs.scrollLeft = on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2; });
+    const shown = byType[tab];
+    countEl.textContent = L(`${typeName(tab)} 直近 ${shown.length} 件`, `${typeName(tab)}: ${per(shown.length, "", "recent article", "recent articles").trim()}`);
+    listWrap.replaceChildren(langFilterBar(renderNews), newsList(applyLang(shown)),
+      tab !== "health" && !("other" in data) ? el("p", { class: "muted" },
         L("医療以外のニュースは、次の収集（毎朝6時ごろ）から表示されます。", "Non-health news will appear after the next daily update.")) : "");
   };
   renderNews();
@@ -3052,9 +3063,8 @@ async function showCountry(a2) {
       newsList(dzNews));
   }
   panel.append(
-    el("h3", {}, onlyHealth() ? L("医療・感染症ニュース", "Health & outbreak news")
-      : L(`ニュース（${[...state.types].map(typeName).join("・")}）`, `News (${[...state.types].map(typeName).join(", ")})`),
-      el("span", { class: "count" }, L(`直近 ${shown.length} 件`, per(shown.length, "", "recent article", "recent articles").trim()))),
+    el("h3", { "data-foldkey": "country-news" }, L("📰 ニュース", "📰 News"), countEl),
+    tabs,
     listWrap,
     el("h3", {}, L("公式情報・関連リンク", "Official sources & links")),
     usefulLinks(c),
