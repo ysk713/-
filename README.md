@@ -10,5 +10,5 @@
 - [世界の医療事情 原稿チェッカー](https://ysk713.github.io/-/sekai-check/)（[説明](sekai-check/README.md)）
 - [世界医療情報マップ](https://ysk713.github.io/-/world-health-map/)
 - [司法試験 合格ノート](https://ysk713.github.io/-/shihou-app/)（[説明](shihou-app/README.md)）
-- [医師国試ドリル（問題演習・暗記ソング）](https://ysk713.github.io/-/kokushi-app/)（[説明](kokushi-app/README.md)）
+- [ラップで国試（過去問をラップで覚える）](https://ysk713.github.io/-/kokushi-app/)（[説明](kokushi-app/README.md)）
 - [メンタルヘルス・マネジメント検定 Ⅰ種 問題集](https://ysk713.github.io/-/mental-health-app/)（[説明](mental-health-app/README.md)）

@@ -1,4 +1,4 @@
-<title>医師国試ドリル</title>
+<title>ラップで国試</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&family=JetBrains+Mono:wght@500;700&display=swap">
@@ -115,7 +115,11 @@ canvas#viz{width:100%;height:56px;display:block}
 /* 長い URL などが画面の右にはみ出さないよう折り返す */
 p,li,.note,.alert,.point,.stem,.panel,.err{overflow-wrap:anywhere;word-break:normal}
 .fl{opacity:.35;font-weight:400}
-.srcq{font-size:.72em;opacity:.6;margin-left:.5em;white-space:nowrap}
+.srcq{font-size:.72em;margin-left:.5em;white-space:nowrap;background:none;border:1px solid var(--line);border-radius:999px;color:var(--accent);padding:1px 8px;cursor:pointer;font-family:inherit}
+.qmodal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:12px}
+.qmodal .box{background:var(--surface);border:1px solid var(--line);border-radius:16px;max-width:680px;width:100%;max-height:88vh;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.qmodal .ch{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:10px;background:none;color:inherit;padding:10px 12px;margin:4px 0;font:inherit;cursor:pointer}
+.qmodal .ch.sel{border-color:var(--accent)}.qmodal .ch.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 15%,transparent)}.qmodal .ch.ng{border-color:var(--ng);background:color-mix(in srgb,var(--ng) 15%,transparent)}
 mark.kw{background:none;color:var(--accent);font-weight:700;border-bottom:2px solid var(--accent);cursor:default}
 .blank mark.kw{color:transparent;background:var(--accent-soft);border-radius:3px;cursor:pointer}
 .blank mark.kw.shown{color:var(--accent);background:none}
@@ -148,13 +152,7 @@ body.has-mini .wrap{padding-bottom:90px}
 
 <div class="wrap">
   <header>
-    <h1>医師国試ドリル<small>必修・一般・臨床の要点を1問ずつ</small></h1>
-    <nav aria-label="画面切替">
-      <button id="tab-home" data-view="home" aria-current="page">ホーム</button>
-      <button id="tab-quiz" data-view="quiz">演習</button>
-      <button id="tab-song" data-view="song">ソング</button>
-      <button id="tab-stats" data-view="stats">成績</button>
-    </nav>
+    <h1>ラップで国試<small>医師国家試験の過去問を、韻を踏んだラップで覚える</small></h1>
   </header>
   <main id="view"></main>
 </div>
@@ -201,7 +199,7 @@ const KEY="kokushi-drill-v1";
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return {}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
 let st=Object.assign({rec:{},log:[],exam:"2027-02-06"},load());
-let session=null, view="home";
+let session=null, view="song";
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -1719,7 +1717,7 @@ function songHTML(){
     </div>
     ${SG.vocal==="sing"&&CAN_VV?vvPanelHTML():""}
     ${recPanelHTML()}
-    <div class="lyrics ${SG.blank?"blank":""}">${s.lines.map((l,i)=>`<div class="ly ${/サビ/.test(l.sec)?"chorus":""} ${P.on&&i===P.line?"cur":""}"><span class="sec">${esc(l.sec)}</span><span class="tx">${lyHTML(l.text)}${l.src?`<span class="srcq">第${esc(l.src.slice(0,3))}回 ${esc(l.src.slice(3,4))}-${esc(l.src.slice(4))}</span>`:""}${SG.vocal==="rap"&&SG.adlib!==false?`<span class="adlib">${esc(adlibFor(l,i).replace(/[【】]/g,""))}</span>`:""}${l.yomi&&SG.vocal!=="rap"?`<span class="yomi">${esc(l.yomi)}</span>`:""}</span></div>`).join("")}</div>
+    <div class="lyrics ${SG.blank?"blank":""}">${s.lines.map((l,i)=>`<div class="ly ${/サビ/.test(l.sec)?"chorus":""} ${P.on&&i===P.line?"cur":""}"><span class="sec">${esc(l.sec)}</span><span class="tx">${lyHTML(l.text)}${l.src?`<button class="srcq" data-q="${esc(l.src)}" aria-label="この過去問を解く">第${esc(l.src.slice(0,3))}回 ${esc(l.src.slice(3,4))}-${esc(l.src.slice(4))} ▸解く</button>`:""}${SG.vocal==="rap"&&SG.adlib!==false?`<span class="adlib">${esc(adlibFor(l,i).replace(/[【】]/g,""))}</span>`:""}${l.yomi&&SG.vocal!=="rap"?`<span class="yomi">${esc(l.yomi)}</span>`:""}</span></div>`).join("")}</div>
     ${SG.expOpen?`<div class="exp">
       <b>人に近い歌声にする（無料の歌声ソフト VOICEVOX を使用）</b>
       <p>歌声ソフトが、楽譜から自動で人に近い歌声を作ります。作った歌声をここに戻すと、伴奏に合わせて流れます。ソフトはご自分のPCに入れて使います（職場PCでは使えません）。</p>
@@ -1735,14 +1733,43 @@ function songHTML(){
       ${SG.vox?`<div class="field"><label class="label" for="s-voxadj">歌と伴奏のずれ調整 <span class="num" id="s-voxadjv">${SG.voxAdj>0?"+":""}${SG.voxAdj}</span> ミリ秒（歌が遅れて聞こえるときは −）</label><input type="range" id="s-voxadj" min="-400" max="400" step="10" value="${SG.voxAdj}"></div>
       <p class="note">曲のテンポ・ジャンル・ムード・歌詞を変えたり「作曲し直す」を押したりすると、歌声と伴奏が合わなくなります。そのときは楽譜の書き出しからやり直してください。VOICEVOX の歌声を人に見せる・公開するときは「VOICEVOX:キャラクター名」の表記が必要です。</p>`:""}
     </div>`:""}
-    <p class="note">穴埋めでは【用語】が隠れます。タップすると表示されます。再生したまま他のタブで問題演習もできます。</p>
+    <p class="note">穴埋めでは【用語】が隠れます。タップすると表示されます。歌詞の横の「第○回 ○-○」を押すと、その過去問をその場で解けます。</p>
     <p class="note">楽器の音源：GeneralUser GS（S. Christian Collins 作、自由利用可）から書き出した録音サンプル。</p>
   </section>`:""}
   <section class="panel" aria-label="マイソング"><h2>マイソング</h2>
     ${SG.saved.length?`<ul class="mysongs">${SG.saved.map((m,i)=>`<li><div><div>${esc(m.song.title)}</div><div class="meta">${esc(GENRES[m.genre]?.name||"")}・${esc(MOODS[m.mood]?.name||"")}・${esc(m.song.subjs.join("・"))}</div></div><span style="display:flex;gap:6px;flex:none"><button class="btn ghost" data-load="${i}">読み込む</button><button class="btn ghost" data-del="${i}" aria-label="削除">削除</button></span></li>`).join("")}</ul>`:'<p class="note">気に入った曲は「保存」でここに残せます（このブラウザ内に保存）。</p>'}
+  </section>
+  <section class="panel" aria-label="このアプリについて">
+    <p class="note">このアプリは医師国家試験の学習用です。実際の診療や医学的な判断には使わないでください。歌詞の内容は、教科書や公式の資料で確認してください。歌詞の一部は過去問から自動で作っているため、言い回しがぎこちない行があります。</p>
+    <p class="note">過去問の出典：厚生労働省ホームページ 各回「医師国家試験問題および正答について」（第106〜120回）を加工して作成（問題文・選択肢の文字起こしと正答の付記。別冊の画像は含まない）。このアプリは厚生労働省が作成したものではありません。</p>
+    <p class="note">クレジット：音声 VOICEVOX:ずんだもん（VOICEVOX を使用）／楽器の音 GeneralUser GS（S. Christian Collins）・tonejs-instruments（CC BY 3.0）</p>
   </section></div>`;
 }
+/* 歌詞に出た過去問を、その場で1問解く */
+const QYEAR={};
+async function pastQ(src){const n=src.slice(0,3),blk=src[3],num=String(+src.slice(4)).padStart(3,"0"),id=n+blk+num;
+  if(!QYEAR[n])QYEAR[n]=fetchJSON("data/kokushi"+n+".json").catch(()=>null);const d=await QYEAR[n];return d&&d.questions.find(q=>q.id===id)}
+const QM={q:null,src:"",sel:[],done:false,ans:""};
+function qmHTML(){const q=QM.q;if(!q)return `<div class="box"><p>${QM.src?"問題を読み込めませんでした。":"読み込み中…"}</p><button class="btn" id="qm-close">閉じる</button></div>`;
+  const corr=q.num!=null?null:(Array.isArray(q.a)?q.a:[q.a]),need=corr?corr.length:1,ok=QM.done&&(q.num!=null?String(QM.ans).trim()===String(q.num):corr.length===QM.sel.length&&corr.every(i=>QM.sel.includes(i)));
+  return `<div class="box" role="dialog" aria-label="過去問">
+    <div class="row"><b>第${esc(QM.src.slice(0,3))}回 ${esc(QM.src.slice(3,4))}-${esc(QM.src.slice(4))}</b><button class="btn ghost" id="qm-close">閉じる</button></div>
+    ${q.case?`<p class="stem case">${esc(q.case)}</p>`:""}<p class="stem">${esc(q.q)}</p>
+    ${q.img?`<p class="note">この問題は別冊の画像を見て解く問題です（画像はアプリに入っていません）。</p>`:""}
+    ${q.num!=null?`<div class="row" style="justify-content:flex-start"><input type="text" id="qm-num" inputmode="numeric" style="width:8em" ${QM.done?"disabled":""} value="${esc(QM.ans)}"> ${esc(q.unit||"")}</div>`:
+      q.c.map((c,i)=>`<button class="ch ${QM.done?(corr.includes(i)?"ok":QM.sel.includes(i)?"ng":""):QM.sel.includes(i)?"sel":""}" data-ch="${i}" ${QM.done?"disabled":""}>${"abcdefghijk"[i]}　${esc(c)}</button>`).join("")}
+    ${QM.done?`<p><b style="color:var(${ok?"--ok":"--ng"})">${ok?"正解":"不正解"}</b>　正答：${q.num!=null?esc(q.num)+" "+esc(q.unit||""):corr.map(i=>"abcdefghijk"[i]).join("、")}</p>`:`<div class="row"><span class="note">${need>1?need+"つ選びます":""}</span><button class="btn" id="qm-go">答える</button></div>`}
+    <p class="note">出典：厚生労働省「医師国家試験問題および正答について」を加工して作成</p></div>`}
+function qmRender(){let el=document.getElementById("qmodal");if(!QM.open){if(el)el.remove();return}
+  if(!el){el=document.createElement("div");el.id="qmodal";el.className="qmodal";document.body.appendChild(el);el.addEventListener("click",e=>{if(e.target===el){QM.open=false;qmRender()}})}
+  el.innerHTML=qmHTML();const q=QM.q;
+  el.querySelector("#qm-close").onclick=()=>{QM.open=false;qmRender()};
+  el.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>{const i=+b.dataset.ch,need=q&&q.num==null?(Array.isArray(q.a)?q.a.length:1):1;QM.sel=need>1?(QM.sel.includes(i)?QM.sel.filter(x=>x!==i):[...QM.sel,i].slice(-need)):[i];qmRender()});
+  const go=el.querySelector("#qm-go");if(go)go.onclick=()=>{const n=el.querySelector("#qm-num");if(n)QM.ans=n.value;if(!QM.ans&&!QM.sel.length)return;QM.done=true;qmRender()};
+}
+async function openPastQ(src){Object.assign(QM,{open:true,q:null,src,sel:[],done:false,ans:""});qmRender();QM.q=await pastQ(src);if(QM.open&&QM.src===src){if(!QM.q)QM.src=src;qmRender()}}
 function bindSong(){
+  document.querySelectorAll("[data-q]").forEach(b=>b.onclick=e=>{e.stopPropagation();openPastQ(b.dataset.q)});
   const q=s=>document.querySelectorAll(s),on=(id,f,ev)=>{const e=document.getElementById(id);if(e)e.addEventListener(ev||"click",f)};
   q("[data-subj]").forEach(b=>b.onclick=()=>{const k=b.dataset.subj;SG.subjs=SG.subjs[0]===k?[]:[k];render()});
   q("[data-level]").forEach(b=>b.onclick=async()=>{SG.level=b.dataset.level;SG.err="";const keep=SG.song&&SG.song.seed;newSong(autoLyrics());if(keep)SG.song.seed=keep;if(P.on)play();render()});
@@ -1775,7 +1802,7 @@ on("s-voice",e=>{SG.voice=e.target.value},"change");on("s-singer",e=>{SG.singer=
 }
 (async()=>{
   newSong(autoLyrics());applyAuto();
-  loadClipManifest().then(m=>{if(m){preloadClips();if(view==="song")render()}});loadRapGen();
+  loadClipManifest().then(m=>{if(m){preloadClips();if(view==="song")render()}});loadRapGen().then(()=>{if(!P.on&&RAPGEN&&RAPGEN._hot){newSong(autoLyrics());render()}});
   try{preload()}catch(e){}
   const use=window.claude&&window.claude.use;
   if(use){const [t,s,d]=await Promise.all([use("tts").catch(()=>null),use("sample").catch(()=>null),use("downloads").catch(()=>null)]);caps.tts=t;caps.sample=s;caps.downloads=d;if(view==="song")render()}
