@@ -6,7 +6,24 @@
 "use strict";
 
 const D = window.GEPPOU_DATA;
-pdfjsLib.GlobalWorkerOptions.workerSrc = "lib/pdf.worker.min.js";
+// 大きなライブラリは起動を遅くするので、使うときに読み込む（グラフの Plotly だけは起動と並行して読み始める）
+const LIB_SRC = { plotly: ["lib/plotly.min.js", "Plotly"], xlsx: ["lib/xlsx.full.min.js", "XLSX"], pdf: ["lib/pdf.min.js", "pdfjsLib"], h2c: ["lib/html2canvas.min.js", "html2canvas"] };
+const LIB_LOADING = {};
+function needLib(name) {
+  const [src, glob] = LIB_SRC[name];
+  if (window[glob]) return Promise.resolve(window[glob]);
+  return (LIB_LOADING[name] ||= new Promise((ok, ng) => {
+    const sc = document.createElement("script");
+    sc.src = src; sc.async = true;
+    sc.onload = () => {
+      if (name === "pdf") pdfjsLib.GlobalWorkerOptions.workerSrc = "lib/pdf.worker.min.js";
+      ok(window[glob]);
+    };
+    sc.onerror = () => { delete LIB_LOADING[name]; ng(new Error(src + " を読み込めませんでした")); };
+    document.head.appendChild(sc);
+  }));
+}
+needLib("plotly").catch(() => {});
 
 // ======================================================================= 公館マスタ
 
@@ -456,7 +473,9 @@ function reportIndex() {
   const n = Object.keys(state.reports).length;
   if (REP_INDEX && REP_INDEX.src === state.reports && REP_INDEX.n === n) return REP_INDEX;
   dropNameFragments();
-  const all = Object.values(state.reports).sort((a, b) => REGIONS.indexOf(a.region) - REGIONS.indexOf(b.region) || jaCmp(a.post, b.post));
+  // 公館名の50音順は、公館ごとに1回だけ比べて順位にしてから並べる（月報1万件を名前で比べると遅い）
+  const vals = Object.values(state.reports), rank = new Map([...new Set(vals.map((r) => r.post))].sort(jaCmp).map((p, i) => [p, i]));
+  const all = vals.sort((a, b) => REGIONS.indexOf(a.region) - REGIONS.indexOf(b.region) || rank.get(a.post) - rank.get(b.post));
   const byMonth = new Map();
   for (const r of all) { if (!byMonth.has(r.month)) byMonth.set(r.month, []); byMonth.get(r.month).push(r); }
   return (REP_INDEX = { src: state.reports, n, all, byMonth });
@@ -688,6 +707,7 @@ function askPassword(msg, opt = {}) {
   return p;
 }
 async function openPdf(buf, key = null) {
+  await needLib("pdf");
   const worker = pdfWorker();
   const first = savedPass();
   // 同じファイルを2回開くとき（配置表かどうかの判定 → 月報の読み取り）、キャンセルしたファイルは聞き直さない
@@ -983,7 +1003,12 @@ function parseKou(text) {
 const NAME_FRAGMENT = /^(血症|症|炎|病|症候群|障害|感染症|疾患|性|痛)$/;
 // 表の折り返しで病名の途中から始まったもの（「の皮膚炎」「に分類されないもの」「格及び行動の障害」「…>検査」など）も切れ端
 const NAME_PIECE = /^(いもの$|の(?!う<)|を|に|は|が|で|と|び(?!まん)|る|及び|又は|並びに|他に分類されないもの$|学的に|的又は|格及び|するその他|挫及び|所感染|染症|類され|障害,他|炎及び関連|路のその他|嚢>胞|<嚢>胞|TOO-)|^[^<]*>検査|^(その)?他の障害$/;
-const isNameFragment = (name) => { const t = nfkc(String(name || "")).replace(/\s/g, ""); return !t || NAME_FRAGMENT.test(t) || NAME_PIECE.test(t); };
+const FRAG_CACHE = new Map();
+const isNameFragment = (name) => {
+  let f = FRAG_CACHE.get(name);
+  if (f === undefined) { const t = nfkc(String(name || "")).replace(/\s/g, ""); f = !t || NAME_FRAGMENT.test(t) || NAME_PIECE.test(t); FRAG_CACHE.set(name, f); }
+  return f;
+};
 // 乙表の病名の前後に付いたごみ（表の罫線「|」、ICDコード「L00-」「EO0」、行頭の記号・番号、表の注記や分類の見出し）を取り除く
 const NAME_FIX = [[/^(?:経過観察)?<?フォローアップ>検査$|^ローアップ>検査$|^察<フォローアップ>検査$/, "治療後の経過観察<フォローアップ>検査"], [/^ク?リーニング検査$/, "特殊スクリーニング検査"]];
 const CLEAN_NAME_CACHE = new Map();
@@ -2014,6 +2039,7 @@ async function parseRoster(file) {
     const [, pages] = await readPages(file);
     return parseRosterText(pages.map((p) => p.text).join("\n"));
   }
+  await needLib("xlsx");
   const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: "array", cellDates: true });
   const sname = wb.SheetNames.find((s) => s.includes("配置")) || wb.SheetNames[0];
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[sname], { header: 1, defval: "" });
@@ -2931,7 +2957,14 @@ function blend(hex, w = 0.45) {
 }
 const EVENT_STYLE = { "感染症": ["cross", "#B00020"], "気象・災害": ["square", "#E67E22"], "治安・社会": ["triangle-up", "#5D4037"], "邦人保護": ["diamond", "#1565C0"] };
 
-function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+// 色の変数は描くたびに getComputedStyle を呼ぶと遅い（起動時に何百回も呼ぶ）ので、明るい・暗い表示ごとに覚えておく
+const CSS_CACHE = new Map(), DARK_MQ = matchMedia("(prefers-color-scheme: dark)");
+function css(v) {
+  const k = (DARK_MQ.matches ? "d" : "l") + (document.documentElement.dataset.theme || "") + v;
+  let c = CSS_CACHE.get(k);
+  if (c === undefined) { c = getComputedStyle(document.documentElement).getPropertyValue(v).trim(); if (c) CSS_CACHE.set(k, c); }
+  return c;
+}
 
 // 地図は Plotly の geo（地球儀＝orthographic／平面＝natural earth）で描く。
 // 陸地・国境の下地は lib/topojson/ に同梱したデータを使い、外部CDNには取りに行かない。
@@ -3070,7 +3103,7 @@ function drawMap(id, traces, height = 480, { highlight = false } = {}) {
       marker: { size: 54, color: "rgba(255,193,7,0.18)", line: { color: "#f59e0b", width: 3 } } });
     el._hlIdx = data.length - 1;
   }
-  return Plotly.react(el, data, mapLayout(height), MAP_CONFIG).then(() => {
+  return needLib("plotly").then(() => Plotly.react(el, data, mapLayout(height), MAP_CONFIG)).then(() => {
     markPulse(el);
     el._labelDetail = undefined;
     updateLabelDetail(el);
@@ -3731,7 +3764,7 @@ function plot(el, traces, layout, config = {}) {
   if (mt) layout = Object.assign({}, layout, { xaxis: Object.assign({}, mt, (layout && layout.xaxis) || {}) });
   traces = topStack(traces, layout);
   // グラフの上の道具（拡大・保存など）は出さない（題名に重なるため。Webデザイナーの指摘 #8）
-  const draw = () => { if (node) node.style.minHeight = ""; return Plotly.newPlot(node || el, traces, Object.assign(base, layout), Object.assign({ responsive: true, displaylogo: false, displayModeBar: false }, config)); };
+  const draw = () => needLib("plotly").then(() => { if (node) node.style.minHeight = ""; return Plotly.newPlot(node || el, traces, Object.assign(base, layout), Object.assign({ responsive: true, displaylogo: false, displayModeBar: false }, config)); });
   if (!lazyPlotOn || !node || !node.isConnected) return draw();
   if (!lazyPlotObs || node.getBoundingClientRect().top < innerHeight + 200) {
     const gen = plotGen;
@@ -4602,7 +4635,7 @@ function render() {
   if (lapse) lapse.playing = false;
   closePostCard(true);
   // グラフの片付けは少し後で行う（描いている途中で片付けると、グラフ部品の中でエラーになるため）
-  if (Plotly.purge) { const old = [...document.querySelectorAll(".js-plotly-plot")]; setTimeout(() => old.forEach((el) => { try { Plotly.purge(el); } catch {} }), 2500); }
+  if (window.Plotly) { const old = [...document.querySelectorAll(".js-plotly-plot")]; setTimeout(() => old.forEach((el) => { try { Plotly.purge(el); } catch {} }), 2500); }
   ({ import: pageImport, dashboard: pageDashboard, stats: pageStats, map: pageMap, summary: pageSummary, junkai: pageJunkai,
     transfer: pageTransfer, trend: pageTrend, report: pageReport, ai: pageAI, settings: pageSettings,
     evac: () => pageCases("evac"), hogo: () => pageCases("hogo") })[page]();
@@ -5834,7 +5867,7 @@ function mountFreeStats() {
     const { facts, ms } = fsFacts(o, m);
     const scopeTxt = `${reportLabel(m, o.span)}・${regionsLabel(o.regions, o.posts)}・月報${facts.length}件`;
     const el = $c("#fsPlot"), st = $c("#fsStats");
-    Plotly.purge(el);
+    if (window.Plotly) Plotly.purge(el);
     if (!facts.length) { $c("#fsMsg").textContent = `対象：${scopeTxt}　選んだ期間・対象の月報がありません。`; el.innerHTML = ""; st.innerHTML = ""; last = null; return; }
     // 分け方の組み合わせの調整（分類・病名・区分は同時に1つだけ）
     let x = o.x, color = o.color === o.x ? "" : o.color;
@@ -8305,6 +8338,7 @@ function pageSummary() {
   };
   $("#aisXlsx").onclick = async () => {
     const texts = [...Array(nParts()).keys()].map((i) => taOf(i).value);
+    await needLib("xlsx");
     const { t, id } = await stampAiText(texts.join("\n\n"), "Excel書き出し", { month: m, scope: `公館別サマリー（${$("#sreg").value || "全地域"}）`, period: "今月" });
     const head = (texts[0].split(/^## 公館データ\s*$/m)[0] || "").trim();
     const rows = [];
@@ -9313,6 +9347,7 @@ async function figUrl(traces, layout, width, height, config = {}) {
   div.style.cssText = `position:fixed;left:-10000px;top:0;width:${width}px;height:${height}px`;
   document.body.appendChild(div);
   const lay = Object.assign({ width, height, paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff", font: { color: "#1c2430", size: 13 } }, layout);
+  await needLib("plotly");
   await Plotly.newPlot(div, traces, lay, Object.assign({ staticPlot: true }, config));
   const url = await Plotly.toImage(div, { format: "png", width, height, scale: 2 });
   Plotly.purge(div); div.remove();
@@ -9435,6 +9470,7 @@ async function renderPages(pages, host, progress, budget = Infinity, start = 0) 
     solo.appendChild(pg);
     let cv;
     try {
+      await needLib("h2c");
       cv = await html2canvas(pg, {
         scale: S, backgroundColor: "#ffffff", logging: false, useCORS: false,
         ignoreElements: (el) => el.parentElement === document.body && el !== solo,
@@ -10118,8 +10154,8 @@ function keyPointBlocks(ms) {
   out.push(P("※流行は丙表の記載から、病名は乙表から自動で数えたもの。AIの回答（参考）はこのレポートの後ろの章にあります。", "rp-note"));
   return out;
 }
-const REPORT_SECTIONS = [["overview", "全体概況"], ["map", "世界地図（疾病分布）"], ["visits", "受診者数統計（甲表）"], ["diseases", "疾病分類統計（乙表）"], ["stats", "統計分析"], 
-  ["junkai", "巡回健診・医務官の異動"], ["evac", "緊急移送"], ["hogo", "邦人援護"], ["submit", "月報の提出・記載状況"], ["offrate", "医務官ごとの提出率"], ["aisum", "AIによる概況（参考・未検証）"], ["ai", "AI分析の結果（参考・未検証）"], ["summary", "公館別サマリー"]];
+const REPORT_SECTIONS = [["aisum", "AIによる概況（参考・未検証）"], ["overview", "全体概況"], ["map", "世界地図（疾病分布）"], ["visits", "受診者数統計（甲表）"], ["diseases", "疾病分類統計（乙表）"], ["stats", "統計分析"], 
+  ["junkai", "巡回健診・医務官の異動"], ["evac", "緊急移送"], ["hogo", "邦人援護"], ["submit", "月報の提出・記載状況"], ["offrate", "医務官ごとの提出率"], ["ai", "AI分析の結果（参考・未検証）"], ["summary", "公館別サマリー"]];
 // 以前の「緊急移送・邦人対応」（cases）は、緊急移送と邦人援護の2つの章に分けた
 const secsCompat = (xs) => [...xs].flatMap((k) => (k === "cases" ? ["evac", "hogo"] : [k]));
 // 提出状況・記載状況の章（1か月：提出率と未提出の公館・記載の足りない月報。期間：月ごとの提出率と、未提出の多い公館）
@@ -10257,6 +10293,7 @@ async function periodBlocks(m, span, sections, head) {
   ch.push(BREAK);
 
   const tot = sum(repAll, (r) => r.total), ptot = sum(prevAll, (r) => r.total);
+  if (on("aisum")) { sec("aisum"); ch.push(P("※この章はAI（MOFA GaiXer／政府AI源内）の回答をそのまま載せた参考です。数字・事実はこのレポートの後の章（アプリの集計）で確かめてください。", "rp-note")); for (const nt of aiSumNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); ch.push(BREAK); }
   if (on("overview")) {
     sec("overview");
     const perMonth = ms.map((mm) => ({ mm, n: reportsOf(mm).length, t: sum(reportsOf(mm), (r) => r.total) }));
@@ -10386,7 +10423,6 @@ async function periodBlocks(m, span, sections, head) {
   if (on("offrate")) { sec("offrate"); (await submitBlocks(ms, m, "officers")).forEach((b) => ch.push(b)); }
   // AIの回答は、データの章のあとに「参考（未検証）」として置く（アプリで確かめた数字と区別するため）
   if (on("aisum") || on("ai")) {
-    if (on("aisum")) { ch.push(BREAK); sec("aisum"); ch.push(P("※この章はAI（MOFA GaiXer／政府AI源内）の回答をそのまま載せた参考です。数字・事実はこのレポートの前の章（アプリの集計）で確かめてください。", "rp-note")); for (const nt of aiSumNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); }
     if (on("ai")) { ch.push(BREAK); sec("ai"); ch.push(P("※AIの回答をそのまま載せた参考です。数字・事実はアプリの集計で確かめてください。", "rp-note")); for (const nt of aiNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); }
   }
   if (on("summary")) {
@@ -10469,6 +10505,7 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
   for (const s of secs) { const e = rp.el("div", "rp-toc", `<span>${esc(s)}</span><span class="dots"></span><span class="pg"></span>`); e.dataset.toc = s; ch.push(e); }
   ch.push(BREAK);
 
+  if (on("aisum")) { sec("aisum"); ch.push(P("※この章はAI（MOFA GaiXer／政府AI源内）の回答をそのまま載せた参考です。数字・事実はこのレポートの後の章（アプリの集計）で確かめてください。", "rp-note")); for (const nt of aiSumNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); ch.push(BREAK); }
   if (on("overview")) {
     sec("overview");
     overviewBullets(m).forEach((b) => ch.push(LI(b)));
@@ -10593,7 +10630,6 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
   if (on("offrate")) { sec("offrate"); (await submitBlocks([m], m, "officers")).forEach((b) => ch.push(b)); }
   // AIの回答は、データの章のあとに「参考（未検証）」として置く（アプリで確かめた数字と区別するため）
   if (on("aisum") || on("ai")) {
-    if (on("aisum")) { ch.push(BREAK); sec("aisum"); ch.push(P("※この章はAI（MOFA GaiXer／政府AI源内）の回答をそのまま載せた参考です。数字・事実はこのレポートの前の章（アプリの集計）で確かめてください。", "rp-note")); for (const nt of aiSumNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); }
     if (on("ai")) { ch.push(BREAK); sec("ai"); ch.push(P("※AIの回答をそのまま載せた参考です。数字・事実はアプリの集計で確かめてください。", "rp-note")); for (const nt of aiNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); }
   }
   if (on("summary")) {
@@ -11652,6 +11688,7 @@ function pageAI() {
     toast(`CSV（管理番号 ${id}）を保存しました。GaiXer／源内に添付して「このファイルの依頼のとおりに分析してください」と送ってください`);
   };
   $("#aiXlsx").onclick = async () => {
+    await needLib("xlsx");
     const { t, id } = await stamp("Excel保存");
     XLSX.writeFile(aiTextWorkbook(t), `AI分析用_医務官月報集計_${endM().replace("-", "")}_${id}.xlsx`);
     toast(`Excel（管理番号 ${id}）を保存しました。GaiXer／源内に添付して「依頼と本文のシートのとおりに分析してください」と送ってください`);
