@@ -1952,7 +1952,7 @@ def t_daily_cardio(app):
     ok(r["cvd"] and r["cvdHit"], "心血管・脳血管疾患の群")
 
 
-@test("PDFレポート：サマリーのタブで全公館の5行サマリーからAIの概況を作り、PDFに入れる（AIの回答はデータの章のあとに参考として。5行サマリーは最後）")
+@test("PDFレポート：サマリーのタブで全公館の5行サマリーからAIの概況を作り、PDFに入れる（AIの概況はいちばん初めの章。AI分析の結果はデータの章のあと。5行サマリーは最後）")
 def t_ai_overview(app):
     app.tab("summary")
     app.page.click("#ovCard summary")
@@ -1981,10 +1981,10 @@ def t_ai_overview(app):
         state.aiNotes = [...keep, { id: 'NA', at: new Date().toISOString(), month: '2026-08', title: 'ふつうのAI分析', scope: '全世界', text: 'AIの分析（途中）' }];
         try { return (await reportBlocks('2026-08', new Set(['aisum', 'overview', 'ai', 'visits', 'summary']), { label: reportLabel('2026-08'), scope: '全世界', aiNotes: [ov.id, 'NA'] })).map(e => e.textContent).join('\\n'); }
         finally { state.aiNotes = keep.filter(x => x.kind !== 'overview'); } }""")
-    ok("1. 全体概況" in t and "3. AIによる概況（参考・未検証）" in t and "4. AI分析の結果（参考・未検証）" in t, "章の番号: " + t[:300])
+    ok("1. AIによる概況（参考・未検証）" in t and "2. 全体概況" in t and "4. AI分析の結果（参考・未検証）" in t, "章の番号: " + t[:300])
     ok(t.index("要旨") < t.index("目次"), "要旨が目次の前にない")
-    p1 = t.index("1. 全体概況", t.index("目次") + 40); p2 = t.find("テストの概況（先頭）", p1); p3 = t.find("AIの分析（途中）", p2); p4 = t.find("公館別 5行サマリー", p3)
-    ok(p1 < p2 < p3 < p4 and min(p2, p3, p4) > 0, f"データの章 → AIの概況（参考）→ AI分析（参考）→ 5行サマリー の順: {[p1, p2, p3, p4]}")
+    p1 = t.index("テストの概況（先頭）", t.index("目次") + 40); p2 = t.find("2. 全体概況", p1); p3 = t.find("AIの分析（途中）", p2); p4 = t.find("公館別 5行サマリー", p3)
+    ok(p1 < p2 < p3 < p4 and min(p2, p3, p4) > 0, f"AIの概況（参考）→ データの章 → AI分析（参考）→ 5行サマリー の順: {[p1, p2, p3, p4]}")
 
 
 @test("サマリー：表示中の公館のサマリーを、まとめて保存できる")
