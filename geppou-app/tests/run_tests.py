@@ -1960,13 +1960,15 @@ def t_ai_overview(app):
     txt = app.page.input_value("#ovText")
     ok("公館別5行サマリー（全公館）" in txt and "全体の概況をまとめてください" in txt, "概況用の文章: " + txt[:300])
     # 依頼文：役割・参照資料・手順1〜4・出力1〜7・正確性のルール・書いてはいけないもの
-    for w in ["# 役割", "# 参照資料", "手順1：対象と配置の確定", "手順3：異動の確認", "1. 総括（10〜20行）", "WHO、世界銀行", "2. 受診動向", "5. 巡回健診", "6. 医務官の配置と異動", "7. 要確認事項の一覧",
+    for w in ["# 役割", "# 参照資料", "手順1：対象と配置の確定", "手順3：異動の確認", "1. 総括（10〜20行）", "WHO、世界銀行", "PubMed", "月報のデータとは区別して書くこと",
               "どの資料のどの版で確認したか", "〇〇医務官（国名または都市名）", "対象：2026年"]:
         ok(w in txt, f"概況の依頼文に「{w}」がない")
     # 資料：配置・巡回・異動の照合（呼称は「〇〇医務官（国名）」）、月報と配置表の医務官名の違い、受診者数の比較、集計
     for w in ["配置・巡回・異動の照合（配置表から", "巡回健診（今月）", "医務官の交代", "月報と配置表で医務官名が違う公館", "受診者数の比較", "前年同月", "中央値", "# 集計"]:
         ok(w in txt, f"概況の資料に「{w}」がない")
-    ok("提言" not in txt.split("# 出力形式")[1].split("# 正確性")[0], "出力形式に提言が残っている")
+    fmt = txt.split("# 出力形式")[1].split("# 正確性")[0]
+    ok("提言" not in fmt, "出力形式に提言が残っている")
+    ok("2. 受診動向" not in fmt and "7. 要確認事項" not in fmt and fmt.strip().endswith("全体の概況をまとめてください。"), "出力形式は総括だけ（12-01 の変更）: " + fmt)
     names = {o for _, o, *_ in fixtures.REPORTS.values()}
     # 医務官は「名字医務官」で載せる（フルネームは載せない）
     ok(not any(nm in txt or nm.replace(" ", "") in txt for nm in names if " " in nm), "概況用の文章に医務官のフルネームが入っている")
@@ -2598,15 +2600,19 @@ def t_simplify(browser, base):
         tb = app.js("""(() => { const b = document.querySelector('#tabs button[data-page="evac"]'); const l = b.querySelector('.tlab');
             return { w: Math.round(l.getBoundingClientRect().width), tip: b.dataset.tip, aria: b.getAttribute('aria-label'), title: b.getAttribute('title'), op: getComputedStyle(b, '::after').opacity, art: !!b.querySelector('.tart svg') }; })()""")
         ok(tb["art"] and "緊急移送" in tb["tip"], f"タブの絵（色のタイル）・吹き出しの名前（ページを移っても元の名前）: {tb}")
-        ok(tb["w"] <= 1 and "緊急移送・邦人対応" in tb["tip"] and "館員" in tb["tip"] and "緊急移送・邦人対応" in tb["aria"] and not tb["title"] and tb["op"] == "0", f"タブの名前が出ている・吹き出しの用意がない: {tb}")
+        # 横長のタブ（12-01）：絵＋短い名前を見せ、画面の横幅いっぱいに並べる。読み上げは正式な名前
+        ok(tb["w"] > 20 and "緊急移送・邦人対応" in tb["aria"] and not tb["title"], f"タブの名前が見えない・読み上げの名前がない: {tb}")
+        tw = app.js("(() => { const t = document.querySelector('#tabs').getBoundingClientRect(), tp = document.querySelector('.topbar').getBoundingClientRect(); return [t.width, tp.width]; })()")
+        ok(tw[0] > tw[1] * 0.8, f"タブが横幅いっぱいに並んでいない: {tw}")
         app.page.hover('#tabs button[data-page="junkai"]'); app.page.wait_for_timeout(600)
         tip = app.js("""(() => { const b = document.querySelector('#tabs button[data-page="junkai"]'); const s = getComputedStyle(b, '::after');
             const sub = document.querySelector('main > .subnav').getBoundingClientRect(), br = b.getBoundingClientRect();
             return { op: s.opacity, tipBottom: br.top + parseFloat(s.top) + parseFloat(s.height), activeTip: getComputedStyle(document.querySelector('#tabs button.active'), '::after').display, subTop: sub.top, btnTop: br.top }; })()""")
-        ok(tip["op"] == "1" and tip["tipBottom"] <= tip["subTop"] and tip["activeTip"] == "none", f"吹き出し（中の切り替えにかぶらない・選んでいるタブには出さない）: {tip}")
-        # 上の帯は1本（アプリの絵・タブ・バックアップ・対象月）で、高さ 70px 以下
+        # 名前が見えているので吹き出しは出さない（中の切り替えにもかぶらない）
+        ok(tip["activeTip"] == "none" and getattr(__import__("math"), "isnan")(tip["tipBottom"]) or tip["tipBottom"] <= tip["subTop"], f"吹き出し: {tip}")
+        # 上の帯（アプリの絵・バックアップ・対象月）と、その下の横長のタブの1行。合わせて 110px 以下
         hb = app.js("[Math.round(document.querySelector('.topbar').getBoundingClientRect().height), !!document.querySelector('.topbar #tabs')]")
-        ok(hb[0] <= 70 and hb[1], f"上の帯が1本になっていない: {hb}")
+        ok(hb[0] <= 110 and hb[1], f"上の帯が高すぎる・タブが帯の中にない: {hb}")
         # 相談・面談：病名ではないもの（高ストレス者面談など）は保健サービス、病名の相談は病名の分類。オスグッド病は筋骨格
         eq(app.js("['高ストレス者面談', '長時間労働面談', '復職面談', 'うつ病相談', 'オスグッド病'].map(n => shortCat(classify(n)))"),
            ["検診・予防接種等(Z)", "検診・予防接種等(Z)", "検診・予防接種等(Z)", "精神・行動", "筋骨格"], "相談・面談・オスグッド病の分類")

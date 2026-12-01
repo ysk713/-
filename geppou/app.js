@@ -4420,7 +4420,7 @@ const TAB_ART = {
 };
 const tabArt = (k) => { const a = TAB_ART[k]; if (!a) return ico(TAB_ICON[k] || k);
   return `<span class="tart" style="--t1:${a[0]};--t2:${a[1]}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${a[2]}</svg></span>`; };   // まとめたタブの絵（邦人保護＝盾、医務官＝人）
-const TAB_SHORT = { ai: "AI分析", transfer: "異動", report: "レポート作成", junkai: "医務官", evac: "緊急移送・邦人対応", stats: "統計" };
+const TAB_SHORT = { ai: "AI分析", transfer: "異動", report: "レポート", junkai: "医務官", evac: "緊急移送", stats: "統計", dashboard: "ダッシュボード", summary: "サマリー", map: "世界地図", import: "取り込み", settings: "設定" };
 // タブをまとめる（簡素化）：まとめたタブの中は、上の切り替えで行き来する
 const TAB_GROUPS = { evac: ["evac", "hogo"], junkai: ["junkai", "transfer"], stats: ["stats", "trend"], report: ["report", "ai"] };
 const SUB_LABEL = { evac: "緊急移送", hogo: "邦人対応", junkai: "巡回健診", transfer: "医務官の異動", stats: "集計・分析", trend: "推移", report: "レポート", ai: "AI分析（匿名）" };
@@ -8078,7 +8078,7 @@ function pageSummary() {
       <label class="row"><input type="checkbox" id="ovOk"> 内容を確認し、個人が特定される記載がないことを確かめた</label>
       <div class="row" id="ovGoRow">${AI_SITES.map(([k, name]) => `<button class="primary" data-ov-go="${k}" data-ovi="0" disabled>② コピーして ${name} を開く</button>`).join("")}</div>
       <h4 style="margin:12px 0 4px">③ AIの回答（概況）を貼り付けて保存</h4>
-      <textarea id="ovAnswer" rows="8" placeholder="1. 総括&#10;2. 受診動向&#10;…"></textarea>
+      <textarea id="ovAnswer" rows="8" placeholder="1. 総括&#10;…"></textarea>
       <div class="row"><button class="primary" id="ovSave" disabled>③ 概況として保存</button><span class="muted" id="ovSt"></span></div>
       <div id="ovSaved"></div>
     </details>
@@ -10682,12 +10682,7 @@ const sum5Text = (label) => `# 依頼：医務官月報の概況（対象：${la
 # 出力形式
 1. 総括（10〜20行）：期間全体で最も重要な点。
    インターネットから世界の政治経済・地政学の動向も盛り込み、それが与える健康への問題にも言及する。インターネットから情報を拾う場合は必ず出典（機関名・資料名・時期）を明記し、WHO、世界銀行、国連機関、CDC、PubMed など公的で信頼のおけるリソースを参照すること。月報のデータとは区別して書くこと。
-2. 受診動向（数値と比較）
-3. 疾病の動向・感染症の流行
-4. 緊急移送・邦人援護の概要（件数・地域・主な理由）
-5. 巡回健診（巡回元→巡回先、確認済／未確認）
-6. 医務官の配置と異動（対象の月の分だけ。交代一覧：公館・時期・前任→後任・前任地）
-7. 要確認事項の一覧（配置・巡回・異動で断定できなかったもの）
+
 全体の概況をまとめてください。
 
 # 正確性のルール
