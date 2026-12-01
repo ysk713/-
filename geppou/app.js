@@ -8097,14 +8097,14 @@ function pageSummary() {
   const ovTas = () => [...document.querySelectorAll("#ovParts textarea")];
   const ovCheck = () => {
     const ts = ovTas(), total = ts.reduce((a, t) => a + t.value.length, 0);
-    $("#ovLen").textContent = total ? `${total.toLocaleString()}文字${ts.length > 1 ? `（${ts.length}つに分けて送る）` : ""}` : "";
+    $("#ovLen").textContent = total ? `${total.toLocaleString()}文字${ts.length > 1 ? `（${ts.length}つに分けて送る）` : ""}${total > 20000 && ts.length === 1 ? "　※長いため、AIが読み込めないときは上の「分けて送る」で2〜3つに分けてください" : ""}` : "";
     document.querySelectorAll("[data-ov-go]").forEach((b) => (b.disabled = !(ovTas()[Number(b.dataset.ovi)] || {}).value || !$("#ovOk").checked));
     $("#ovSave").disabled = !$("#ovAnswer").value.trim();
   };
   const markOvSplit = () => document.querySelectorAll("[data-ovsplit]").forEach((b) => b.classList.toggle("on", Number(b.dataset.ovsplit) === ovSplit));
   // 分けるとき：1つ目に依頼文、途中の部は「受け取りました」とだけ答えてもらい、最後の部で概況をまとめてもらう
   const ovMakeParts = () => {
-    const body = aiText(m, new Set(["sum5"]));
+    const body = ovCompact(aiText(m, new Set(["sum5"])));
     // 集計（提出・受診者数・疾病分類・病名・丙表・災害治安・緊急移送）と、配置表から確かめた配置・異動・巡回を1部目に入れる
     const agg = aiText(m, new Set(["submit", "visits", "cats", "top", "hei", "events", "cases"])), aggBody = agg.slice(Math.max(0, agg.indexOf("## "))).replace(/^### /gm, "#### ");
     const head0 = body.slice(0, body.indexOf("### "));
@@ -10695,6 +10695,28 @@ const sum5Text = (label) => `# 依頼：医務官月報の概況（対象：${la
 - 件数が3件未満の精神疾患・妊娠に関する公館別の記述
 - 資料にない推測の人事情報`;
 // 概況の資料：配置表から確かめた配置・巡回（氏名は入れない）と、前月比・前年同月比・地域別の平均と中央値
+// 概況用の文を短くする（AIが読み込めるように）：公館別サマリーから、総括に要る行（感染症・邦人保護・治安など）だけを残す。
+// 受診者数・病名は上の「集計」と重なるので外す。医療機関・医薬品・巡回の行も外す（巡回・異動は「照合」にある）。
+// 1行は80字まで、1公館は160字まで。「特記なし」だけの公館は省く。リンク・URL は外す
+const OV_KEEP = /^(感染症|医療・感染症|邦人保護|緊急|治安|災害|公衆衛生)/;
+const OV_DROP = /^(受診者数|主な疾病|主な病名|疾病分類|医療機関|医薬品|巡回|医務官)/;
+const OV_EMPTY = /^(特記(事項)?(は)?(なし|ない|ありません)|なし|該当なし|感染症の流行に関する特記事項はない)。?$/;
+function ovCompact(text) {
+  const clip = (t, n = 80) => { t = mdPlain(t).replace(/\s+/g, " ").trim(); if (t.length <= n) return t; const c = t.slice(0, n), k = c.lastIndexOf("。"); return (k > n * 0.4 ? c.slice(0, k + 1) : c + "…"); };
+  const rank = (x) => (/^(感染症|医療・感染症|公衆衛生)/.test(x) ? 0 : /^(邦人保護|緊急)/.test(x) ? 1 : 2);
+  return text.split("\n").map((l) => {
+    const mm = l.match(/^(- [^：:]+?［[^］]*］：|- [^：:]+?：)(.*)$/);
+    if (!mm) return l;
+    const segs = mm[2].split(/\s*／\s*/).map((x) => x.trim()).filter(Boolean).filter((x) => !OV_DROP.test(x));
+    const kept = segs.map((x) => { const lab = (x.match(/^([^：:]{1,14})[：:]/) || [])[1] || ""; let body = x.slice(lab ? lab.length + 1 : 0).trim();
+      body = body.split(/(?<=。)/).filter((y) => !OV_EMPTY.test(y.trim())).join("").trim(); return body ? (lab ? `${lab}：` : "") + clip(body) : ""; }).filter(Boolean)
+      .filter((x) => OV_KEEP.test(x) || !/^[^：:]{1,14}[：:]/.test(x));
+    // 1公館は合わせて160字まで（感染症 → 邦人保護 → 治安の順に残す）
+    const out = []; let len = 0;
+    for (const x of kept.sort((p, q) => rank(p) - rank(q))) { if (len + x.length > 160) { if (!out.length) out.push(clip(x, 160)); break; } out.push(x); len += x.length + 3; }
+    return out.length ? mm[1] + out.join(" ／ ") : null;
+  }).filter((l) => l !== null).join("\n").replace("## 公館別5行サマリー（全公館）", "## 公館別5行サマリー（全公館）\n※各公館の要点（感染症・邦人保護・治安など）だけを載せています。受診者数・病名は上の集計、巡回・異動は照合を見てください。特記のない公館は省いています。");
+}
 function ovFacts(m) {
   const L = [], keys = rosterKeys(), med = (xs) => { const a = xs.slice().sort((x, y) => x - y), n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : 0; };
   const r1 = (v) => Math.round(v * 10) / 10;

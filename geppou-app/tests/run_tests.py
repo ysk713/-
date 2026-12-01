@@ -2282,6 +2282,17 @@ def t_missions_circuit(app):
     eq(app.js("[...document.querySelectorAll('#ctTable tbody tr')].filter(tr => !tr.hidden).map(tr => tr.children[1].textContent)"), ["フランス"], "別表の絞り込み")
 
 
+@test("概況用の文を短くする（AIが読み込めるように）：公館別は感染症・邦人保護・治安の要点だけ・1公館160字まで・特記なしは省く・リンクを外す")
+def t_ov_compact(app):
+    r = app.js("""ovCompact(['## 公館別5行サマリー（全公館）', '### アフリカ',
+      '- ケニア［架空医務官（ケニア）］：受診者数：30名。 ／ 主な疾病：かぜ10件。 ／ 感染症の動向：' + 'コレラが首都で増加している。[保健省](https://example.com/a) '.repeat(6) + ' ／ 医療機関：病院を視察した。 ／ 邦人保護・緊急対応：邦人1名の入院に対応した。',
+      '- タイ［架空医務官（タイ）］：受診者数：20名。 ／ 感染症の動向：特記事項なし。'].join('\\n'))""")
+    line = [l for l in r.split("\n") if l.startswith("- ケニア")][0]
+    ok("コレラが首都で増加" in line and "受診者数" not in line and "医療機関" not in line and "http" not in line and "[保健省]" not in line, "要点だけにならない: " + line)
+    ok(len(line) < 220, f"1公館が長すぎる: {len(line)}")
+    ok("- タイ" not in r, "特記なしの公館が残る")
+
+
 @test("緊急移送・邦人対応の全期間は年ごとに折りたためる（▽／▷・新しい年は開く・すべて開く／閉じる）")
 def t_cases_by_year(app):
     app.js("(casesAll = true, 0)"); app.tab("evac"); app.page.wait_for_selector("details.caseyear")
