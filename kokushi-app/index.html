@@ -559,7 +559,7 @@ try{SG.saved=JSON.parse(localStorage.getItem(SKEY))||[]}catch(e){}
 function saveSongs(){try{localStorage.setItem(SKEY,JSON.stringify(SG.saved.slice(0,30)))}catch(e){}}
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const G_=()=>GENRES[SG.genre], M_=()=>MOODS[SG.mood];
-const bpmNow=()=>SG.bpm||Math.round(G_().bpm*M_().tempo);
+const bpmNow=()=>useSing()?SING_BPM:SG.bpm||Math.round(G_().bpm*M_().tempo);
 const plain=s=>s.replace(/[【】]/g,"").replace(/→|=|＝/g,"は、").replace(/／/g,"、").replace(/↑/g,"上昇").replace(/↓/g,"低下");
 
 /* ---- 歌詞（かんたん作詞） ---- */
@@ -998,7 +998,7 @@ function bassNote(out,t,m,dur,v,wave,pluck){
   if(SG.bass!=="chip"&&playSamp(out,SG.bass,t,m,dur,v*1.1,.06))return;
   const c=A.ctx,o=osc(c,wave,mtof(m)),lp=c.createBiquadFilter(),g=c.createGain();lp.type="lowpass";lp.frequency.value=wave==="sine"?2000:750;o.connect(lp).connect(g).connect(out);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.006);if(pluck)g.gain.setTargetAtTime(v*.3,t+.01,.2);g.gain.setValueAtTime(pluck?v*.3:v,t+dur-.03);g.gain.linearRampToValueAtTime(0,t+dur);o.start(t);o.stop(t+dur+.02)}
 
-const key=()=>48+((SG.song?SG.song.seed:0)%7);
+const key=()=>useSing()?(scName()==="min"?45:48):48+((SG.song?SG.song.seed:0)%7);
 const scale=()=>SCALES[scName()];
 const sn=d=>{const s=scale();return s[((d%7)+7)%7]+12*Math.floor(d/7)};
 function chordDeg(bar){const G=G_(),p=scName()==="min"?G.min:G.maj;return p[((bar%p.length)+p.length)%p.length]}
@@ -1032,7 +1032,7 @@ const spm=()=>{const sd=60/bpmNow()/4;return Math.max(1,Math.min(3,Math.round(.2
 // フロウの行：前半・後半が隙間なく収まる最短の小節数（2・3・4小節）。2行1組は同じ長さにそろえ、韻を同じ位置に置く
 function clipBars(l){if(!useClips()||!l.clips)return 0;const bs=l.clips.map(id=>CLIP.buf[id]);if(bs.some(x=>!x))return 0;const tot=bs[0].duration+bs[1].duration+.06,bd=barSec();let n=Math.max(1,Math.round(tot/(bd*1.12)));if(tot/(n*bd*.97)>1.38)n++;return n}
 function flowBars(l){const m=morae(l),sp=m.findIndex(t=>t.split);if(sp<0)return 4;const u=fu(),ln=a=>a.reduce((x,t)=>x+(t.rest?Math.ceil(u/2):u),0),need=Math.max(ln(m.slice(0,sp)),ln(m.slice(sp+1)))+2;return need<=16?2:need<=24?3:4}
-function lineBars(i){const l=SG.song.lines[i],m=morae(l);{const cb=clipBars(l);if(cb)return cb}if(l.cp){const ls=SG.song.lines;return Math.max(...[i-1,i,i+1].filter(j=>ls[j]&&ls[j].cp===l.cp).map(j=>flowBars(ls[j])))}if(m.some(t=>t.split))return flowBars(l);const n=m.length?m.length:Math.max(5,Math.round(plain(l.text).length*.8));const need=n*spm()+4;return Math.max(2,2*Math.ceil(need/32))}
+function lineBars(i){const l=SG.song.lines[i],m=morae(l);if(useSing()){const sm=singMeta(l);if(sm)return sm[1]}{const cb=clipBars(l);if(cb)return cb}if(l.cp){const ls=SG.song.lines;return Math.max(...[i-1,i,i+1].filter(j=>ls[j]&&ls[j].cp===l.cp).map(j=>flowBars(ls[j])))}if(m.some(t=>t.split))return flowBars(l);const n=m.length?m.length:Math.max(5,Math.round(plain(l.text).length*.8));const need=n*spm()+4;return Math.max(2,2*Math.ceil(need/32))}
 function lineStart(i){let b=1;for(let j=0;j<i;j++)b+=lineBars(j);return b}
 const totalBars=()=>{if(!SG.song)return 8;let b=3;for(let j=0;j<SG.song.lines.length;j++)b+=lineBars(j);return b};
 const lineAt=b=>{if(!SG.song||b<1)return -1;let s=1;for(let j=0;j<SG.song.lines.length;j++){const n=lineBars(j);if(b<s+n)return j;s+=n}return -1};
@@ -1200,7 +1200,7 @@ async function copyXML(){
 }
 
 let P={on:false,bar:0,next:0,timer:0,raf:0,log:[],line:-2,bus:null,end:0,vinyl:null};
-const leadGain=()=>SG.melody?(SG.vocal==="sing"&&vvReady()?0:SG.vocal==="sing"&&!useClips()?.12:.18):0;
+const leadGain=()=>useSing()?0:SG.melody?(SG.vocal==="sing"&&vvReady()?0:SG.vocal==="sing"&&!useClips()?.12:.18):0;
 function makeBus(){
   const c=A.ctx,G=G_(),o=c.createGain();o.gain.value=1;
   const lp=c.createBiquadFilter();lp.type="lowpass";lp.frequency.value=G.lp||20000;o.connect(lp).connect(A.comp);
@@ -1296,7 +1296,7 @@ function tick(){
 }
 function play(from){
   if(!SG.song)return;
-  if(useClips()&&!P._waited){const ids=SG.song.lines.flatMap(l=>l.clips||[]).filter(id=>CLIP.man.clips[id]&&!CLIP.buf[id]);
+  if(useClips()&&!P._waited){const ids=SG.song.lines.flatMap(l=>{const sid=useSing()&&singId(l);return sid&&CLIP.man.clips[sid]?[sid]:l.clips||[]}).filter((id,i,x)=>CLIP.man.clips[id]&&!CLIP.buf[id]&&x.indexOf(id)===i);
     if(ids.length){unlockAudio();audio();A.ctx.resume();P._waited=true;Promise.race([Promise.all(ids.map(loadClip)),new Promise(r=>setTimeout(r,20000))]).then(()=>{play(from);P._waited=false});return}}unlockAudio();audio();A.ctx.resume();stopPlay(true);preload();preloadClips();P.paused=false;
   P.bus=makeBus();P.on=true;P.bar=Math.max(0,Math.min(totalBars()-1,from|0));P.next=A.ctx.currentTime+.15;P.log=[];P.line=-2;P.end=0;
   P.timer=setInterval(tick,40);tick();P.raf=requestAnimationFrame(frame);updateMini();syncPlayBtn();
@@ -1492,13 +1492,21 @@ function loadClip(id){
   return CLIP.loading[id];
 }
 // この曲の声が何本準備できたかを表示する
-function voiceStat(){if(!SG.song||!CLIP.man)return null;const ids=SG.song.lines.flatMap(l=>l.clips||[]).filter(id=>CLIP.man.clips[id]);return {ok:ids.filter(id=>CLIP.buf[id]).length,all:ids.length}}
+function voiceStat(){if(!SG.song||!CLIP.man)return null;const ids=SG.song.lines.flatMap(l=>{const sid=useSing()&&singId(l);return sid&&CLIP.man.clips[sid]?[sid]:l.clips||[]}).filter((id,i,a)=>CLIP.man.clips[id]&&a.indexOf(id)===i);return {ok:ids.filter(id=>CLIP.buf[id]).length,all:ids.length}}
 function updVoiceStat(){const el=document.getElementById("s-vstat");if(!el)return;const v=voiceStat();el.textContent=v?`ずんだもんの声：この曲 ${v.ok} / ${v.all} 本 準備OK${v.ok<v.all?"（読み込み中…）":""}${CLIP.lastErr&&v.ok<v.all?"　※読み込みエラー："+CLIP.lastErr:""}`:(CLIP.err?"声の一覧を読み込めませんでした（"+CLIP.err+"）":"声を準備しています…")}
-function preloadClips(){if(!CLIP.man||!SG.song)return;SG.song.lines.forEach((l,i)=>{if(l.clip)loadClip(l.clip);if(l.clips)l.clips.forEach(loadClip);const a=adlibClipId(adlibFor(l,i));if(a)loadClip(a)})}
+function preloadClips(){if(!CLIP.man||!SG.song)return;if(useSing())SG.song.lines.forEach(l=>{const id=singId(l);if(id&&CLIP.man.clips[id])loadClip(id)});SG.song.lines.forEach((l,i)=>{if(l.clip)loadClip(l.clip);if(l.clips)l.clips.forEach(loadClip);const a=adlibClipId(adlibFor(l,i));if(a)loadClip(a)})}
 const useClips=()=>!!CLIP.man&&(SG.vocal==="rap"||SG.vocal==="sing"&&!vvReady());
+// 「歌う」：あらかじめ作った ずんだもんの歌声（テンポ96・ハ長調／イ短調のメロディ）を行の頭から流す
+const SING_BPM=96;
+const useSing=()=>SG.vocal==="sing"&&!vvReady()&&!!(CLIP.man&&CLIP.man.sing);
+const singId=l=>l&&l.clips?"s"+l.clips[0].slice(0,-1):null;
+const singMeta=l=>{const id=singId(l);return id&&CLIP.man&&CLIP.man.sing&&CLIP.man.sing[id]||null};
 // 行の頭で人の声を流す。あれば true
 function scheduleClipLine(li,t){
   if(!useClips()||!P.bus)return false;const l=SG.song.lines[li];
+  if(useSing()){const sm=singMeta(l),sid=singId(l);if(sm){const b=CLIP.buf[sid];
+    if(b){const c=A.ctx,s=c.createBufferSource();s.buffer=b;s.connect(P.bus.voice);const st=t-sm[0];if(st>=c.currentTime)s.start(st);else if(c.currentTime-st<b.duration-.05)s.start(c.currentTime,c.currentTime-st);return true}
+    loadClip(sid)}}
   if(l.clips){const bs=l.clips.map(id=>CLIP.buf[id]);if(bs.some(x=>!x)){l.clips.forEach(loadClip);return false}
     // 前半・後半を続けて流し、行の終わり（韻）を小節の終わりにそろえる
     const c=A.ctx,dur=lineBars(li)*barSec(),gap=.04,tot=bs[0].duration+bs[1].duration+gap,room=dur*.97,rate=Math.max(.92,Math.min(1.4,tot/room)),len=tot/rate;
@@ -1692,7 +1700,7 @@ function songHTML(){
     <p class="note">歌詞はどのジャンルでも、国試の頻出事項を韻を踏んだラップ調で歌います（各行の前半・後半を拍に乗せ、韻の言葉が同じ位置に来ます）。</p>
     <div class="field"><span class="label">ジャンル</span><div class="opts">${optBtns("genre",Object.fromEntries(Object.entries(GENRES).map(([k,g])=>[k,g.name])),SG.genre)}</div></div>
     <div class="field"><span class="label">ムード</span><div class="opts">${optBtns("mood",Object.fromEntries(Object.entries(MOODS).map(([k,m])=>[k,m.name])),SG.mood)}</div></div>
-    <div class="field"><span class="label">ボーカル</span><div class="opts">${optBtns("vocal",VOCALS,SG.vocal)}</div>${CLIP.err&&window.KOKUSHI_IOS?`<p class="err">録音した人の声を読み込めませんでした（${esc(CLIP.err)}）。</p>`:""}<p class="note">${SG.vocal==="sing"?(vvReady()?"VOICEVOX がメロディを歌います。":(CLIP.man?"歌詞を拍に乗せて歌い、メロディは楽器が演奏します。":"声を読み込んでいます…")+(CAN_VV?"メロディそのものを歌わせるには、プレーヤーの下の「VOICEVOX が直接歌う」で歌声を作ってください（このPCで VOICEVOX を起動しておく必要があります）。":"")):(CLIP.man?"前半・後半を拍に乗せてラップします。":"声を読み込んでいます…")}${CLIP.man?" 声："+esc(CLIP.man.credit||"VOICEVOX:ずんだもん"):""}</p>${s&&(SG.vocal==="sing"||SG.vocal==="vv"||SG.vocal==="vox")&&s.lines.some(l=>!l.yomi)?'<p class="note" style="color:var(--warn)">この歌詞（問題・過去問から作ったもの）には読みがないため、歌う声は「ら」で歌います。ボーカルは「読み上げ」か「ラップ」がおすすめです。</p>':""}</div>
+    <div class="field"><span class="label">ボーカル</span><div class="opts">${optBtns("vocal",VOCALS,SG.vocal)}</div>${CLIP.err&&window.KOKUSHI_IOS?`<p class="err">録音した人の声を読み込めませんでした（${esc(CLIP.err)}）。</p>`:""}<p class="note">${SG.vocal==="sing"?(vvReady()?"VOICEVOX がメロディを歌います。":(CLIP.man?(CLIP.man.sing?"ずんだもんがメロディをつけて歌います（テンポと調は歌に合わせて決まります）。":"歌詞を拍に乗せて歌い、メロディは楽器が演奏します。"):"声を読み込んでいます…")+(CAN_VV?"メロディそのものを歌わせるには、プレーヤーの下の「VOICEVOX が直接歌う」で歌声を作ってください（このPCで VOICEVOX を起動しておく必要があります）。":"")):(CLIP.man?"前半・後半を拍に乗せてラップします。":"声を読み込んでいます…")}${CLIP.man?" 声："+esc(CLIP.man.credit||"VOICEVOX:ずんだもん"):""}</p>${s&&(SG.vocal==="sing"||SG.vocal==="vv"||SG.vocal==="vox")&&s.lines.some(l=>!l.yomi)?'<p class="note" style="color:var(--warn)">この歌詞（問題・過去問から作ったもの）には読みがないため、歌う声は「ら」で歌います。ボーカルは「読み上げ」か「ラップ」がおすすめです。</p>':""}</div>
     <div class="field"><span class="label">楽器（自動）</span><p class="note">${[CAT[SG.lead]&&CAT[SG.lead][0]+"（メロディ）",CAT[SG.comp]&&CAT[SG.comp][0]+"（伴奏）",BCAT[SG.bass]&&BCAT[SG.bass][0],SG.kit!=="none"&&KCAT[SG.kit]&&(/太鼓|808|ドラム|打ち込み/.test(KCAT[SG.kit][0])?KCAT[SG.kit][0]:"ドラム（"+KCAT[SG.kit][0]+"）")].filter(Boolean).map(esc).join("・")}・ボーカル。ジャンルに合う楽器を自動で選びます。</p></div>
     <div class="grid2">
       <div class="field" hidden><label class="label" for="s-singer">歌う声</label><select id="s-singer">${selOpts(SINGERS,SG.singer)}</select></div>
