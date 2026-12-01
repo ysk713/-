@@ -20,7 +20,7 @@ for i, j in enumerate(jobs):
       sc = Score([Note(n[1], n[2] if n[0] is not None else '', key=n[0]) for n in j['notes']])
       q = syn.create_sing_frame_audio_query(sc, TEACH)
       q.volume_scale = 1.0
-      wav = syn.frame_synthesis(q, SING)
+      wav = syn.frame_synthesis(q, j.get('sp', SING))  # sp: 声（メッセージは青山龍星〔熱血〕3081）
     except Exception as e:
       print('ERR', j['id'], e, flush=True); continue
     p = mp[:-4] + '.wav'; open(p, 'wb').write(wav)
