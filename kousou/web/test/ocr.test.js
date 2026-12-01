@@ -252,3 +252,8 @@ assert.strictEqual(O.dailyUnits("393錠分3毎食後"), "3");
 assert.ok(/更年期障害/.test(O.diseases("1. 病名 : 更年期障害およびそれに伴う血管運動神経症状\n2. 服用薬")));
 assert.ok(/本態性高血圧/.test(O.diseases("1. 病名 (慢性疾患) :\n本態性高血圧、肥満症\n2. 服用薬")));
 console.log("12/1 ocr ok");
+// 12/1（追加分）：「60μg」の μ を「OX」「7」、「250mg」を「250Ome」と読んだ。「錠。」の句点
+assert.ok(/ミニリンメルトOD錠60μg/.test(O.clean("ミニリンメルトOD錠。607g/ 錠")));
+assert.strictEqual(O.diseases("1. 病名 (慢性疾患) : 1中枢性尿崩症、電2韻病\n2. 服用薬"), "中枢性尿崩症、てんかん");
+assert.ok(/2500mg/.test(O.clean("レベチラセタム錠。250Ome/ 錠")));
+console.log("12/1b ok");

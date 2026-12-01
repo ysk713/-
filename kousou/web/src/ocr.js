@@ -18,7 +18,7 @@
       .replace(/(\d)[ \t]*[OoＯ][ \t]*n?(?=mg)/g, "$10")                         // 「5 Onmg」→「50mg」（0をOと読み違い）
       .replace(/(?<=[ァ-ヶー酸塩])[ \t]*[0O]{1,3}D(?=錠)/g, "OD")                          // 「0D錠」「0OD錠」→「OD錠」
       .replace(/カブセル/g, "カプセル")
-      .replace(/偏頭[病痛]/g, "片頭痛").replace(/[募幕暮]麻疹/g, "蕁麻疹").replace(/(気管支|小児)[^喘\s、,]?息/g, "$1喘息").replace(/慢性[膝勝滕]炎/g, "慢性膵炎").replace(/疹痛/g, "疼痛").replace(/神経暗害/g, "神経障害").replace(/未[柄槽梢]性/g, "末梢性")   // 病名のよくある読み違い
+      .replace(/偏頭[病痛]/g, "片頭痛").replace(/[募幕暮]麻疹/g, "蕁麻疹").replace(/癲癇|[電癲]\d?[韻癇]病?/g, "てんかん").replace(/(気管支|小児)[^喘\s、,]?息/g, "$1喘息").replace(/慢性[膝勝滕]炎/g, "慢性膵炎").replace(/疹痛/g, "疼痛").replace(/神経暗害/g, "神経障害").replace(/未[柄槽梢]性/g, "末梢性")   // 病名のよくある読み違い
       .replace(/([ァ-ヶー]{3,}(?:酸|塩)?)([0-9]+(?:\.[0-9]+)?)(mg|μg)(錠|OD錠|カプセル)/g, "$1$4$2$3")   // 「アレンドロン酸35mg錠」→「アレンドロン酸錠35mg」（含有量が名前と「錠」の間にある書き方）
       .replace(/([ァ-ヶー])[鐘錬鍵](?=[\s(（0-9]|$)/gm, "$1錠")                                 // 「メチコバール鐘」→「メチコバール錠」
       .replace(/(?<![\d.])(25|50|75|100|125|150|200|250|500|1000)[4ｭu][gｇ](?![a-z])/g, "$1μg")   // 「500μg」のμを4と読んだ「5004g」
@@ -37,12 +37,14 @@
       .replace(/チラー[デヂチ]+ン/g, "チラーヂン").replace(/チラーヂン[ \t]*[3$Ss8*＊]{1,3}[ \t]*[^\d\s錠]?[ \t]*(?=錠|\d)/g, "チラーヂンS")   // 「チラーデヂン 3S」「チラーヂン $ 錠」
       .replace(/(\d)[ \t]*(?:ng|ms|ma|m9)(?![a-z])/g, "$1mg").replace(/(\d)[ \t]*(?:pg|&g|μ9|ug)(?![a-z])/g, "$1μg")   // 単位の読み違い（5ng・26ms・20ma → mg、50pg・50&g → μg）
       .replace(/(錠|カプセル)[ \t]*[ー_＿][ \t]*(?=\d)/g, "$1")
+      .replace(/(\d)[O〇](?=\s*m[eg])/g, "$10")
+      .replace(/(\d)(?:[O0]?[Xx×]|7)g(?=\s*\/)/g, "$1μg")   // 「60μg/錠」の μ を「OX」「7」と読んだ（60OXg/・607g/）
       .replace(/(\d)m[es]g\b/gi, "$1mg").replace(/(\d)mng(?![a-z])/g, "$1mg").replace(/[「」『』](?=\d)/g, "").replace(/(\d)me(?![a-z])/g, "$1mg")   // 「5meg」「20mng」「19me」→ mg
       .replace(/(^|[^A-Za-z0-9.])((?=[0-9LlIoOzZsS.]*[LlIoOzZsS])(?=[0-9LlIoOzZsS.]*[0-9LlIzZsS])[0-9LlIoOzZsS.]{1,5})(?=[ \t]*mg)/g,
         (m0, pre, v) => /^[sS]$/.test(v) || v.length >= 2 ? pre + v.replace(/[LlI]/g, "1").replace(/[oO]/g, "0").replace(/[zZ]/g, "2").replace(/[sS]/g, "5") : m0)   // 「Lomg」→10mg、「zomg」→20mg、「soomg」→500mg、「smg」→5mg   // 「Lomg」→「10mg」、「zomg」→「20mg」
       .replace(/(\d)[ \t]*[昌曰][ \t]*(\d)[ \t]*回/g, "$1日$2回").replace(/(\d)[ \t]*[昌曰]分/g, "$1日分")   // 「1昌1回」→「1日1回」                                           // 「5meg」→「5mg」
       .replace(/([ァ-ヶー])[ \t]+(?=Ca錠|Ca\b)/g, "$1")                              // 「ピタバスタチン Ca錠」→「ピタバスタチンCa錠」
-      .replace(/(錠|カプセル)[ \t]*[.・,][ \t]*(?=\d)/g, "$1")                         // 「バイアスピリン錠 . 100mg」→「バイアスピリン錠100mg」                                  // 「100 _ 日分」→「100日分」
+      .replace(/(錠|カプセル)[ \t]*[.・,。][ \t]*(?=\d)/g, "$1")                         // 「バイアスピリン錠 . 100mg」→「バイアスピリン錠100mg」                                  // 「100 _ 日分」→「100日分」
       .replace(/(\d)[ \t]+(?=[^\x00-\x7F])/g, "$1")                         // 「1 回」→「1回」
       .replace(/(\d)\s+\.(?=\s)/g, "$1.")                                   // 「1 . 病名」→「1. 病名」
       .replace(/([^\x00-\x7F])[ \t]+(?=[^\x00-\x7F])/g, "$1").replace(/(\d)[ \t]+(?=\d)/g, "$1")
@@ -341,7 +343,7 @@
         const drop1 = [...d.strength].map((_, k) => d.strength.slice(0, k) + d.strength.slice(k + 1)).filter(v => real.includes(+v));   // 「260mg」→「20mg」（余分な1桁）
         const zl = d.strength.replace(/[689]/g, "0"), zero = real.includes(+zl) ? [zl] : drop1.length ? [] : [...d.strength].map((_, k) => (d.strength.slice(0, k) + d.strength.slice(k + 1)).replace(/[689]/g, "0")).filter(v => real.includes(+v));   // 0を9・6・8と読んだ（599→500、26→20、5690→500）
         const dot = d.strength.length >= 2 && !d.strength.includes(".") ? [...d.strength].slice(1).map((_, k) => d.strength.slice(0, k + 1) + "." + d.strength.slice(k + 1)).filter(v => real.includes(+v)) : [];   // 「25mg」→「2.5mg」（小数点が消えた）
-        const fix = [d.strength.slice(1), d.strength.slice(0, -1), d.strength.replace(/^0/, ""), oneOff, inside.length === 1 ? inside[0] : "", drop1.length === 1 ? drop1[0] : "", dot.length === 1 ? dot[0] : "", [...new Set(zero)].length === 1 ? zero[0] : ""].find(v => v && real.includes(+v));
+        const fix = [/0$/.test(d.strength) && real.includes(+d.strength.slice(0, -1)) ? d.strength.slice(0, -1) : "", d.strength.slice(1), d.strength.slice(0, -1), d.strength.replace(/^0/, ""), oneOff, inside.length === 1 ? inside[0] : "", drop1.length === 1 ? drop1[0] : "", dot.length === 1 ? dot[0] : "", [...new Set(zero)].length === 1 ? zero[0] : ""].find(v => v && real.includes(+v));
         if (fix) { d.name = d.name.replace(d.strength, fix); d.strength = fix; }
       }
     }
