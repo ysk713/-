@@ -167,7 +167,7 @@
   function diseases(text) {
     const lines = clean(text).split(/\n/), i = lines.findIndex(l => /病\s*名|傷病名|診断名/.test(l));
     if (i < 0) return "";
-    const SUF = /(症|病|炎|障害|害|疾患|腫|沈着|膨満|術後|低下|不全|欠乏|過多|発作|結石|潰瘍|体質|凝り|感|痛|症候群|喘息|疹|膀胱)$/;
+    const SUF = /(症|病|炎|障害|害|疾患|腫|沈着|膨満|術後|低下|不全|欠乏|過多|発作|結石|潰瘍|体質|凝り|感|痛|症候群|喘息|疹|膀胱|高血圧)$/;
     // 病名の欄の行を集める。行の終わりが病名の終わりでなければ（「高コレ」＋改行＋「ステロール血症」）次の行とつなぐ
     const rows = [lines[i].replace(/^.*?(病\s*名|傷病名|診断名)\s*([(（<〈][^)）>〉]{0,6}[)）>〉])?\s*[:：_]*/, "").trim()];
     for (let j = i + 1; j < lines.length && j <= i + 6; j++) {
@@ -179,9 +179,9 @@
       if (last && (!SUF.test(tail) || (tail.length <= 2 && head0.length <= 2)) && /^[ぁ-んァ-ヶー一-龠]/.test(v)) rows[rows.length - 1] = last + v; else rows.push(v);
     }
     const out = [];
-    for (const part of clean(rows.join("、")).split(/[、,，\/]|\(\d\)|（\d）/)) {
+    for (const part of clean(rows.join("、")).split(/[、,，\/]|\(\d\)|（\d）|および|及び|ならびに/)) {
       let w = trimJunk(part.replace(/^[\s.・|(（\[{]*\d*\s*[)）\]}.]\s*/, "").trim()); if (!w || w.length < 2) continue;
-      w = w.replace(/^.{0,12}?(を繰り返す|をくりかえす|に伴う|による)/, "");   // 「再発・再燃を繰り返す逆流性食道炎」→「逆流性食道炎」
+      w = w.replace(/^.{0,12}?(を繰り返す|をくりかえす|に伴う|による)/, "").replace(/^それに伴う/, "");   // 「再発・再燃を繰り返す逆流性食道炎」→「逆流性食道炎」
       const hit = snap(w, VOCAB.diseases);
       if (hit) { if (!out.includes(hit)) out.push(hit); }
       else if (SUF.test(w) && w.length <= 15) out.push(w.replace(/^[^ぁ-んァ-ヶ一-龠]+/, ""));   // 語彙に無い病名は、病名らしい形のときだけ
@@ -304,6 +304,7 @@
           const core = x => nf(x).replace(/(塩|OD錠|錠|カプセル).*$/, "");
           const exact = VOCAB.drugsMaster.includes(m[1]);   // 読めた名前がそのまま薬品名（ゾピクロン）なら、似た名前の薬（エスゾピクロン）がもう読めていても別の薬
           if (out.some(d => { const c = core(d.name); return c.length >= 4 && (nf(m[1]).includes(c) ? !(exact && c !== nf(m[1]) && !nf(m[1]).startsWith(c)) : (!exact && c.includes(nf(raw)))); })) continue;   // 同じ所をすでに薬として読めている（アレンドロン酸錠 → レンドルミンに直さない）
+          if (hit && nf(raw).replace(/塩.*$/, "").length - core(hit).length >= 2 && !nf(raw).includes(core(hit))) continue;   // 読めた名前より2文字以上短い別の薬（エビナステン→エビスタ）に寄せない
           if (!hit || out.some(d => core(d.name) === nf(hit) || (core(hit).length >= 5 && core(d.name).startsWith(core(hit).slice(0, 6))))) continue;
           const rest = lines[i].slice(m.index + m[0].length);
           const prn = /頓用|頓服|時頓/.test(rest), dm = daysFrom(i, m.index);
@@ -358,7 +359,7 @@
     if ((m = s.match(/(?:食後|食前|時|前|後)\s*([1-9](?:\.5)?)$/))) return m[1];   // 「1x夕食後 2T」のTが読めなかったとき
     if (/回/.test(s) && (m = s.match(/(?:食後|食前|寝前|前|後)[^\d]{0,3}([1-4])\s*[錠鍵角餅錯鐘鏡委綻旬保針理氏人貸鑑名久]\s*$/))) return m[1];   // 「1日分使用量」の列の「1錠」の錠が崩れた（1鍵・1角・1餅）
     if ((m = s.match(new RegExp(`1日\\s*([0-9.]+)\\s*${U}`)))) return m[1];
-    if ((m = s.match(new RegExp(`([0-9.]+)\\s*${U}\\s*(?:分|×)\\s*\\d`)))) return m[1];
+    if ((m = s.match(new RegExp(`([0-9.]+)\\s*${U}\\s*(?:分|×)\\s*(\\d)`)))) return (+m[1] > 20 && m[1][0] === m[2]) ? m[2] : m[1];   // 「3錠 分3」の空白を9と読んだ「393錠分3」→3
     if ((m = s.match(new RegExp(`1回\\s*([0-9.]+)\\s*${U}.*?1日\\s*([0-9])\\s*回`)))) return String(+m[1] * +m[2]);
     if ((m = s.match(new RegExp(`1回\\s*([0-9.]+)\\s*${U}\\D{0,2}([1-4])\\s*\\S?\\s*回`)))) return String(+m[1] * +m[2]);   // 「1日」が崩れたとき
     if ((m = s.match(/1[回加]\s*([1-4])\s*[^\d\s日回]\s*1\s*[日曰昌旬i]\s*([1-4])\s*回/))) return String(+m[1] * +m[2]);   // 「錠」が崩れた（1回1名1日1回、1回1綻1日2回）
@@ -539,7 +540,8 @@
       // 直前の申込みの氏名が読めていないときは、氏名の照合より並び順を信じる（このページは、その申込みの後ろにある）
       if (!after && at(g) < at(near) && !near.names.length) return near;
       if (!after && (!has(g, p.type) || at(g) > at(near))) return g;
-      const ok = !near.names.length || (p.names.length && scoreOf(p.names, near) >= 0.4) || (code(p.code) && code(p.code) === near.code);
+      const ok = !near.names.length || (p.names.length && scoreOf(p.names, near) >= 0.4) || (code(p.code) && code(p.code) === near.code)
+        || (after && p.kana && near.kana && seqSim(p.kana, near.kana) >= 0.5);   // 選んだ人の申込書が後ろにあり、直前の申込みとふりがなが近い（名前が読み崩れた同じ人の2回分の申込み）
       return ok ? near : g;
     };
     // 2回目：氏名で決まるページ
@@ -550,7 +552,7 @@
       const prevG = () => { const i = pages.indexOf(p), pf = [...pages.slice(0, i)].reverse().find(q => !isBack(q) && gid[q.key]); const g0 = pf && people.find(x => x.key === gid[pf.key]); return g0 && p.names.length && scoreOf(p.names, g0) >= 0.6 ? g0 : null; };
       const gk = kanaBest(p);
       let g = gk || (p.names.length ? (best(p.names) || prevG() || sameNameNearest(p)) : null);
-      if (g && !gk) g = nearApp(p, g);
+      if (g && (!gk || pages.findIndex(q => q.key === gk.key) > pages.indexOf(p))) g = nearApp(p, g);   // ふりがなで決めた人でも、その申込書がこのページより後ろなら、直前の申込みを確かめる
       if (gk) gk.names.push(...p.names.filter(n => n.length >= 3 && !gk.names.includes(n)));   // ふりがなで決まった書類の氏名も、その人の氏名として後の照合に使う（診断書にはふりがなが無い）
       if (g) join(p, g); else rest.push(p);
     }

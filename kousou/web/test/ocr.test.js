@@ -247,3 +247,8 @@ console.log("11/20 ok");
 assert.strictEqual(O.snap("コバシル", ["メチコバール"]), null);
 assert.strictEqual(O.snap("型娘尿病", ["2型糖尿病"]), "2型糖尿病");
 console.log("11/24 ok");
+// 12/1 の束から：「3錠 分3」の空白を9と読んだ／「〜およびそれに伴う〜」／語尾が「高血圧」
+assert.strictEqual(O.dailyUnits("393錠分3毎食後"), "3");
+assert.ok(/更年期障害/.test(O.diseases("1. 病名 : 更年期障害およびそれに伴う血管運動神経症状\n2. 服用薬")));
+assert.ok(/本態性高血圧/.test(O.diseases("1. 病名 (慢性疾患) :\n本態性高血圧、肥満症\n2. 服用薬")));
+console.log("12/1 ocr ok");

@@ -347,6 +347,16 @@
             if (sa[k] && sa[k] === sb[k] && norm(sa.doctor) === norm(sb.doctor))
               for (const [c, o] of [[ca, sb], [cb, sa]]) out[c.id].push({ sev: ERROR, item: "⑥原本流用", msg: `同じ${label}（${sa[k]}発行）が「${o.patient}」の別の申込にも使われています。` });
         }
+        // 同じ人の同じ薬の申込みが同じ束に2件（重複申込み・前回分の綴じ込み）。職員番号は1桁の読み違いまで同じとみなす
+        { const near = (x, y) => x && y && x.length === y.length && [...x].filter((ch, k) => ch !== y[k]).length <= 1;
+          const ka = normCode(sa.code), kb = normCode(sb.code);
+          if (sa.patient && sb.patient && nameSim(sa.patient, sb.patient) >= 0.8 && (ka === kb || near(ka, kb))) {
+            const key = d => { const m = this.m.find(d.corrected_name, d.name_as_written, d.generic_name); return m ? m.names[0] : norm(d.name_as_written || "").replace(/[0-9.]+(mg|μg|g)?$/, "").replace(/(錠|カプセル).*$/, ""); };
+            const A = new Map((ca.extraction.drugs || []).map(d => [key(d), d])), same = (cb.extraction.drugs || []).filter(d => key(d) && A.has(key(d)));
+            if (same.length) for (const [c, o, mine] of [[ca, sb, A], [cb, sa, null]]) out[c.id].push({ sev: CHECK, item: "重複申込み",
+              msg: `同じ人（${o.patient}）の別の申込み（申込日 ${o.apply_date || "不明"}）にも同じ薬（${same.map(d => d.name_as_written).join("・")}）があります。2回分の申込みか、前回分の書類が混ざっていないか確認してください。` });
+          }
+        }
         // 同じ人の申込みが同じ束に2件以上：連続投与の上限は合わせた日数で見る（例：ヤーズフレックス 84日＋56日＝140日）
         if (sa.code && sa.code === sb.code && sa.patient && sb.patient && nameSim(sa.patient, sb.patient) >= 0.8) {
           const tot = new Map();
