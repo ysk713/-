@@ -1877,7 +1877,7 @@ function setHeadline(node, item, onOriginal) {
 // 種類: 世界一周（東京発着・飛行機）、地域めぐり（飛行機）、国内（どの国でも。国の画面から始める）
 const TOUR_HOME = "JP";
 const TOUR_STOPS = 7;          // 立ち寄る場所の数
-const TOUR_STAY_MS = 14000;    // 1か所に滞在する時間（自動で次へ進む）
+const TOUR_STAY_MS = 30000;    // 1か所に滞在する時間（自動で次へ進む。国歌も聞けるよう約30秒）
 const TOUR_NEWS = 6;           // 1か所で見せるニュースの数（残りは「すべて見る」で開く）
 const TOUR_PER_REGION = 3;     // 世界一周で同じ地域ばかりにならないよう、1地域から選ぶ国の上限
 // 国内ツアーの出発地の呼び名（ほかの国は data/places の首都の名前を使う）

@@ -36,6 +36,31 @@ def commons_urls(filename: str) -> dict:
     return out
 
 
+# Wikidata に録音のない国は、Commons で国歌の名前（英語）や「National anthem of 国名」で探す。
+# 人の住まない地域は探さない。英国の海外領土などは英国の国歌（God Save the King）を使う
+SKIP = {"AQ", "HM", "GS", "TF", "IO", "BV", "UM"}
+SEARCH_EXTRA = {"GB": ["God Save the King", "God Save the Queen"], "CN": ["March of the Volunteers"], "ES": ["Marcha Real"],
+                "PT": ["A Portuguesa"], "UA": ["Shche ne vmerla Ukrainy"], "KP": ["Aegukka"], "HK": ["March of the Volunteers"], "MO": ["March of the Volunteers"]}
+UK_TERRITORIES = {"AI", "BM", "FK", "GG", "JE", "KY", "MS", "PN", "SH", "TC", "VG", "IM", "GI"}
+
+
+def commons_search(q: str) -> list[str]:
+    url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(
+        {"action": "query", "list": "search", "srnamespace": 6, "srlimit": 15, "format": "json", "srsearch": f"{q} filemime:audio"})
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    for attempt in range(6):
+        try:
+            data = json.loads(urllib.request.urlopen(req, timeout=60).read())
+            time.sleep(3)   # Commons に負担をかけないよう、ゆっくり探す
+            return [x["title"].split(":", 1)[1] for x in data.get("query", {}).get("search", [])]
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or attempt == 5:
+                print(f"  Commons を探せませんでした（{q}）: {e}", file=sys.stderr)
+                return []
+            time.sleep(70)
+    return []
+
+
 def score(filename: str) -> int:
     """演奏だけ（歌なし）・軍楽隊の録音を先に選ぶ"""
     f = filename.lower()
@@ -63,13 +88,35 @@ def main() -> None:
         o["en"] = o["en"] or r.get("en", {}).get("value", "")
         if "audio" in r:
             o["files"].add(urllib.parse.unquote(r["audio"]["value"].rsplit("/", 1)[1]))
+    countries = {c["a2"]: c for c in json.loads((ROOT / "data/countries.json").read_text(encoding="utf-8"))}
     out = {}
-    for a2, o in sorted(by.items()):
-        files = sorted(o["files"], key=lambda f: -score(f))
-        files = [f for f in files if not f.lower().endswith((".mid", ".midi"))]
+    missing = []
+    for a2 in sorted(set(by) | set(countries)):
+        if a2 in SKIP or a2 not in countries:
+            continue
+        o = by.get(a2, {"ja": "", "en": "", "files": set()})
+        files = [f for f in sorted(o["files"], key=lambda f: -score(f)) if not f.lower().endswith((".mid", ".midi"))]
+        if not files and a2 not in UK_TERRITORIES:
+            # Commons で探す（国歌の名前 → 「National anthem of 国名」の順）
+            names = SEARCH_EXTRA.get(a2, []) + ([o["en"]] if o["en"] else []) + [f"National anthem of {countries[a2]['en']}"]
+            for q in names:
+                hits = [f for f in commons_search(q) if not f.lower().endswith((".mid", ".midi"))]
+                key = q.lower().replace("national anthem of ", "")
+                hits = [f for f in hits if key.split()[0] in f.lower() or countries[a2]["en"].lower().split()[0] in f.lower()]
+                if hits:
+                    files = sorted(hits, key=lambda f: -score(f))
+                    break
         if not files:
+            missing.append(a2)
             continue
         out[a2] = {"ja": o["ja"] or o["en"], "en": o["en"] or o["ja"], **commons_urls(files[0])}
+    # 英国の海外領土・王室属領は英国の国歌を使う
+    for a2 in sorted(UK_TERRITORIES & set(countries)):
+        if a2 not in out and "GB" in out:
+            out[a2] = {**out["GB"], "note": "uk"}
+            if a2 in missing:
+                missing.remove(a2)
+    print(f"  録音が見つからない国: {', '.join(missing) or 'なし'}", file=sys.stderr)
     data = {"source": "Wikidata (CC0) / 録音: Wikimedia Commons（ファイルごとのライセンスは各ページ）", "anthems": out}
     (ROOT / "data/anthems.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"wrote {len(out)} anthems", file=sys.stderr)
