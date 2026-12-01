@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parent
 DATA = ROOT.parent / "python" / "kousou"
 OUT = ROOT.parent / "index.html"
 YAKKA = ROOT.parent / "data" / "yakka.json"  # tools/fetch_yakka.py が毎月作る
+KISEI = ROOT.parent / "data" / "kisei.json"  # 支払基金の医薬品マスターから作った麻薬・覚醒剤原料・向精神薬の一覧
 
 
 def js(path: str) -> str:
@@ -18,7 +19,7 @@ def js(path: str) -> str:
 def main():
     html = (ROOT / "src" / "index.html").read_text(encoding="utf-8")
     html = re.sub(r"/\*INLINE:([^*]+)\*/", lambda m: js(m.group(1)), html)
-    for key, path in (("rules", DATA / "rules.json"), ("master", DATA / "drug_master.json"), ("yakka", YAKKA)):
+    for key, path in (("rules", DATA / "rules.json"), ("master", DATA / "drug_master.json"), ("yakka", YAKKA), ("kisei", KISEI)):
         if not path.exists():  # 薬価基準リストは取り込み前なら埋め込まない
             continue
         data = json.loads(path.read_text(encoding="utf-8"))

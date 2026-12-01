@@ -91,6 +91,14 @@ node web/test/rules.test.js && node web/test/master.test.js && node web/test/yak
 python web/test/make_scan.py /tmp/scan.pdf && node web/test/e2e.js /tmp/scan.pdf /tmp
 ```
 
+### 規制薬の一覧（`data/kisei.json`）
+
+社会保険診療報酬支払基金の「医薬品マスター」（y_YYYYMMDD.csv）の「麻薬・覚醒剤原料・向精神薬」の区分から作る。薬品マスタに無い薬でも、向精神薬（10/1以降は購送不可）・麻薬・覚醒剤原料を判定できる。医薬品マスターが新しくなったら作り直す。
+
+```bash
+python tools/make_kisei.py y_20260317.csv && python web/build.py
+```
+
 ### 大量試行（`web/test/sim/fuzz.js`）
 
 OCRの読み取り結果を模した文字（架空の人物。実際の束で見つかった読み違いを混ぜる）を1万件作り、項目の読み取り・人ごとの振り分け・保険適応の判定を確かめる。OCRは通さないので30秒ほどで終わる。

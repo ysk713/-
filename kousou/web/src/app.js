@@ -35,7 +35,7 @@
     ocrDone: {},
     ocrMeta: {},   // ページキー → {confidence, rotation}
   };
-  const LEGAL = KousouMaster.legalFrom(window.BANNED_DRUGS);
+  const LEGAL = KousouMaster.legalFrom(window.BANNED_DRUGS, window.KISEI_DATA);
   const YAKKA = new KousouYakka.Yakka(window.YAKKA_DATA);   // 薬価基準収載品目リスト（毎月GitHub Actionsで取り込み）
   // OCRの読み違いを直すための語彙（病名・薬品名）
   function setOcrVocab() {

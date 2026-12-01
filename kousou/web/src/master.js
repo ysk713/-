@@ -49,8 +49,11 @@
   }
 
   // 診断書アプリの BANNED_DRUGS → 法規制の判定用リスト
-  function legalFrom(banned) {
-    return (banned || []).map(b => ({ law: b.law, psych: !!b.allow, stems: b.stems || [], except: b.except || [] }));
+  // kisei：支払基金の医薬品マスターの区分（1 麻薬・3 覚醒剤原料・5 向精神薬）から作った一覧（kousou/data/kisei.json）を後ろに足す
+  function legalFrom(banned, kisei) {
+    const out = (banned || []).map(b => ({ law: b.law, psych: !!b.allow, stems: b.stems || [], except: b.except || [] }));
+    for (const [f, v] of Object.entries((kisei && kisei.laws) || {})) out.push({ law: v.law + "・医薬品マスター", psych: f === "5", stems: v.stems || [], except: v.except || [] });
+    return out;
   }
 
   function build(kousouDrugs, shindanshoDrugs, custom) {

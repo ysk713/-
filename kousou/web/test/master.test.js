@@ -52,3 +52,14 @@ has(kase("癌性疼痛", [drug("オキシコンチン錠5mg", 5, "mg", 2, 14)]),
 hasNot(kase("不眠症", [drug("ルネスタ錠2mg", 2, "mg", 1, 30)]), /向精神薬|法規制/);
 has(kase("肝斑", [drug("トランサミン錠250mg", 250, "mg", 3, 30)]), /エラー相当\|⑬保険適応/);
 console.log("master.test.js OK");
+// 支払基金の医薬品マスターから作った規制薬の一覧（kisei.json）
+{
+  const k = require("../../data/kisei.json"), L = require("../src/master.js").legalFrom([], k);
+  const nz = s => String(s).normalize("NFKC").toLowerCase();
+  const hit = n => L.find(l => l.stems.some(x => nz(n).includes(nz(x))) && !l.except.some(x => nz(n).includes(nz(x))));
+  assert.ok(hit("ブロチゾラム錠0.25mg").psych);
+  assert.ok(hit("オキノーム散") && !hit("オキノーム散").psych);
+  assert.strictEqual(hit("エスゾピクロン錠2mg"), undefined);
+  assert.strictEqual(hit("アムロジピン錠5mg"), undefined);
+  console.log("kisei ok");
+}
