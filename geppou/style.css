@@ -1490,3 +1490,11 @@ main > .row.mkbar button.big { min-height: 40px; }
 /* 共有用ファイル */
 .sharecard .sharebox { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
 .sharecard .sharebox > summary { cursor: pointer; }
+/* 緊急移送・邦人対応の全期間：年ごとに折りたたむ（▽ 開いている／▷ 閉じている） */
+details.caseyear { border: 1px solid var(--border); border-radius: 10px; margin: 8px 0; padding: 0 10px; }
+details.caseyear > summary { list-style: none; cursor: pointer; padding: 8px 0; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+details.caseyear > summary::-webkit-details-marker { display: none; }
+details.caseyear > summary .cy-mark::before { content: "▷"; display: inline-block; width: 1.2em; color: var(--accent); }
+details.caseyear[open] > summary .cy-mark::before { content: "▽"; }
+details.caseyear > .table-wrap { margin-bottom: 10px; }
+.caseyear-ctl { gap: 12px; margin: 4px 0; }

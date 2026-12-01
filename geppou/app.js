@@ -8594,6 +8594,15 @@ function caseTraces(list, type) {
   return traces;
 }
 
+// 全期間の一覧は年ごとに折りたためるようにする（▽ で開閉。いちばん新しい年は開いた状態で始める）
+function caseYearBlocks(list, rowsHtml, headHtml) {
+  const years = [...new Set(list.map((c) => String(c.month || "").slice(0, 4)))].filter(Boolean).sort().reverse();
+  if (!years.length) return "";
+  return `<div class="row caseyear-ctl"><button class="linklike" data-cy="open">すべて開く</button><button class="linklike" data-cy="close">すべて閉じる</button></div>` +
+    years.map((y, i) => { const cs = list.filter((c) => String(c.month || "").startsWith(y));
+      return `<details class="caseyear"${i === 0 ? " open" : ""}><summary><span class="cy-mark" aria-hidden="true"></span>${y}年<span class="muted">（${cs.length}件）</span></summary>
+        <div class="table-wrap"><table>${headHtml}<tbody>${rowsHtml(cs)}</tbody></table></div></details>`; }).join("");
+}
 async function pageCases(type) {
   if (needData()) return;
   const def = CASE_DEF[type], m = curMonth();
@@ -8627,16 +8636,20 @@ async function pageCases(type) {
     <div class="card">
       <p class="muted">${def.desc}${editable ? "" : "（全期間表示では編集できません。月を選んで直してください）"}</p>
       <datalist id="placeList">${ALL_PLACES.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
-      <div class="table-wrap"><table id="ct"><thead><tr>${casesAll ? "<th>月</th>" : ""}${mainCols.map((c) => `<th>${c[1]}</th>`).join("")}${editable ? "<th></th>" : ""}</tr></thead><tbody>
+${casesAll ? caseYearBlocks(list, (cs) => cs.map((c) => `<tr class="caserow" data-src="${esc(c.src || "")}">${casesAll ? `<td>${fmtMonth(c.month)}</td>` : ""}${mainCols.map(([f, , kind]) => editable
+          ? `<td>${caseInput(kind, f, c[f] || "")}</td>`
+          : `<td>${kind === "post" || kind === "place" ? flagImg(c[f], "flag sm") : ""}${f === "post" ? `<button class="linklike" data-post-card="${esc(c.post)}">${esc(c.post)}</button>` : esc(c[f] || "")}</td>`).join("")}${editable ? "<td><button data-del>削除</button></td>" : ""}</tr>
+          ${noteRow(c.detail || c.note || "")}`).join(""), `<thead><tr><th>月</th>${mainCols.map((c) => `<th>${c[1]}</th>`).join("")}</tr></thead>`) : `<div class="table-wrap"><table id="ct"><thead><tr>${mainCols.map((c) => `<th>${c[1]}</th>`).join("")}${editable ? "<th></th>" : ""}</tr></thead><tbody>
         ${list.map((c) => `<tr class="caserow" data-src="${esc(c.src || "")}">${casesAll ? `<td>${fmtMonth(c.month)}</td>` : ""}${mainCols.map(([f, , kind]) => editable
           ? `<td>${caseInput(kind, f, c[f] || "")}</td>`
           : `<td>${kind === "post" || kind === "place" ? flagImg(c[f], "flag sm") : ""}${f === "post" ? `<button class="linklike" data-post-card="${esc(c.post)}">${esc(c.post)}</button>` : esc(c[f] || "")}</td>`).join("")}${editable ? "<td><button data-del>削除</button></td>" : ""}</tr>
           ${noteRow(c.detail || c.note || "")}`).join("")}
-      </tbody></table></div>
+      </tbody></table></div>`}
       ${list.length ? "" : `<p class="muted">${casesAll ? "" : fmtMonth(m) + "の"}${type === "evac" ? "緊急移送" : "邦人対応"}の記述は見つかりませんでした。</p>`}
       ${editable ? `<div class="row"><button id="caddRow">行を追加</button><button class="primary" id="csave">保存</button><button id="credetect">丙表から拾い直す</button></div>` : ""}
     </div>`;
   $("#call").onchange = (e) => { casesAll = e.target.checked; savePref("casesAll", casesAll); render(); };
+  document.querySelectorAll("[data-cy]").forEach((b) => (b.onclick = () => document.querySelectorAll("details.caseyear").forEach((d) => (d.open = b.dataset.cy === "open"))));
   drawMap("casemap", caseTraces(list, type), 480);
   bindMapControls();
   if (allMonths.length > 1) {
