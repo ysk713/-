@@ -160,7 +160,10 @@ const anthem = { audio: null, a2: null, gain: null, follow: false, arrivedAt: -1
 // ツアー中に一度流し始めたら、次の国に着くたびにその国の国歌を自動で流す（follow）。止めるボタンで終わる
 const FADE_IN_MS = 1500, FADE_OUT_MS = 1200;
 let audioCtx = null;
-const loadAnthems = () => (anthemsLoading ??= loadJSON("data/anthems.json").then((d) => (anthems = d.anthems || {})).catch(() => (anthems = {})));
+// アプリ版は公開サイトの最新の一覧を読み、つながらないときはアプリに入っている一覧を使う
+const loadAnthems = () => (anthemsLoading ??= loadJSON("data/anthems.json")
+  .catch(() => fetch("data/anthems.json").then((r) => r.json()))
+  .then((d) => (anthems = d.anthems || {})).catch(() => (anthems = {})));
 function syncAnthemButtons() {
   document.querySelectorAll("[data-anthem]").forEach((b) => {
     const a = anthems?.[b.dataset.anthem];
@@ -391,7 +394,7 @@ async function loadRemote(url) {
 
 async function loadJSON(url) {
   // ワクチンの目安（毎月作り直す）も公開サイトから読む
-  if (NATIVE && (url.startsWith("data/news/") || url === "data/vaccines.json")) return loadRemote(url);
+  if (NATIVE && (url.startsWith("data/news/") || url === "data/vaccines.json" || url === "data/anthems.json")) return loadRemote(url);
   // 収集データは毎日差し替わるので、GitHub Pages や途中のキャッシュに古い版（未作成時の404を含む）を返させない
   if (url.startsWith("data/")) url += `?t=${Date.now()}`;
   const r = await fetch(url, { cache: "no-store" });
