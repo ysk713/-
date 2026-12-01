@@ -851,7 +851,7 @@ function autoLyrics(){
   const lines=[...chunks.slice(0,half).map(c=>L(c,"A")),...hook.map(c=>L(c,"サビ")),...chunks.slice(half).map(c=>L(c,"B")),...hook.map(c=>L(c,"サビ"))];
   return {title:subjLabel()+" 暗記ソング",lines:lines.slice(0,18),src:"auto"};
 }
-function newSong(ly){if(typeof P!=="undefined"){P.paused=false;P.pauseBar=0}SG.song={id:Date.now(),title:ly.title,lines:ly.lines,src:ly.src,seed:Math.floor(Math.random()*1e9),subjs:SG.subjs.slice()};melCache.clear();if(typeof preloadClips==="function"&&CLIP.man)preloadClips()}
+function newSong(ly){if(typeof P!=="undefined"){P.paused=false;P.pauseBar=0}if(typeof VV!=="undefined")VV.lines=null;SG.song={id:Date.now(),title:ly.title,lines:ly.lines,src:ly.src,seed:Math.floor(Math.random()*1e9),subjs:SG.subjs.slice()};melCache.clear();if(typeof preloadClips==="function"&&CLIP.man)preloadClips()}
 
 async function claudeLyrics(){
   if(!caps.sample||SG.busy)return;
@@ -971,7 +971,7 @@ function playRDrum(out,name,t,m,vel){
   const key=name+gm+ly;RDRR[key]=((RDRR[key]||0)+1)%ix.length;const bi=ix[RDRR[key]];
   const off=S.on[bi],end=(bi+1)*info.slot-.03,len=(end-off)/rate;
   const src=c.createBufferSource();src.buffer=S.b;src.playbackRate.value=rate*(1+(Math.random()-.5)*.012);
-  const g=c.createGain();g.gain.value=Math.max(.7,Math.min(1.3,vel/[.3,.57,.86][ly]))*.95;
+  const g=c.createGain();g.gain.value=Math.max(.7,Math.min(1.3,vel/[.3,.57,.86][ly]))*.62;
   src.connect(g).connect(out);src.start(t,off,len);return true;
 }
 function drum(out,t,vel,part){
@@ -1508,7 +1508,8 @@ function preloadClips(){if(!CLIP.man||!SG.song)return;if(useSing())SG.song.lines
 const useClips=()=>!!CLIP.man&&(SG.vocal==="rap"||SG.vocal==="sing"&&!vvReady());
 // 「歌う」：あらかじめ作った ずんだもんの歌声（テンポ96・ハ長調／イ短調のメロディ）を行の頭から流す
 const SING_BPM=96;
-const useSing=()=>SG.vocal==="sing"&&!vvReady()&&!!(CLIP.man&&CLIP.man.sing);
+// VOICEVOX が直接歌う歌声を作っている間・作ったあとは使わない（vvReady() を呼ぶと互いに呼び合って止まるため、VV の状態だけを見る）
+const useSing=()=>SG.vocal==="sing"&&!VV.busy&&!VV.lines&&!!(CLIP.man&&CLIP.man.sing);
 const singId=l=>l&&l.clips?"s"+l.clips[0].slice(0,-1):null;
 const singMeta=l=>{const id=singId(l);return id&&CLIP.man&&CLIP.man.sing&&CLIP.man.sing[id]||null};
 // 行の頭で人の声を流す。あれば true
