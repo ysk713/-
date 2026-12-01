@@ -156,7 +156,10 @@ function initFolding() {
 
 /* ---------- 国歌を聞く（録音は Wikimedia Commons。一覧は data/anthems.json） ---------- */
 let anthems = null, anthemsLoading = null;
-const anthem = { audio: null, a2: null };
+const anthem = { audio: null, a2: null, gain: null, follow: false, arrivedAt: -1 };
+// ツアー中に一度流し始めたら、次の国に着くたびにその国の国歌を自動で流す（follow）。止めるボタンで終わる
+const FADE_IN_MS = 1500, FADE_OUT_MS = 1200;
+let audioCtx = null;
 const loadAnthems = () => (anthemsLoading ??= loadJSON("data/anthems.json").then((d) => (anthems = d.anthems || {})).catch(() => (anthems = {})));
 function syncAnthemButtons() {
   document.querySelectorAll("[data-anthem]").forEach((b) => {
@@ -171,35 +174,86 @@ function syncAnthemButtons() {
     b.title = L(`${name}。録音: Wikimedia Commons「${a.file}」`, `${name}. Recording: Wikimedia Commons "${a.file}"`);
   });
 }
-function stopAnthem() {
-  if (anthem.audio) { anthem.audio.pause(); anthem.audio = null; }
-  anthem.a2 = null;
-  // 国歌のためにツアーを止めていたら、続きを再開する
-  if (anthem.pausedTour) { anthem.pausedTour = false; if (tour?.paused) togglePause(); }
-  syncAnthemButtons();
+// 音量をなめらかに変える。iPhone は audio.volume を変えられないので、Web Audio の音量（gain）を使う
+function rampVolume(au, gain, to, ms) {
+  if (gain && audioCtx) {
+    const t = audioCtx.currentTime;
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setValueAtTime(gain.gain.value, t);
+    gain.gain.linearRampToValueAtTime(to, t + ms / 1000);
+    return;
+  }
+  const from = au.volume, t0 = performance.now();
+  const step = () => {
+    const k = Math.min(1, (performance.now() - t0) / ms);
+    try { au.volume = from + (to - from) * k; } catch { /* 変えられない環境 */ }
+    if (k < 1 && !au.paused) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
-async function toggleAnthem(a2) {
-  if (anthem.a2 === a2) { stopAnthem(); return; }
-  stopAnthem();
+// 鳴っている国歌を、少しずつ小さくしてから止める（follow はそのまま）
+function fadeOutAnthem(ms = FADE_OUT_MS) {
+  const au = anthem.audio, gain = anthem.gain;
+  anthem.audio = null; anthem.gain = null; anthem.a2 = null;
+  syncAnthemButtons();
+  if (!au) return;
+  rampVolume(au, gain, 0, ms);
+  setTimeout(() => { au.pause(); au.src = ""; }, ms + 50);
+}
+function stopAnthem() {
+  anthem.follow = false;
+  fadeOutAnthem(400);
+}
+async function playAnthem(a2, { plain = false } = {}) {
+  fadeOutAnthem();
   await loadAnthems();
   const a = anthems[a2];
-  if (!a) return;
+  if (!a) return false;
   // iPhone でも鳴るよう MP3 版を先に、だめなら元のファイルを試す
   const tries = [a.mp3, a.src].filter(Boolean);
   const au = new Audio();
-  anthem.audio = au;
-  anthem.a2 = a2;
-  if (tour && !tour.paused && tour.flying == null) { togglePause(); anthem.pausedTour = true; }
+  let gain = null;
+  if (!plain) au.crossOrigin = "anonymous";   // フェードのために Web Audio を通す（Wikimedia は許可している）
+  if (!plain) try {
+    audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    gain = audioCtx.createGain();
+    gain.gain.value = 0;
+    audioCtx.createMediaElementSource(au).connect(gain).connect(audioCtx.destination);
+  } catch { gain = null; }
+  if (!gain) au.volume = 0;
+  anthem.audio = au; anthem.gain = gain; anthem.a2 = a2;
   syncAnthemButtons();
   const next = () => {
     const u = tries.shift();
-    if (!u || anthem.audio !== au) { if (anthem.audio === au) { stopAnthem(); window.alert(L("国歌の録音を再生できませんでした。", "Could not play the anthem recording.")); } return; }
+    if (!u || anthem.audio !== au) {
+      if (anthem.audio !== au) return;
+      // フェード用の読み込みがだめなら、フェードなしでもう一度試す
+      if (!plain) { anthem.audio = null; playAnthem(a2, { plain: true }); return; }
+      anthem.follow = false; fadeOutAnthem(0); window.alert(L("国歌の録音を再生できませんでした。", "Could not play the anthem recording."));
+      return;
+    }
     au.src = u;
-    au.play().catch(() => {});
+    au.play().then(() => rampVolume(au, gain, 1, FADE_IN_MS)).catch(() => {});
   };
   au.onerror = next;
-  au.onended = () => { if (anthem.audio === au) stopAnthem(); };
+  au.onended = () => { if (anthem.audio === au) { anthem.audio = null; anthem.gain = null; anthem.a2 = null; syncAnthemButtons(); } };
   next();
+  return true;
+}
+// ボタンを押したとき: 流れていれば止める。止まっていれば流す（ツアー中なら次の国からも自動で流す）
+async function toggleAnthem(a2) {
+  if (anthem.a2 === a2) { stopAnthem(); return; }
+  if (tour) { anthem.follow = true; anthem.arrivedAt = tour.i; }
+  await playAnthem(a2);
+}
+// ツアーで国に着いたとき（showTourCard から呼ぶ）。follow 中なら、その国の国歌をフェードインで流す
+function anthemOnArrive() {
+  if (!tour || !anthem.follow || tour.flying != null || anthem.arrivedAt === tour.i) return;
+  anthem.arrivedAt = tour.i;
+  const stop = tour.stops[tour.i];
+  if (stop.home || stop.end || stop.place || tour.domestic) return;
+  playAnthem(stop.a2);
 }
 // 国歌のボタン（録音のない国では隠れる）。compact は吹き出し用の短い表示
 function anthemButton(a2, { compact = false } = {}) {
@@ -2426,7 +2480,7 @@ function stopZoom(stop) {
 }
 
 function flyTo(next) {
-  if (anthem.a2) stopAnthem();   // 次の国へ向かうときは国歌を止める
+  if (anthem.a2) fadeOutAnthem();   // 次の国へ向かうときは国歌をフェードアウト（自動で流す設定はそのまま）
   clearTimeout(tour.timer);
   const from = tour.stops[tour.i];
   const to = tour.stops[next];
@@ -2512,7 +2566,7 @@ function togglePause() {
 
 function endTour({ silent = false, goto = null } = {}) {
   if (!tour) return;
-  if (anthem.a2) stopAnthem();
+  stopAnthem();
   clearTimeout(tour.timer);
   tour.flying = null;
   svg.interrupt("tour");
@@ -2587,8 +2641,16 @@ function tourOverlay() {
     box.replaceChildren(el("div", { class: "to-head" }, `${v.emoji} `, L(`${stopName(flyingTo)}へ向かっています…`, `Heading to ${stopName(flyingTo)}…`)));
     return;
   }
+  // 地図の上でも、前の国・一時停止・次の国へ進めるボタン（スマホではパネルが地図の下にあるため）
+  const ctl = (label, aria, fn, cls = "") => el("button", { type: "button", class: "to-btn " + cls, "aria-label": aria, onclick: (ev) => { ev.stopPropagation(); fn(); } }, label);
+  const controls = stop.end ? null : el("div", { class: "to-controls" }, ...[
+    tour.i > 1 ? ctl("◀", L("前の国へ", "Previous stop"), () => flyTo(tour.i - 1)) : null,
+    ctl(tour.paused ? "▶" : "⏸", tour.paused ? L("再開", "Resume") : L("一時停止", "Pause"), () => togglePause()),
+    ctl(stop.home ? L("最初の国へ ▶", "First stop ▶") : tour.i + 1 >= tour.stops.length - 1 ? L("ゴールへ ▶", "Finish ▶") : L("次の国へ ▶", "Next stop ▶"),
+      L("次の国へ", "Next stop"), () => flyTo(tour.i + 1), "next"),
+  ].filter(Boolean));
   if (stop.home || stop.end || !stop.fresh?.length) {
-    box.replaceChildren(el("div", { class: "to-head" }, stop.end ? L("ツアーはここまでです", "End of the tour") : tourIntro()[0]));
+    box.replaceChildren(...[el("div", { class: "to-head" }, stop.end ? L("ツアーはここまでです", "End of the tour") : stop.home ? tourIntro()[0] : stopName(stop)), controls].filter(Boolean));
     return;
   }
   const landed = tour.arrivedBy === "plane" && stop.airport ? el("div", { class: "to-sub" }, "🛬 ", L(`${airportName(stop.airport)}に到着`, `Arrived at ${airportName(stop.airport)}`)) : null;
@@ -2602,6 +2664,7 @@ function tourOverlay() {
       el("span", { class: "muted" }, `${tour.i} / ${tour.stops.length - 2}`),
       stop.tags?.length ? el("span", { class: "to-tags" }, stop.tags.slice(0, 3).map(dname).join(L("・", ", "))) : null,
       !tour.domestic && !stop.place && !stop.home ? anthemButton(stop.a2, { compact: true }) : null),
+    controls,   // ニュースの上に置き、カードが長くても隠れないようにする
     landed,
     el("ul", { class: "to-news" }, items),
     stop.fresh.length > 3 ? el("div", { class: "muted to-more" }, L(`ほか ${stop.fresh.length - 3} 件はパネルに`, `${stop.fresh.length - 3} more in the panel`)) : null,
@@ -2610,6 +2673,7 @@ function tourOverlay() {
 
 function showTourCard() {
   tourOverlay();
+  anthemOnArrive();
   // replaceChildren は null を "null" という文字にしてしまうので取り除く
   const panel = { replaceChildren: (...kids) => $("#panel").replaceChildren(...kids.filter((k) => k != null)) };
   const stop = tour.stops[tour.i];
