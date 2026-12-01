@@ -920,6 +920,13 @@ function audio(){
   for(let c=0;c<2;c++){const x=ir.getChannelData(c);for(let i=0;i<len;i++){const t=i/ctx.sampleRate;x[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.2)*Math.exp(-t*1.6)*(t<.012?t/.012:1)}}
   A={ctx,comp,noise:nb,ir};return A;
 }
+// 音声ファイル（mp3）を読む。iPhone アプリ（Capacitor）は音声ファイルを範囲指定つきで返し、普通に読むと失敗（HTTP 0）することがあるため、範囲指定つき→XHR の順に読み直す
+async function getBytes(url){
+  try{const r=await fetch(url);if(r.ok)return await r.arrayBuffer();
+    if(r.status===0){const b=await r.arrayBuffer().catch(()=>null);if(b&&b.byteLength)return b}}catch(e){}
+  try{const r=await fetch(url,{headers:{Range:"bytes=0-"}});if(r.ok||r.status===206){const b=await r.arrayBuffer();if(b.byteLength)return b}}catch(e){}
+  return await new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open("GET",url);x.responseType="arraybuffer";x.onload=()=>x.response&&x.response.byteLength?res(x.response):rej(new Error("HTTP "+x.status));x.onerror=()=>rej(new Error("読み込めません"));x.send()});
+}
 const SND={meta:null,buf:{},loading:{},fail:false};
 async function loadMeta(){if(window.EMBED_SND){SND.meta=window.EMBED_SND.meta;return SND.meta}if(SND.meta||SND.fail)return SND.meta;try{const r=await fetch("snd/meta.json");if(!r.ok)throw 0;SND.meta=await r.json()}catch(e){SND.fail=true}return SND.meta}
 function loadInst(name){
@@ -928,7 +935,7 @@ function loadInst(name){
   SND.loading[name]=(async()=>{
     const m=await loadMeta();if(!m||!m.instruments[name])return null;
     let ab;if(window.EMBED_SND){const s64=window.EMBED_SND.files[name];if(!s64)return null;const bin=atob(s64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);ab=u.buffer}
-    else{const r=await fetch("snd/"+name+".mp3");if(!r.ok)throw 0;ab=await r.arrayBuffer()}
+    else{ab=await getBytes("snd/"+name+".mp3")}
     const b=await audio().ctx.decodeAudioData(ab);
     const info=m.instruments[name],d=b.getChannelData(0),sr=b.sampleRate;
     const on=info.notes.map((n,i)=>{const s=Math.floor(i*info.slot*sr),e=Math.min(d.length,s+Math.floor(.45*sr));let pk=0;for(let j=s;j<e;j++)pk=Math.max(pk,Math.abs(d[j]));const th=Math.max(.002,pk*.04);for(let j=s;j<e;j++)if(Math.abs(d[j])>th)return Math.max(s,j-48)/sr;return s/sr+m.leadIn});
@@ -1475,7 +1482,7 @@ async function fetchClip(id){
   else if(/\.json$/.test(CLIP.man.clips[id])){// 声をまとめたファイル（claude.ai 版はファイル数に上限があるため）
     const f=CLIP.man.clips[id];CLIP.packs=CLIP.packs||{};CLIP.packs[f]=CLIP.packs[f]||fetch("voice/"+f).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).catch(e=>{delete CLIP.packs[f];throw e});
     const s=(await CLIP.packs[f])[id];if(!s)return null;const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);ab=u.buffer}
-  else{const r=await fetch("voice/"+CLIP.man.clips[id]);if(!r.ok)throw new Error("HTTP "+r.status);ab=await r.arrayBuffer()}
+  else{ab=await getBytes("voice/"+CLIP.man.clips[id])}
   return await decodeAB(ab);
 }
 function loadClip(id){
