@@ -2279,6 +2279,20 @@ def t_missions_circuit(app):
     eq(app.js("[...document.querySelectorAll('#ctTable tbody tr')].filter(tr => !tr.hidden).map(tr => tr.children[1].textContent)"), ["フランス"], "別表の絞り込み")
 
 
+@test("緊急移送・邦人対応の全期間は年ごとに折りたためる（▽／▷・新しい年は開く・すべて開く／閉じる）")
+def t_cases_by_year(app):
+    app.js("(casesAll = true, 0)"); app.tab("evac"); app.page.wait_for_selector("details.caseyear")
+    try:
+        ys = app.js("[...document.querySelectorAll('details.caseyear')].map(d => [d.querySelector('summary').textContent.replace(/\\s+/g, ''), d.open])")
+        ok(len(ys) >= 1 and ys[0][1] and all(not o for _, o in ys[1:]), f"新しい年だけ開く: {ys}")
+        ok(all("件）" in y for y, _ in ys), "見出しに件数がない")
+        app.page.click('[data-cy="close"]'); ok(app.js("[...document.querySelectorAll('details.caseyear')].every(d => !d.open)"), "すべて閉じる")
+        app.page.click('[data-cy="open"]'); ok(app.js("[...document.querySelectorAll('details.caseyear')].every(d => d.open)"), "すべて開く")
+        eq(app.js("document.querySelectorAll('details.caseyear tr.caserow').length"), app.js("casesOf(null, 'evac').length"), "年ごとの表に全件が入る")
+    finally:
+        app.js("(casesAll = false, 0)")
+
+
 @test("レポートの読みやすさ（11-30 の辛口レビュー 2・3・5・6・8）：要旨・AIは後ろに参考として・分母のない受診率は省く・検定は文で・Word の目次にページ番号と章ごとの改ページ")
 def t_report_readability(app):
     t = app.js("async () => (await reportBlocks('2026-08', new Set(['overview', 'stats', 'summary']), { label: reportLabel('2026-08'), scope: '全世界', stats: ['rate', 'watch'] })).map(e => e.textContent).join('\\n')")
