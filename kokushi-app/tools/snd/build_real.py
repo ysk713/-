@@ -12,7 +12,7 @@ def midi(name, off=0):
 # 名前: (ファイルの場所, ファイル名から音名を取る正規表現, オクターブのずれ, 1つの音の長さ(秒), 鳴らす長さ, 音域, ステレオ)
 INST = {
  'piano':   ('SalamanderGrandPiano/Samples/*v10.flac', r'^([A-G]#?\d)v', 0, 3.2, 2.4, (21, 108), True),
- 'epiano':  ('jlearman.jRhodes3d/jRhodes3d-st/*_3-ST.flac', None, 0, 3.2, 2.4, (28, 100), True),
+ 'epiano':  ('jlearman.jRhodes3d/jRhodes3d-st/*_[34]-ST.flac', None, 0, 3.2, 2.4, (28, 100), True),
  'strings': ('VSCO-2-CE/Strings/*Section/sus[Vv]ib/*.wav', r'_([A-G]#?\d)_v', 0, 3.4, 2.6, (36, 96), True),
  'violin':  ('VSCO-2-CE/Strings/Solo Violin/Arco Vib/*_f.wav', r'_([A-G]#?\d)_f', 0, 3.0, 2.2, (55, 100), True),
  'cello':   ('VSCO-2-CE/Strings/Cello Section/susvib/*.wav', r'_([A-G]#?\d)_v', 0, 3.0, 2.2, (36, 76), True),
@@ -21,7 +21,7 @@ INST = {
  'brass':   ('VSCO-2-CE/Brass/F Horn/sus/*.wav', r'_([A-G]#?\d)_v', 0, 2.4, 1.8, (34, 77), True),
  'harp':    ('VSCO-2-CE/Strings/Harp/*.wav', r'_([A-G]#?\d)_mf', 0, 2.6, 1.8, (24, 103), True),
  'marimba': ('VSCO-2-CE/Percussion/Marimba/*.wav', r'_([A-G]#?\d)_loud', 0, 1.6, 1.0, (36, 96), True),
- 'bass_acoustic': ('karoryfer.meatbass/Samples/pizz/*.wav', r'^([a-g]b?\d)_', 12, 2.4, 1.8, (24, 60), False),
+ 'bass_acoustic': ('karoryfer.meatbass/Samples/pizz/*.wav', r'^([a-g]b?\d)_', 0, 2.4, 1.8, (24, 60), False),
 }
 def f0(x):
     # 自己相関で基本周波数を推定（名前のオクターブ表記が素材ごとに違うため、実際の高さで確かめる）
@@ -41,9 +41,10 @@ def fixoct(m, x):
 def load(p, st):
     r = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', p, '-f', 'f32le', '-ac', '2' if st else '1', '-ar', str(SR), '-'], capture_output=True, check=True)
     x = np.frombuffer(r.stdout, np.float32); return x.reshape(-1, 2) if st else x.reshape(-1, 1)
+TRUST = {'piano', 'epiano', 'bass_acoustic'}  # 名前どおりの高さ（確認済み）
 for name, (pat, rx, off, slot, hold, (lo, hi), st) in INST.items():
     if ONLY and name not in ONLY: continue
-    files = {}
+    files = {}; raw = []
     for f in sorted(glob.glob(os.path.join(BASE, pat))):
         b = os.path.basename(f)
         if rx is None: m = int(re.match(r'A_(\d+)_', b).group(1))
@@ -51,9 +52,16 @@ for name, (pat, rx, off, slot, hold, (lo, hi), st) in INST.items():
             g = re.search(rx, b)
             if not g: continue
             m = midi(g.group(1), off)
-        m2 = fixoct(m, load(f, st))
-        if m2 != m: print('  octave', b, m, '->', m2)
-        m = m2
+        raw.append((m, f))
+    # 名前のオクターブ表記のずれを、中音域の素材の実際の高さから楽器ごとに1つ決める
+    votes = []
+    if name not in TRUST:
+        for m, f in raw:
+            if 45 <= m <= 84: votes.append(fixoct(m, load(f, st)) - m)
+    shift = max(set(votes), key=votes.count) if votes else 0
+    print(name, 'shift', shift, votes.count(shift), '/', len(votes))
+    for m, f in raw:
+        m += shift
         if lo <= m <= hi and m not in files: files[m] = f
     # 3半音おきくらいに間引く
     keys = sorted(files); pick = []

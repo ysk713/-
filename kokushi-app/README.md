@@ -39,7 +39,13 @@
 - `src/app.html` … 本体（claude.ai 版とそのまま共通）
 - `index.html` … Pages 版。`python3 kokushi-app/build.py` で `src/app.html` から作る（直接編集しない）
 - `voice/` … VOICEVOX で録音した人の声（MP3）と `clips.json`（どの行の声か、クレジット）。読み上げ40・ラップ60、すべて VOICEVOX:ずんだもん。声を公開・配布するときはクレジット表記が必要
-- `snd/` … 楽器の録音サンプル（MP3）と `meta.json`。ピアノ・ギター3種・エレキベース・チェロ・バイオリン・サックス・フルート・トランペット・オルガンは tonejs-instruments（Nicholas Brosowsky ほか。https://github.com/nbrosowsky/tonejs-instruments 、CC BY 3.0）の生楽器の録音から作り直したもの。そのほかは GeneralUser GS（S. Christian Collins 作。パイプオルガンは Church Organ を書き出したもの。改変・同梱自由。`snd/LICENSE-GeneralUser-GS.txt`）から書き出したもの
+- `snd/` … 楽器の録音サンプル（MP3）と `meta.json`。作り方は `tools/snd/`（`build_real.py`・`build_rdrums.py`）。
+  - ドラム（`rdrum_std`・`rdrum_power`・`rdrum_jazz`）：Virtuosity Drums（https://github.com/sfzinstruments/virtuosity_drums 、CC0）。本物のドラムセットの録音で、強弱3段階×交互打ち。マイクの混ぜ方を変えて3種類（ふつう・迫力・ジャズ）。
+  - ピアノ：Salamander Grand Piano（Alexander Holm。https://github.com/sfzinstruments/SalamanderGrandPiano 、CC BY 3.0）。
+  - エレピ：jRhodes3d（Jeff Learman。https://github.com/sfzinstruments/jlearman.jRhodes3d 、サンプルは CC BY）。
+  - 弦楽合奏・バイオリン・チェロ・フルート・トランペット・ホルン（brass）・ハープ・マリンバ：VSCO 2 Community Edition（https://github.com/sgossner/VSCO-2-CE 、CC0）。
+  - ウッドベース（bass_acoustic）：Karoryfer Meatbass（https://github.com/sfzinstruments/karoryfer.meatbass 、CC0）。
+  - ギター3種・エレキベース・サックス・オルガンは tonejs-instruments（Nicholas Brosowsky ほか。https://github.com/nbrosowsky/tonejs-instruments 、CC BY 3.0）。そのほかは GeneralUser GS（S. Christian Collins 作。改変・同梱自由。`snd/LICENSE-GeneralUser-GS.txt`）から書き出したもの。
 
 Pages 版の Content-Security-Policy は外部への通信を禁止しています。例外は同じフォルダの `snd/` と、同じPCの VOICEVOX（127.0.0.1 / localhost のポート50021）だけです。
 
