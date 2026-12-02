@@ -36,7 +36,7 @@ for sub, arr in R.items():
         cand = sorted(pool, key=lambda w: (-min(rl(ans, Y[w]), 5), used[w], random.random()))
         w = cand[0]; n = rl(ans, Y[w])
         if w in g[0][0]: w = cand[1]; n = rl(ans, Y[w])  # 答えと同じ言葉は避ける
-        if n <= old or n < 3: stat[min(old, 5)] += 1; continue
+        if (n <= old or n < 3) and not l2[0].endswith('／覚えておけ'): stat[min(old, 5)] += 1; continue
         used[w] += 1
         p = min(PREW.get(w, PRE[WORDS[w]]), key=lambda x: (usedp[x], random.random())); usedp[p] += 1
         front = l2[0].split('／')[0]
