@@ -1141,7 +1141,7 @@ const morae=l=>{if(!MC.has(l))MC.set(l,parseKana(l.yomi));return MC.get(l)};
 const fu=()=>60/bpmNow()/4>=.1?1:2;
 const spm=()=>{const sd=60/bpmNow()/4;return Math.max(1,Math.min(3,Math.round(.26/sd)))};
 // フロウの行：前半・後半が隙間なく収まる最短の小節数（2・3・4小節）。2行1組は同じ長さにそろえ、韻を同じ位置に置く
-function clipBars(l){if(!useClips()||!l.clips)return 0;const bs=l.clips.map(id=>CLIP.buf[id]);if(bs.some(x=>!x))return 0;const tot=bs[0].duration+bs[1].duration+.06,bd=barSec();let n=Math.max(1,Math.round(tot/(bd*1.12)));if(tot/(n*bd*.97)>1.38)n++;return n}
+function clipBars(l){if(!useClips()||!l.clips)return 0;const bs=l.clips.map(id=>CLIP.buf[id]);if(bs.some(x=>!x))return 0;const eb=echoOn()&&CLIP.buf[echoId(l)],tot=bs[0].duration+bs[1].duration+.06+(eb?eb.duration+.1:0),bd=barSec();let n=Math.max(1,Math.round(tot/(bd*1.12)));if(tot/(n*bd*.97)>1.38)n++;return n}
 function flowBars(l){const m=morae(l),sp=m.findIndex(t=>t.split);if(sp<0)return 4;const u=fu(),ln=a=>a.reduce((x,t)=>x+(t.rest?Math.ceil(u/2):u),0),need=Math.max(ln(m.slice(0,sp)),ln(m.slice(sp+1)))+2;return need<=16?2:need<=24?3:4}
 function lineBars(i){const l=SG.song.lines[i],m=morae(l);if(useSing()){const sm=singMeta(l);if(sm)return sm[1]}{const cb=clipBars(l);if(cb)return cb}if(l.cp){const ls=SG.song.lines;return Math.max(...[i-1,i,i+1].filter(j=>ls[j]&&ls[j].cp===l.cp).map(j=>flowBars(ls[j])))}if(m.some(t=>t.split))return flowBars(l);const n=m.length?m.length:Math.max(5,Math.round(plain(l.text).length*.8));const need=n*spm()+4;return Math.max(2,2*Math.ceil(need/32))}
 function lineStart(i){let b=1;for(let j=0;j<i;j++)b+=lineBars(j);return b}
@@ -1574,6 +1574,8 @@ function clipList(){
   return L;
 }
 const adlibClipId=a=>{const i=ADLIBS.indexOf(a);return i>=0?"b"+i:null};
+const echoId=l=>l&&l.clips?"e"+l.clips[0].slice(0,-1):null;
+const echoOn=()=>SG.vocal==="rap"&&SG.adlib!==false;
 const CLIP={man:null,buf:{},loading:{},tried:false};
 async function loadClipManifest(){
   if(CLIP.tried)return CLIP.man;CLIP.tried=true;
@@ -1605,7 +1607,7 @@ function loadClip(id){
 // この曲の声が何本準備できたかを表示する
 function voiceStat(){if(!SG.song||!CLIP.man)return null;const ids=SG.song.lines.flatMap(l=>{const sid=useSing()&&singId(l);return sid&&CLIP.man.clips[sid]?[sid]:l.clips||[]}).filter((id,i,a)=>CLIP.man.clips[id]&&a.indexOf(id)===i);return {ok:ids.filter(id=>CLIP.buf[id]).length,all:ids.length}}
 function updVoiceStat(){const el=document.getElementById("s-vstat");if(!el)return;const v=voiceStat();el.textContent=v?`ずんだもんの声：この曲 ${v.ok} / ${v.all} 本 準備OK${v.ok<v.all?"（読み込み中…）":""}${CLIP.lastErr&&v.ok<v.all?"　※読み込みエラー："+CLIP.lastErr:""}`:(CLIP.err?"声の一覧を読み込めませんでした（"+CLIP.err+"）":"声を準備しています…")}
-function preloadClips(){if(!CLIP.man||!SG.song)return;if(useSing())SG.song.lines.forEach(l=>{const id=singId(l);if(id&&CLIP.man.clips[id])loadClip(id)});SG.song.lines.forEach((l,i)=>{if(l.clip)loadClip(l.clip);if(l.clips)l.clips.forEach(loadClip);const a=adlibClipId(adlibFor(l,i));if(a)loadClip(a)})}
+function preloadClips(){if(!CLIP.man||!SG.song)return;if(useSing())SG.song.lines.forEach(l=>{const id=singId(l);if(id&&CLIP.man.clips[id])loadClip(id)});SG.song.lines.forEach((l,i)=>{if(l.clip)loadClip(l.clip);if(l.clips)l.clips.forEach(loadClip);if(echoOn()){const e=echoId(l);if(e)loadClip(e);if(i===0)loadClip("b0")}})}
 const useClips=()=>!!CLIP.man&&(SG.vocal==="rap"||SG.vocal==="sing"&&!vvReady());
 // 「歌う」：あらかじめ作った ずんだもんの歌声（テンポ96・ハ長調／イ短調のメロディ）を行の頭から流す
 const SING_BPM=96;
@@ -1621,18 +1623,20 @@ function scheduleClipLine(li,t){
     loadClip(sid)}}
   if(l.clips){const bs=l.clips.map(id=>CLIP.buf[id]);if(bs.some(x=>!x)){l.clips.forEach(loadClip);return false}
     // 前半・後半を続けて流し、行の終わり（韻）を小節の終わりにそろえる
-    const c=A.ctx,dur=lineBars(li)*barSec(),gap=.04,tot=bs[0].duration+bs[1].duration+gap,room=dur*.97,rate=Math.max(.92,Math.min(1.4,tot/room)),len=tot/rate;
-    let st0=t+Math.max(0,room-len);
+    const c=A.ctx,dur=lineBars(li)*barSec(),gap=.04,tot=bs[0].duration+bs[1].duration+gap,room=dur*.97,eb0=echoOn()&&CLIP.buf[echoId(l)],rate=Math.max(.92,Math.min(1.4,(tot+(eb0?eb0.duration+.08:0))/room)),len=tot/rate;
+    // 合いの手：行の最後の言葉を、横の人（青山龍星）がくり返す。行が終わった直後のすき間に入れる（入りきらなければ入れない）
+    const eb=echoOn()&&CLIP.buf[echoId(l)],eLen=eb?eb.duration+.08:0,fit=eb&&len+eLen<=room*1.06;
+    let st0=t+Math.max(0,room-len-(fit?eLen:0));
     bs.forEach((b,k)=>{const s=c.createBufferSource();s.buffer=b;s.playbackRate.value=rate;s.connect(P.bus.voice);s.start(Math.max(st0,c.currentTime));st0+=b.duration/rate+(k?0:gap/rate)});
-    if(SG.vocal==="rap"&&SG.adlib!==false){const aid=adlibClipId(adlibFor(l,li)),ab=aid&&CLIP.buf[aid];if(ab){const a=c.createBufferSource();a.buffer=ab;const g=c.createGain();g.gain.value=.5;const pn=c.createStereoPanner();pn.pan.value=.4;a.connect(g).connect(pn).connect(P.bus.voice);a.start(Math.max(c.currentTime,t+room-ab.duration*.5))}}
+    if(fit){const a=c.createBufferSource();a.buffer=eb;const g=c.createGain();g.gain.value=.6;const pn=c.createStereoPanner();pn.pan.value=.4;a.connect(g).connect(pn).connect(P.bus.voice);a.start(Math.max(c.currentTime,st0+.08))}
+    // 曲の頭の前奏で「ヨー！」
+    if(li===0&&echoOn()){const ab=CLIP.buf["b0"];if(ab){const a=c.createBufferSource();a.buffer=ab;const g=c.createGain();g.gain.value=.55;const pn=c.createStereoPanner();pn.pan.value=.4;a.connect(g).connect(pn).connect(P.bus.voice);const at=t-barSec()*.5;if(at>c.currentTime)a.start(at)}}
     return true}
   if(!l.clip)return false;
   const b=CLIP.buf[l.clip];if(!b){loadClip(l.clip);return false}
   const c=A.ctx,dur=lineBars(li)*60/bpmNow()*4,s=c.createBufferSource();s.buffer=b;
   const room=dur*.92;s.playbackRate.value=b.duration>room?Math.min(1.35,b.duration/room):1;
   s.connect(P.bus.voice);s.start(Math.max(t,c.currentTime));
-  if(SG.vocal==="rap"&&SG.adlib!==false){const aid=adlibClipId(adlibFor(l,li)),ab=aid&&CLIP.buf[aid];
-    const end=t+b.duration/s.playbackRate.value+.05;if(ab&&end+ab.duration<t+dur){const a=c.createBufferSource();a.buffer=ab;const g=c.createGain();g.gain.value=.8;const pn=c.createStereoPanner();pn.pan.value=.35;a.connect(g).connect(pn).connect(P.bus.voice);a.start(end)}}
   return true;
 }
 
@@ -1845,7 +1849,7 @@ function songHTML(){
     </div>
     ${SG.vocal==="sing"&&CAN_VV?vvPanelHTML():""}
     ${recPanelHTML()}
-    <div class="lyrics ${SG.blank?"blank":""}">${s.lines.map((l,i)=>`<div class="ly ${/サビ/.test(l.sec)?"chorus":""} ${P.on&&i===P.line?"cur":""}"><span class="sec">${esc(l.sec)}</span><span class="tx">${lyHTML(l.text)}${l.src?`<button class="srcq" data-q="${esc(l.src)}" aria-label="この過去問を解く">第${esc(l.src.slice(0,3))}回 ${esc(l.src.slice(3,4))}-${esc(l.src.slice(4))} ▸解く</button>`:""}${SG.vocal==="rap"&&SG.adlib!==false?`<span class="adlib">${esc(adlibFor(l,i).replace(/[【】]/g,""))}</span>`:""}${l.yomi&&SG.vocal!=="rap"?`<span class="yomi">${esc(l.yomi)}</span>`:""}</span></div>`).join("")}</div>
+    <div class="lyrics ${SG.blank?"blank":""}">${s.lines.map((l,i)=>`<div class="ly ${/サビ/.test(l.sec)?"chorus":""} ${P.on&&i===P.line?"cur":""}"><span class="sec">${esc(l.sec)}</span><span class="tx">${lyHTML(l.text)}${l.src?`<button class="srcq" data-q="${esc(l.src)}" aria-label="この過去問を解く">第${esc(l.src.slice(0,3))}回 ${esc(l.src.slice(3,4))}-${esc(l.src.slice(4))} ▸解く</button>`:""}${l.yomi&&SG.vocal!=="rap"?`<span class="yomi">${esc(l.yomi)}</span>`:""}</span></div>`).join("")}</div>
     ${SG.expOpen?`<div class="exp">
       <b>人に近い歌声にする（無料の歌声ソフト VOICEVOX を使用）</b>
       <p>歌声ソフトが、楽譜から自動で人に近い歌声を作ります。作った歌声をここに戻すと、伴奏に合わせて流れます。ソフトはご自分のPCに入れて使います（職場PCでは使えません）。</p>
