@@ -1,5 +1,5 @@
 // Pages 版（kokushi-app/index.html）から、アプリに入れるファイル一式（www/）を作る。
-//   - 画面・楽器の音源（snd/）・録音した人の声（voice/）・過去問（data/）をすべてアプリに入れる（電波がなくても動く）
+//   - 画面・楽器の音源（snd/）・歌声（voice/ の s…）・過去問（data/）をアプリに入れる（電波がなくても動く）
 //   - window.KOKUSHI_IOS=1 にすると、VOICEVOX 連携・PC保存版などパソコン向けの機能が隠れる
 import fs from "node:fs";
 import path from "node:path";
@@ -11,7 +11,18 @@ const out = path.join(here, "www");
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
-for (const d of ["snd", "voice", "data"]) fs.cpSync(path.join(src, d), path.join(out, d), { recursive: true });
+for (const d of ["snd", "data"]) fs.cpSync(path.join(src, d), path.join(out, d), { recursive: true });
+// 声は「歌う」で使う歌声（s…）と前奏の掛け声（b0）だけを入れる（ラップの話し声は使わないので、アプリを小さくするため外す）
+{
+  const vin = path.join(src, "voice"), vout = path.join(out, "voice");
+  fs.mkdirSync(vout, { recursive: true });
+  const man = JSON.parse(fs.readFileSync(path.join(vin, "clips.json"), "utf8"));
+  const keep = id => id.startsWith("s") || id === "b0";
+  man.clips = Object.fromEntries(Object.entries(man.clips).filter(([id]) => keep(id)));
+  if (man.text) man.text = Object.fromEntries(Object.entries(man.text).filter(([id]) => keep(id)));
+  for (const f of Object.values(man.clips)) fs.copyFileSync(path.join(vin, f), path.join(vout, f));
+  fs.writeFileSync(path.join(vout, "clips.json"), JSON.stringify(man));
+}
 
 let html = fs.readFileSync(path.join(src, "index.html"), "utf8");
 const flag = "<script>window.KOKUSHI_PAGES=1;</script>";
