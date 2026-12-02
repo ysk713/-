@@ -85,7 +85,7 @@ DST='/home/user/-/shindansho-excel/shindansho-shijisho_byomei-shisaku.xlsx'
 wb=openpyxl.load_workbook(SRC); i=wb['入力']; m=wb['入力値']
 # 病名一覧シート
 ws=wb.create_sheet('病名一覧', index=wb.sheetnames.index('頻用薬'))
-ws['A1']='病名一覧（試作・約500）：入力シートの病名欄の▼の候補。黄色い欄に書き足せます。'
+ws['A1']='病名一覧（試作・500件）：入力シートの病名欄の▼の候補。登録済みの病名（灰色）はロックしてあり変更できません。黄色い欄に病名（とよみ）を書き足せます。'
 ws['A2']='病名'; ws['B2']='分類'; ws['C2']='よみ'
 r=3
 for k,v in CATS.items():
@@ -93,8 +93,14 @@ for k,v in CATS.items():
         h=YOMI[n]; kata=''.join(chr(ord(ch)+96) if 'ぁ'<=ch<='ゖ' else ch for ch in h)
         ws.cell(r,1,n); ws.cell(r,2,k); ws.cell(r,3,h); ws.cell(r,4,kata); r+=1
 last=r-1
+# 登録済みの病名はロック（灰色）。追加欄（黄色）だけ書ける
+for rr in range(3, r):
+    for cc in (1,2,3):
+        ws.cell(rr,cc).fill=PatternFill('solid',fgColor='FFE7E6E6'); ws.cell(rr,cc).protection=Protection(locked=True)
 for rr in range(r, 801):
-    c=ws.cell(rr,1); c.fill=PatternFill('solid',fgColor='FFFFFF99'); c.protection=Protection(locked=False)
+    for cc in (1,3):
+        c=ws.cell(rr,cc); c.fill=PatternFill('solid',fgColor='FFFFFF99'); c.protection=Protection(locked=False)
+ws.cell(r,2,'↓ここから追加欄').font=Font(italic=True,color='FF808080')
 ws.column_dimensions['A'].width=30; ws.column_dimensions['B'].width=16; ws.column_dimensions['C'].width=34; ws.column_dimensions['D'].hidden=True
 ws['A2'].font=ws['B2'].font=ws['C2'].font=Font(bold=True)
 ws.protection.sheet=True
@@ -163,7 +169,7 @@ i['DS18']='='+'&'.join(cand(n,a) for n,a in enumerate(cells))
 i.column_dimensions['DS'].hidden=True
 i.column_dimensions['DR'].hidden=True
 i['A42']=i['A42'].value+'&IF(DR18="","","　ℹ 病名一覧にない病名："&DR18&"（そのままで可。書き間違いがないか確認）")&IF(DS18="","","　ℹ "&DS18&"は途中までの入力です。その欄の▼を押すと候補が出ます")'
-i['A1']=i['A1'].value.replace('"【ベータ版】入力シート','"【病名一覧の試作 第7版】入力シート') if isinstance(i['A1'].value,str) else i['A1'].value
+i['A1']=i['A1'].value.replace('"【ベータ版】入力シート','"【病名一覧の試作 第8版】入力シート') if isinstance(i['A1'].value,str) else i['A1'].value
 # 結合した欄の中のセルが1つでもロックされていると、保護されたシートでは欄ごと選べなくなる（第4版までの不具合）
 for b in blocks:
     for row in i[b]:
