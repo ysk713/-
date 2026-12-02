@@ -125,7 +125,10 @@ for n,a in enumerate(cells):
     C=L(10+2*n); R=L(11+2*n)
     ws[f'{C}1']=f'=TRIM(入力!{a}&"")'
     ws[f'{C}2']=f'={C}800'
-    ws[f'{R}1']=f'=OR({C}1="",LEFT({C}1,2)="例：",COUNTIF($A$3:$A$800,{C}1)>0,{C}2=0)'
+    # R1：▼に全部を出すか（空・例のまま・一致なし）。一覧どおりの病名でも、その文字を含む病名だけを出す（第7版）
+    ws[f'{R}1']=f'=OR({C}1="",LEFT({C}1,2)="例：",{C}2=0)'
+    # R2：一覧どおりの病名か（候補の案内は出さない）
+    ws[f'{R}2']=f'=COUNTIF($A$3:$A$800,{C}1)>0'
     for rr in range(3,801):
         hit=f'IF(AND(${C}$1<>"",$A{rr}<>"",OR(ISNUMBER(SEARCH(${C}$1,$A{rr})),ISNUMBER(SEARCH(${C}$1,$C{rr}&"")),ISNUMBER(SEARCH(${C}$1,$D{rr}&"")))),1,0)'
         ws[f'{C}{rr}']=('=' if rr==3 else f'={C}{rr-1}+')+hit
@@ -143,7 +146,7 @@ for n,a in enumerate(cells):
 # ④の見出しに候補を出す（薬品名の候補が⑥の見出しに出るのと同じ）
 def hint(n,a):
     C=L(10+2*n); R=L(11+2*n)
-    return (f'IF(病名一覧!{R}1,"","　「"&TRIM({a}&"")&"」→ "&病名一覧!{R}3&IF(病名一覧!{R}4<>"","、"&病名一覧!{R}4,"")'
+    return (f'IF(OR(病名一覧!{R}1,病名一覧!{R}2),"","　「"&TRIM({a}&"")&"」→ "&病名一覧!{R}3&IF(病名一覧!{R}4<>"","、"&病名一覧!{R}4,"")'
             f'&IF(病名一覧!{R}5<>"","、"&病名一覧!{R}5,"")&IF(病名一覧!{C}2>3,"　ほか"&(病名一覧!{C}2-3)&"件",""))')
 i['A17']='="④ 病名"&IF(DS18="","","　　候補（その欄の▼で選ぶ）：")&'+'&'.join(hint(n,a) for n,a in enumerate(cells))
 # 10個をつなぐ（「例：」は除く）
@@ -154,13 +157,13 @@ for a in ('D18','X18'):
     m[a]=m[a].value.replace('入力!D18','入力!$DQ$18')
 # 一覧にない病名を42行目で参考として知らせる
 def unk(n,a): return f'IF(OR(TRIM({a}&"")="",LEFT({a}&"",2)="例：",COUNTIF(病名一覧!$A$3:$A$800,TRIM({a}&""))>0,病名一覧!{L(10+2*n)}2>0),"","「"&TRIM({a}&"")&"」")'
-def cand(n,a): return f'IF(病名一覧!{L(11+2*n)}1,"","「"&TRIM({a}&"")&"」")'
+def cand(n,a): return f'IF(OR(病名一覧!{L(11+2*n)}1,病名一覧!{L(11+2*n)}2),"","「"&TRIM({a}&"")&"」")'
 i['DR18']='='+'&'.join(unk(n,a) for n,a in enumerate(cells))
 i['DS18']='='+'&'.join(cand(n,a) for n,a in enumerate(cells))
 i.column_dimensions['DS'].hidden=True
 i.column_dimensions['DR'].hidden=True
 i['A42']=i['A42'].value+'&IF(DR18="","","　ℹ 病名一覧にない病名："&DR18&"（そのままで可。書き間違いがないか確認）")&IF(DS18="","","　ℹ "&DS18&"は途中までの入力です。その欄の▼を押すと候補が出ます")'
-i['A1']=i['A1'].value.replace('"【ベータ版】入力シート','"【病名一覧の試作 第6版】入力シート') if isinstance(i['A1'].value,str) else i['A1'].value
+i['A1']=i['A1'].value.replace('"【ベータ版】入力シート','"【病名一覧の試作 第7版】入力シート') if isinstance(i['A1'].value,str) else i['A1'].value
 # 結合した欄の中のセルが1つでもロックされていると、保護されたシートでは欄ごと選べなくなる（第4版までの不具合）
 for b in blocks:
     for row in i[b]:
