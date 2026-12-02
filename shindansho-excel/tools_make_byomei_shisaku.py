@@ -39,10 +39,10 @@ for rr in range(r, 401):
 ws.column_dimensions['A'].width=30; ws.column_dimensions['B'].width=16
 ws['A2'].font=ws['B2'].font=Font(bold=True)
 ws.protection.sheet=True
-# 病名欄を6つに分ける
+# 病名欄を8つに分ける
 for mr in list(i.merged_cells.ranges):
     if str(mr)=='D18:P19': i.unmerge_cells('D18:P19')
-blocks=['D18:G18','H18:K18','L18:P18','D19:G19','H19:K19','L19:P19']
+blocks=['D18:F18','G18:I18','J18:L18','M18:P18','D19:F19','G19:I19','J19:L19','M19:P19']
 base=copy.copy(i['D18']._style)
 thin=Side(style='thin',color='FF808080')
 for b in blocks:
@@ -54,13 +54,13 @@ for b in blocks:
 for rr in (18,19):
     for col in range(4,17):
         i.cell(rr,col).border=Border(left=thin,right=thin,top=thin,bottom=thin)
-for a,ex in zip(['D18','H18','L18','D19','H19','L19'],['例：高血圧症','例：2型糖尿病','例：脂質異常症','例：気管支喘息','例：骨粗鬆症','例：不眠症']): i[a]=ex
-i['A18']='病名（慢性疾患）\n▼で一覧から選ぶか入力\n（最大6つ。一覧にない病名も可）'
+for a,ex in zip([b.split(':')[0] for b in blocks],['例：高血圧症','例：2型糖尿病','例：脂質異常症','例：気管支喘息','例：骨粗鬆症','例：不眠症','例：緑内障','例：花粉症']): i[a]=ex
+i['A18']='病名（慢性疾患）\n▼で一覧から選ぶか入力\n（最大8つ。一覧にない病名も可）'
 cells=[b.split(':')[0] for b in blocks]
 dv=DataValidation(type='list',formula1=f'病名一覧!$A$3:$A$400',allow_blank=True,showErrorMessage=False,showInputMessage=True,promptTitle='病名',prompt='途中まで入れて▼で候補')
 for a in cells: dv.add(a)
 i.add_data_validation(dv)
-# 6つをつなぐ（「例：」は除く）
+# 8つをつなぐ（「例：」は除く）
 def part(a): return f'IF(OR(TRIM({a}&"")="",LEFT({a}&"",2)="例："),"","、"&TRIM({a}&""))'
 i['DQ18']='=MID('+'&'.join(part(a) for a in cells)+',2,999)'
 i.column_dimensions['DQ'].hidden=True
