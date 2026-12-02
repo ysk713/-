@@ -51,12 +51,13 @@ def clean(h):
     h = unicodedata.normalize('NFKC', h).replace('/', 'ぱー')
     h = ''.join(LET.get(c.upper(), c) for c in h)
     return ''.join(c for c in h if 'ぁ' <= c <= 'ゖ' or c == 'ー')
-def score(hA, hB, seed, chorus=False, fit2=False):
+def score(hA, hB, seed, chorus=False, fit2=False, male=False):
     """返り値: notes([[midi|None, frames, lyric]]), lead秒, bars"""
     rng = random.Random(seed)
     mA, mB = morae(clean(hA)), morae(clean(hB))
     lo, hi = (3, 8) if chorus else (2, 7)
-    A, idx = phrase(mA, rng, lo, hi, [m + TRANSPOSE for m in (67, 64, 74)], 5 if chorus else 4)
+    if male: lo, hi = 3, 6   # 男性の声（1オクターブ下で歌う）は楽に出せる音域（約140〜220Hz）だけを使う（声が裏返るのを防ぐ）
+    A, idx = phrase(mA, rng, lo, hi, [m + TRANSPOSE for m in (67, 64, 74)], 4 if male else (5 if chorus else 4))
     B, _ = phrase(mB, rng, lo, hi, [m + TRANSPOSE for m in (60, 72, 69)], idx)
     hold = 4
     la = len(A) - 1 + hold; lb = len(B) - 1 + hold
