@@ -878,7 +878,7 @@ function genLine(sub,k,li,sec){const g=sub==="_hot"?RAPGEN._hot[k]:RAPGEN[sub][k
 /* 覚えた歌詞：2行1組ごとにチェック。チェックした組は次の曲から出さない（サビは対象外） */
 const MEMKEY="kokushi-memorized";let MEM=new Set();try{MEM=new Set(JSON.parse(localStorage.getItem(MEMKEY)||"[]"))}catch(e){}
 const saveMem=()=>{try{localStorage.setItem(MEMKEY,JSON.stringify([...MEM]))}catch(e){}};
-const memKey=l=>{if(!l||!l.clips||/サビ/.test(l.sec))return null;return l.clips[0].slice(0,-1).replace(/_\d+$/,"")};
+const memKey=l=>{if(!l||!l.clips||/サビ/.test(l.sec)||l.clips[0][0]==="M")return null;return l.clips[0].slice(0,-1).replace(/_\d+$/,"")};  // 熱いメッセージ（M）とサビは対象外
 const memd=k=>!!k&&MEM.has(k);
 function rapExam(){
   const subs=subjsNow().filter(x=>RAPLYR[x]);if(!subs.length)return null;
@@ -891,7 +891,7 @@ function rapExam(){
   if(RAPGEN&&RAPGEN._hot){// 手書き4組 → サビ → メッセージ → 過去問の組4つ → サビ → メッセージ → 過去問の組4つ → サビ
     const has=id=>!!(CLIP.man&&CLIP.man.clips[id]),gp=shuffle(subs.flatMap(sub=>(RAPGEN[sub]||[]).map((_,k)=>({sub,k,m:MEM.has(`G${RAPGEN[sub][k][0][4]}`),r:has(`G${RAPGEN[sub][k][0][4]}_1b`)?0:1})))).filter(g=>!g.m).sort((x,y)=>x.r-y.r).slice(0,12),gc=(g,sec)=>[genLine(g.sub,g.k,0,sec),genLine(g.sub,g.k,1,sec)];
     // 熱いメッセージは1曲に4組（ブリッジ）
-    const hs=shuffle(RAPGEN._hot.map((_,k)=>k).filter(k=>!MEM.has(`M${k}`))).sort((x,y)=>(has(`sM${x}_1`)?0:1)-(has(`sM${y}_1`)?0:1)).slice(0,4),msg=hs.map(hk=>[genLine("_hot",hk,0,"メッセージ"),genLine("_hot",hk,1,"メッセージ")]);
+    const hs=shuffle(RAPGEN._hot.map((_,k)=>k)).sort((x,y)=>(has(`sM${x}_1`)?0:1)-(has(`sM${y}_1`)?0:1)).slice(0,4),msg=hs.map(hk=>[genLine("_hot",hk,0,"メッセージ"),genLine("_hot",hk,1,"メッセージ")]);
     // 1曲50行（声100本）：手書き4組 → サビ → メッセージ → 過去問5組 → サビ → 手書き4組 → メッセージ → 過去問7組 → サビ
     if(gp.length>=4)return {title:subjLabel()+" 国試ラップ",lines:[...pick.slice(0,4).flatMap(p=>cp(p,"A")),...hook,...msg[0],...gp.slice(0,5).flatMap(g=>gc(g,"B")),...(msg[1]||[]),...hook.map(x=>({...x})),...pick.slice(4,8).flatMap(p=>cp(p,"C")),...(msg[2]||[]),...gp.slice(5,12).flatMap(g=>gc(g,"D")),...(msg[3]||[]),...hook.map(x=>({...x}))],src:"auto",level:"exam"};
   }
