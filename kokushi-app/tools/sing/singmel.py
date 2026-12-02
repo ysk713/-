@@ -4,7 +4,8 @@ import random
 BPM = 96; FPS = 93.75; STEP = 60 / BPM / 4  # 16分音符の秒
 LEAD_STEPS = 4  # 頭の休み（1拍）
 SMALL = set('ゃゅょぁぃぅぇぉゎ')
-PENTA = [57, 60, 62, 64, 67, 69, 72, 74, 76]  # A3 C4 D4 E4 G4 A4 C5 D5 E5
+TRANSPOSE = -3  # 歌声の高さ（2026-12-02 に3半音下げた：ハ長調→イ長調）
+PENTA = [m + TRANSPOSE for m in [57, 60, 62, 64, 67, 69, 72, 74, 76]]  # もとは A3 C4 D4 E4 G4 A4 C5 D5 E5
 VOW = {}
 for row in ['あかさたなはまやらわがざだばぱ', 'いきしちにひみ り ぎじぢびぴ', 'うくすつぬふむゆる ぐずづぶぷ', 'えけせてねへめ れ げぜでべぺ', 'おこそとのほもよろをごぞどぼぽ']:
     pass
@@ -55,8 +56,8 @@ def score(hA, hB, seed, chorus=False, fit2=False):
     rng = random.Random(seed)
     mA, mB = morae(clean(hA)), morae(clean(hB))
     lo, hi = (3, 8) if chorus else (2, 7)
-    A, idx = phrase(mA, rng, lo, hi, [67, 64, 74], 5 if chorus else 4)
-    B, _ = phrase(mB, rng, lo, hi, [60, 72, 69], idx)
+    A, idx = phrase(mA, rng, lo, hi, [m + TRANSPOSE for m in (67, 64, 74)], 5 if chorus else 4)
+    B, _ = phrase(mB, rng, lo, hi, [m + TRANSPOSE for m in (60, 72, 69)], idx)
     hold = 4
     la = len(A) - 1 + hold; lb = len(B) - 1 + hold
     half = -(-(max(la, lb) + 1) // 8) * 8   # 半小節(8ステップ)単位 → 1行は小節単位
