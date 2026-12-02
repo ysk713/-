@@ -148,6 +148,56 @@ mark.kw{background:none;color:var(--accent);font-weight:700;border-bottom:2px so
 .mini .now{font-size:.85rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mini .now b{color:var(--accent)}
 body.has-mini .wrap{padding-bottom:90px}
+
+/* ===== ファンシーな見た目（2026-12-02）：パステルのグラデーション・すりガラス風のカード・丸いボタン ===== */
+:root{
+  --bg:#fdf4ff; --surface:rgba(255,255,255,.78); --line:#ecd9f7; --ink:#2b1d3a; --muted:#6e5a85;
+  --accent:#b0359b; --accent-soft:#fbe3f6; --accent2:#6d4cf0; --accent3:#ff8a5c;
+  --grad:linear-gradient(120deg,#ff6fb5 0%,#a36bff 50%,#4fb8ff 100%);
+  --glow:0 8px 28px rgba(176,53,155,.22);
+  --f-head:"Zen Maru Gothic","M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#150f24; --surface:rgba(36,26,58,.78); --line:#3b2c5c; --ink:#f4ecff; --muted:#c1b2dc;
+  --accent:#ff8ad6; --accent-soft:#3a2150; --accent2:#a993ff; --accent3:#ffb08a;
+  --glow:0 8px 28px rgba(255,138,214,.18)}}
+:root[data-theme="dark"]{
+  --bg:#150f24; --surface:rgba(36,26,58,.78); --line:#3b2c5c; --ink:#f4ecff; --muted:#c1b2dc;
+  --accent:#ff8ad6; --accent-soft:#3a2150; --accent2:#a993ff; --accent3:#ffb08a;
+  --glow:0 8px 28px rgba(255,138,214,.18)}
+body{background:var(--bg);background-image:
+  radial-gradient(40rem 28rem at 8% -6%,rgba(255,111,181,.28),transparent 60%),
+  radial-gradient(36rem 26rem at 100% 8%,rgba(79,184,255,.25),transparent 60%),
+  radial-gradient(34rem 30rem at 50% 110%,rgba(163,107,255,.22),transparent 60%);background-attachment:fixed}
+h1{font-size:1.9rem;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.04em}
+h1::before{content:"♪ ";-webkit-text-fill-color:initial;color:var(--accent3)}
+h1 small{-webkit-text-fill-color:var(--muted);color:var(--muted);margin-top:2px}
+h2{color:var(--accent)}
+.panel{border-radius:22px;border:1px solid var(--line);box-shadow:var(--glow);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.label{color:var(--accent2)}
+.opt{border-radius:999px;border-color:var(--line);background:var(--surface);transition:transform .15s ease,box-shadow .15s ease}
+.opt:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(163,107,255,.2)}
+.opt[aria-pressed="true"]{background:var(--grad);color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(176,53,155,.3)}
+.btn{border-radius:999px}
+.btn:not(.ghost){background:var(--grad);border-color:transparent;color:#fff}
+.playbtn{background:var(--grad)!important;border:0!important;color:#fff!important;box-shadow:0 10px 26px rgba(176,53,155,.38);transition:transform .15s ease}
+.playbtn:hover{transform:scale(1.05)}
+.song-title{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lyrics{gap:4px}
+.ly{border-radius:16px;transition:background .25s ease}
+.ly.cur{background:linear-gradient(120deg,rgba(255,111,181,.16),rgba(163,107,255,.16),rgba(79,184,255,.14));box-shadow:inset 0 0 0 1.5px rgba(176,53,155,.25)}
+.ly.chorus .sec{color:var(--accent3)}
+.ly .sec{color:var(--accent2);font-weight:700}
+mark.kw{background:linear-gradient(transparent 55%,rgba(255,138,92,.35) 55%);color:inherit;border-radius:2px}
+.srcq{border-radius:999px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}
+.srcq:hover{background:var(--grad);color:#fff}
+.qmodal .box{border-radius:24px;box-shadow:0 20px 50px rgba(43,29,58,.3)}
+.adlib{color:var(--accent3);font-weight:700}
+.icard{border-radius:18px}
+.icard.on{box-shadow:0 0 0 2px var(--accent),var(--glow)}
+.mini{border-radius:22px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+button.btn.ghost,.btn.ghost{background:transparent!important;color:var(--accent)!important;border:1.5px solid var(--accent)!important}
+@media (prefers-reduced-motion: reduce){.opt,.playbtn,.ly{transition:none}.opt:hover,.playbtn:hover{transform:none}}
 </style>
 
 <div class="wrap">
@@ -1679,7 +1729,7 @@ function drawViz(){
   const cv=document.getElementById("viz");if(!cv||!P.bus)return;
   const w=cv.clientWidth,h=cv.clientHeight,dpr=window.devicePixelRatio||1;if(cv.width!==w*dpr){cv.width=w*dpr;cv.height=h*dpr}
   const x=cv.getContext("2d"),data=new Uint8Array(P.bus.an.frequencyBinCount);P.bus.an.getByteFrequencyData(data);
-  x.clearRect(0,0,cv.width,cv.height);x.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--accent");
+  x.clearRect(0,0,cv.width,cv.height);{const gr=x.createLinearGradient(0,0,cv.width,0);gr.addColorStop(0,"#ff6fb5");gr.addColorStop(.5,"#a36bff");gr.addColorStop(1,"#4fb8ff");x.fillStyle=gr}
   const n=48,bw=cv.width/n;for(let i=0;i<n;i++){const v=data[Math.floor(i*data.length/n/1.4)]/255;const bh=Math.max(2*dpr,v*cv.height);x.fillRect(i*bw+1,cv.height-bh,bw-2,bh)}
 }
 function lyHTML(t){return esc(t).replace(/【(.+?)】/g,'<mark class="kw">$1</mark>').replace(/／/g,'<span class="fl"> ／ </span>')}
@@ -1761,7 +1811,7 @@ function songHTML(){
       <p class="note">曲のテンポ・ジャンル・ムード・歌詞を変えたり「作曲し直す」を押したりすると、歌声と伴奏が合わなくなります。そのときは楽譜の書き出しからやり直してください。VOICEVOX の歌声を人に見せる・公開するときは「VOICEVOX:キャラクター名」の表記が必要です。</p>`:""}
     </div>`:""}
     <p class="note">穴埋めでは【用語】が隠れます。タップすると表示されます。歌詞の横の「第○回 ○-○」を押すと、その過去問をその場で解けます。</p>
-    <p class="note">楽器の音源：GeneralUser GS（S. Christian Collins 作、自由利用可）から書き出した録音サンプル。</p>
+    <p class="note">楽器の音は本物の楽器の録音（ドラム・ピアノ・弦楽器など。くわしくは下の「このアプリについて」）。</p>
   </section>`:""}
   <section class="panel" aria-label="マイソング"><h2>マイソング</h2>
     ${SG.saved.length?`<ul class="mysongs">${SG.saved.map((m,i)=>`<li><div><div>${esc(m.song.title)}</div><div class="meta">${esc(GENRES[m.genre]?.name||"")}・${esc(MOODS[m.mood]?.name||"")}・${esc(m.song.subjs.join("・"))}</div></div><span style="display:flex;gap:6px;flex:none"><button class="btn ghost" data-load="${i}">読み込む</button><button class="btn ghost" data-del="${i}" aria-label="削除">削除</button></span></li>`).join("")}</ul>`:'<p class="note">気に入った曲は「保存」でここに残せます（このブラウザ内に保存）。</p>'}
