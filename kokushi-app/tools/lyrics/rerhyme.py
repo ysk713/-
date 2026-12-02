@@ -42,7 +42,7 @@ for sub, arr in R.items():
         front = l2[0].split('／')[0]
         t = f"{front}／{p} {w}"
         y, a, b = line_yomi(t)
-        g[1] = [t, y, a, b] + l2[4:]; changed.append(g[0][4]); stat[min(rl(ans, b), 5)] += 1
+        g[1] = [t, y, a, b] + l2[4:]; changed.append(g[0][4] if len(g[0]) > 4 else None); stat[min(rl(ans, b), 5)] += 1
 json.dump(R, open(sys.argv[1], 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('changed', len(changed), 'rhyme length', sorted(stat.items()))
 json.dump(changed, open(os.environ.get('CHANGED', '/dev/null'), 'w'))

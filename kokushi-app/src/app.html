@@ -236,9 +236,14 @@ html[data-skin="pop"] button.btn.ghost,html[data-skin="pop"] .btn.ghost{backgrou
 html[data-skin="pop"] #ecg{opacity:.32}
 .panel{background:color-mix(in srgb,var(--surface) 80%,transparent)}
 #ecg{opacity:.3}
+/* 背景のイコライザ（再生中の音の強さ。画面の下にうっすら） */
+#eqbg{position:fixed;left:0;right:0;bottom:0;width:100vw;height:36vh;z-index:-1;pointer-events:none;opacity:.16}
+html[data-skin="pop"] #eqbg{opacity:.24}
+canvas#viz{display:none}
 </style>
 
 <canvas id="ecg" aria-hidden="true"></canvas>
+<canvas id="eqbg" aria-hidden="true"></canvas>
 <div class="wrap">
   <header>
     <h1>ラップで国試<small>医師国家試験の過去問を、韻を踏んだラップで覚える</small></h1>
@@ -525,6 +530,7 @@ const GENRES={
  rock:{name:"ロック",bpm:150,sw8:0,sw16:0,lead:"distguitar",comp:"distguitar",sev:false,maj:[0,4,5,3],min:[0,5,6,4],k:[0,8,10],s:[4,12],h:2,cp:"power8",bs:"eighth",bw:"sawtooth",dist:true,bass:"bass_pick",kit:"power",rev:.14},
  edm:{name:"EDM",bpm:124,sw8:0,sw16:0,lead:"synth",comp:"pad",sev:false,maj:[5,3,0,4],min:[0,5,2,6],k:[0,4,8,12],s:[4,12],h:[2,6,10,14],cp:"pump",bs:"pump",bw:"sawtooth",side:true,clap:true,bass:"bass_synth",kit:"808",rev:.2},
  jazz:{name:"ジャズ",bpm:116,sw8:.32,sw16:0,lead:"sax",comp:"epiano",sev:true,maj:[1,4,0,0],min:[1,4,0,0],k:[0],s:[],h:[0,4,6,8,12,14],cp:"jazz",bs:"walk",bw:"triangle",ride:true,bass:"bass_acoustic",kit:"jazz",rev:.2},
+ canon:{name:"カノン進行",bpm:80,sw8:0,sw16:0,lead:"violin",comp:"piano",sev:false,forceMaj:true,maj:[0,4,5,2,3,0,3,4],min:[0,4,5,2,3,0,3,4],k:[0,10],s:[8],h:4,cp:"arp",bs:"whole",bw:"sine",bass:"cello_bass",kit:"room",rev:.38,side37:true},
  ballad:{name:"バラード",bpm:72,sw8:0,sw16:0,lead:"violin",comp:"piano",sev:false,maj:[0,4,5,2,3,0,3,4],min:[0,5,3,4],k:[0,10],s:[8],h:4,cp:"arp",bs:"whole",bw:"sine",bass:"bass_finger",kit:"brush",rev:.34,side37:true},
  reggae:{name:"レゲエ",bpm:76,sw8:.2,sw16:0,lead:"steeldrum",comp:"eguitar",sev:false,maj:[0,3,0,4],min:[0,3,0,4],k:[8],s:[8],h:2,cp:"skank",bs:"reggae",bw:"sine",bass:"bass_finger",kit:"standard",rev:.2,stick:true,organ:true},
  okinawa:{name:"沖縄",bpm:126,sw8:.12,sw16:0,lead:"sanshin",comp:"nylon",sev:false,maj:[0,3,4,0],min:[5,3,4,5],k:[0,6,8],s:[4,12],h:2,cp:"quarter",bs:"root2",bw:"sine",bass:"bass_finger",kit:"taiko",rev:.22,pscale:{maj:[0,4,5,7,11],min:[0,4,5,7,11]}},
@@ -612,6 +618,7 @@ const REC={
  rock:{lead:["distguitar","eguitar","organ","synth","harmonica","sax"],comp:["distguitar","eguitar","guitar","organ","piano"],bass:["bass_pick","bass_finger"],kit:["power","room","standard"]},
  edm:{lead:["synth","pad","piano","chip","choir"],comp:["pad","synth","piano","strings"],bass:["bass_synth","bass_finger"],kit:["808","standard"]},
  jazz:{lead:["sax","trumpet","piano","vibraphone","flute","eguitar"],comp:["epiano","piano","eguitar","organ"],bass:["bass_acoustic","bass_finger"],kit:["jazz","brush"]},
+ canon:{lead:["violin","strings","flute","piano"],comp:["piano","harp","strings"],bass:["cello_bass","bass_acoustic"],kit:["room","brush","standard"]},
  ballad:{lead:["violin","piano","flute","cello","oohs"],comp:["piano","strings","guitar","harp"],bass:["bass_finger","bass_acoustic"],kit:["brush","room","standard"]},
  reggae:{lead:["steeldrum","organ","harmonica","sax","eguitar"],comp:["eguitar","organ","piano","nylon"],bass:["bass_finger","bass_synth"],kit:["standard","room"]},
  okinawa:{lead:["sanshin","flute","shakuhachi","marimba","steeldrum"],comp:["nylon","sanshin","guitar","koto"],bass:["bass_finger","bass_acoustic"],kit:["taiko","standard"]},
@@ -638,13 +645,13 @@ const NEWGENRES={
  gospel:{name:"ゴスペル",bpm:84,sw8:.3,sw16:0,sev:true,maj:[0,3,0,4],min:[5,3,0,4],k:[0,10],s:[4,12],h:2,cp:"quarter",bs:"root2",bw:"sine",rev:.32},
  house:{name:"ハウス",bpm:124,sw8:0,sw16:.05,sev:true,maj:[5,3,0,4],min:[0,5,2,6],k:[0,4,8,12],s:[4,12],h:[2,6,10,14],cp:"offbeat",bs:"pump",bw:"sawtooth",rev:.2,clap:true},
 };
-const VOCALS={sing:"歌う",rap:"ラップ"};
+const VOCALS={sing:"歌う"};  // ラップ（話し声）は使わない（利用者の希望）。歌うだけ
 const SINGERS={f:"女性の声",m:"男性の声"};
 const VOICES={buttery:"やわらか",airy:"軽やか",glassy:"クリア",rounded:"まろやか"};
 {const _c=GENRES.chip;delete GENRES.chip;Object.assign(GENRES,NEWGENRES,{chip:_c});for(const [k,g] of Object.entries(GENRES)){const r=REC[k];g.lead=r.lead[0];g.comp=r.comp[0];g.bass=r.bass[0];g.kit=r.kit[0]}}
 // クラシック・カントリー・J-POP・シティポップは使わない（利用者の希望）
 delete GENRES.country;delete GENRES.classic;delete GENRES.jpop;delete GENRES.citypop;
-const scName=()=>G_().forceMin?"min":M_().scale;
+const scName=()=>G_().forceMin?"min":G_().forceMaj?"maj":M_().scale;
 const SCALES={maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10]};
 const SKEY="kokushi-songs-v1";
 let caps={tts:null,sample:null,downloads:null,ready:false};
@@ -873,10 +880,10 @@ function rapExam(){
   const hook=[L(subs[0],"h",0,"サビ"),L(subs[0],"h",1,"サビ")];
   if(RAPGEN&&RAPGEN._hot){// 手書き4組 → サビ → メッセージ → 過去問の組4つ → サビ → メッセージ → 過去問の組4つ → サビ
     const has=id=>!!(CLIP.man&&CLIP.man.clips[id]),gp=shuffle(subs.flatMap(sub=>(RAPGEN[sub]||[]).map((_,k)=>({sub,k,r:has(`G${RAPGEN[sub][k][0][4]}_1b`)?0:1})))).sort((x,y)=>x.r-y.r).slice(0,12),gc=(g,sec)=>[genLine(g.sub,g.k,0,sec),genLine(g.sub,g.k,1,sec)];
-    // 熱いメッセージは1曲に2組（1回目のサビのあとと、ブリッジ）
-    const hs=shuffle(RAPGEN._hot.map((_,k)=>k)).sort((x,y)=>(has(`M${x}_1b`)?0:1)-(has(`M${y}_1b`)?0:1)).slice(0,2),msg=hs.map(hk=>[genLine("_hot",hk,0,"メッセージ"),genLine("_hot",hk,1,"メッセージ")]);
+    // 熱いメッセージは1曲に4組（ブリッジ）
+    const hs=shuffle(RAPGEN._hot.map((_,k)=>k)).sort((x,y)=>(has(`sM${x}_1`)?0:1)-(has(`sM${y}_1`)?0:1)).slice(0,4),msg=hs.map(hk=>[genLine("_hot",hk,0,"メッセージ"),genLine("_hot",hk,1,"メッセージ")]);
     // 1曲50行（声100本）：手書き4組 → サビ → メッセージ → 過去問5組 → サビ → 手書き4組 → メッセージ → 過去問7組 → サビ
-    if(gp.length>=4)return {title:subjLabel()+" 国試ラップ",lines:[...pick.slice(0,4).flatMap(p=>cp(p,"A")),...hook,...msg[0],...gp.slice(0,5).flatMap(g=>gc(g,"B")),...hook.map(x=>({...x})),...pick.slice(4,8).flatMap(p=>cp(p,"C")),...(msg[1]||[]),...gp.slice(5,12).flatMap(g=>gc(g,"D")),...hook.map(x=>({...x}))],src:"auto",level:"exam"};
+    if(gp.length>=4)return {title:subjLabel()+" 国試ラップ",lines:[...pick.slice(0,4).flatMap(p=>cp(p,"A")),...hook,...msg[0],...gp.slice(0,5).flatMap(g=>gc(g,"B")),...(msg[1]||[]),...hook.map(x=>({...x})),...pick.slice(4,8).flatMap(p=>cp(p,"C")),...(msg[2]||[]),...gp.slice(5,12).flatMap(g=>gc(g,"D")),...(msg[3]||[]),...hook.map(x=>({...x}))],src:"auto",level:"exam"};
   }
   return {title:subjLabel()+" 国試ラップ",lines:[...pick.slice(0,4).flatMap(p=>cp(p,"A")),...hook,...pick.slice(4,8).flatMap(p=>cp(p,"B")),...hook.map(x=>({...x})),...pick.slice(8,12).flatMap(p=>cp(p,"C")),...hook.map(x=>({...x}))],src:"auto",level:"exam"};
 }
@@ -1440,7 +1447,7 @@ function seek(sec){
 const fmtT=t=>{t=Math.max(0,Math.round(t));return Math.floor(t/60)+":"+String(t%60).padStart(2,"0")};
 function updTime(){const el=document.getElementById("s-time");if(el&&SG.song)el.textContent=fmtT(posSec())+" / "+fmtT(totalBars()*barSec())}
 function stopPlay(silent){
-  clearInterval(P.timer);cancelAnimationFrame(P.raf);
+  clearInterval(P.timer);cancelAnimationFrame(P.raf);{const e=document.getElementById("eqbg");if(e)e.getContext("2d").clearRect(0,0,e.width,e.height)}
   if(P.bus){const o=P.bus.out,now=A.ctx.currentTime;o.gain.cancelScheduledValues(now);o.gain.setValueAtTime(o.gain.value,now);o.gain.linearRampToValueAtTime(0,now+.12);setTimeout(()=>o.disconnect(),300)}
   if(P.vinyl){try{P.vinyl.stop()}catch(e){}P.vinyl=null}
   P.on=false;P.bus=null;stopVoice();highlight(-1);
@@ -1782,8 +1789,8 @@ function testVoice(){
 /* ---- 表示 ---- */
 function highlight(li){document.querySelectorAll(".ly").forEach((el,i)=>el.classList.toggle("cur",i===li));const c=document.querySelector(".ly.cur");const box=document.querySelector(".lyrics");if(c&&box){const top=c.offsetTop-box.offsetTop-box.clientHeight/2+c.clientHeight/2;box.scrollTo({top,behavior:"smooth"})}}
 function drawViz(){
-  const cv=document.getElementById("viz");if(!cv||!P.bus)return;
-  const w=cv.clientWidth,h=cv.clientHeight,dpr=window.devicePixelRatio||1;if(cv.width!==w*dpr){cv.width=w*dpr;cv.height=h*dpr}
+  const cv=document.getElementById("eqbg");if(!cv||!P.bus)return;
+  const w=cv.clientWidth,h=cv.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);if(cv.width!==w*dpr){cv.width=w*dpr;cv.height=h*dpr}
   const x=cv.getContext("2d"),data=new Uint8Array(P.bus.an.frequencyBinCount);P.bus.an.getByteFrequencyData(data);
   x.clearRect(0,0,cv.width,cv.height);{if(document.documentElement.dataset.skin==="pop"){const gr=x.createLinearGradient(0,0,cv.width,0);gr.addColorStop(0,"#ff6fb5");gr.addColorStop(.5,"#a36bff");gr.addColorStop(1,"#4fb8ff");x.fillStyle=gr}else x.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--accent")}
   const n=48,bw=cv.width/n;for(let i=0;i<n;i++){const v=data[Math.floor(i*data.length/n/1.4)]/255;const bh=Math.max(2*dpr,v*cv.height);x.fillRect(i*bw+1,cv.height-bh,bw-2,bh)}
@@ -1817,7 +1824,7 @@ function songHTML(){
     <p class="note">歌詞はどのジャンルでも、国試の頻出事項を韻を踏んだラップ調で歌います（各行の前半・後半を拍に乗せ、韻の言葉が同じ位置に来ます）。</p>
     <div class="field"><span class="label">ジャンル</span><div class="opts">${optBtns("genre",Object.fromEntries(Object.entries(GENRES).map(([k,g])=>[k,g.name])),SG.genre)}</div></div>
     <div class="field"><span class="label">ムード</span><div class="opts">${optBtns("mood",Object.fromEntries(Object.entries(MOODS).map(([k,m])=>[k,m.name])),SG.mood)}</div></div>
-    <div class="field"><span class="label">ボーカル</span><div class="opts">${optBtns("vocal",VOCALS,SG.vocal)}</div>${CLIP.err&&window.KOKUSHI_IOS?`<p class="err">録音した人の声を読み込めませんでした（${esc(CLIP.err)}）。</p>`:""}<p class="note">${SG.vocal==="sing"?(vvReady()?"VOICEVOX がメロディを歌います。":(CLIP.man?(CLIP.man.sing?"ずんだもんがメロディをつけて歌います（テンポと調は歌に合わせて決まります）。":"歌詞を拍に乗せて歌い、メロディは楽器が演奏します。"):"声を読み込んでいます…")+(CAN_VV?"メロディそのものを歌わせるには、プレーヤーの下の「VOICEVOX が直接歌う」で歌声を作ってください（このPCで VOICEVOX を起動しておく必要があります）。":"")):(CLIP.man?"前半・後半を拍に乗せてラップします。":"声を読み込んでいます…")}${CLIP.man?" 声："+esc(CLIP.man.credit||"VOICEVOX:ずんだもん"):""}</p>${s&&(SG.vocal==="sing"||SG.vocal==="vv"||SG.vocal==="vox")&&s.lines.some(l=>!l.yomi)?'<p class="note" style="color:var(--warn)">この歌詞（問題・過去問から作ったもの）には読みがないため、歌う声は「ら」で歌います。ボーカルは「読み上げ」か「ラップ」がおすすめです。</p>':""}</div>
+    <div class="field" ${Object.keys(VOCALS).length<2?"hidden":""}><span class="label">ボーカル</span><div class="opts">${optBtns("vocal",VOCALS,SG.vocal)}</div>${CLIP.err&&window.KOKUSHI_IOS?`<p class="err">録音した人の声を読み込めませんでした（${esc(CLIP.err)}）。</p>`:""}<p class="note">${SG.vocal==="sing"?(vvReady()?"VOICEVOX がメロディを歌います。":(CLIP.man?(CLIP.man.sing?"ずんだもんがメロディをつけて歌います（テンポと調は歌に合わせて決まります）。":"歌詞を拍に乗せて歌い、メロディは楽器が演奏します。"):"声を読み込んでいます…")+(CAN_VV?"メロディそのものを歌わせるには、プレーヤーの下の「VOICEVOX が直接歌う」で歌声を作ってください（このPCで VOICEVOX を起動しておく必要があります）。":"")):(CLIP.man?"前半・後半を拍に乗せてラップします。":"声を読み込んでいます…")}${CLIP.man?" 声："+esc(CLIP.man.credit||"VOICEVOX:ずんだもん"):""}</p>${s&&(SG.vocal==="sing"||SG.vocal==="vv"||SG.vocal==="vox")&&s.lines.some(l=>!l.yomi)?'<p class="note" style="color:var(--warn)">この歌詞（問題・過去問から作ったもの）には読みがないため、歌う声は「ら」で歌います。ボーカルは「読み上げ」か「ラップ」がおすすめです。</p>':""}</div>
     <div class="field"><span class="label">楽器（自動）</span><p class="note">${[CAT[SG.lead]&&CAT[SG.lead][0]+"（メロディ）",CAT[SG.comp]&&CAT[SG.comp][0]+"（伴奏）",BCAT[SG.bass]&&BCAT[SG.bass][0],SG.kit!=="none"&&KCAT[SG.kit]&&(/太鼓|808|ドラム|打ち込み/.test(KCAT[SG.kit][0])?KCAT[SG.kit][0]:"ドラム（"+KCAT[SG.kit][0]+"）")].filter(Boolean).map(esc).join("・")}・ボーカル。ジャンルに合う楽器を自動で選びます。</p></div>
     <div class="grid2">
       <div class="field" hidden><label class="label" for="s-singer">歌う声</label><select id="s-singer">${selOpts(SINGERS,SG.singer)}</select></div>
