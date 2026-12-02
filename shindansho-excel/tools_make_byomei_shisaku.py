@@ -72,8 +72,27 @@ for _line in EXTRA_TXT.strip().splitlines():
         YOMI[_n] = _y
         CATS[_cat] = (CATS.get(_cat, '') + ' ' + _n).strip()
 # 分類の並び（血液は代謝・内分泌の次、悪性腫瘍は最後）
-_order = ['循環器','代謝・内分泌','血液','呼吸器','消化器','腎・泌尿器','神経','精神','整形・リウマチ','皮膚','眼・耳鼻','婦人科','感染症・その他','悪性腫瘍']
-CATS = {k: CATS[k] for k in _order}
+# 分類の見直し（2026-12-02 利用者の指摘：乳癌が「感染症・その他」、更年期障害は代謝・内分泌では、など）
+REMAP = {
+ '悪性腫瘍': '前立腺癌 乳癌 大腸癌 胃癌 肺癌 甲状腺癌',
+ '血液': '鉄欠乏性貧血 貧血 悪性リンパ腫 白血病',
+ '代謝・内分泌': '更年期障害 男性更年期障害 高カリウム血症 低カリウム血症 低ナトリウム血症',
+ '腎・泌尿器': '慢性前立腺炎 反復性尿路感染症',
+ '眼・耳鼻・口腔': 'アレルギー性鼻炎 花粉症 通年性アレルギー性鼻炎 季節性アレルギー性鼻炎 慢性鼻炎 血管運動性鼻炎 慢性副鼻腔炎 好酸球性副鼻腔炎 鼻茸 メニエール病 良性発作性頭位めまい症',
+ '整形・リウマチ': '好酸球性多発血管炎性肉芽腫症',
+ '感染症': 'HIV感染症 HTLV-1キャリア 結核 性器ヘルペス マラリア予防内服',
+ 'アレルギー・その他': '食物アレルギー 薬物アレルギー 蜂毒アレルギー アナフィラキシーの既往 慢性疲労 慢性疲労症候群 臓器移植後 肝移植後 リンパ浮腫 低栄養 高山病予防 乗り物酔い',
+}
+CATS['眼・耳鼻・口腔'] = CATS.pop('眼・耳鼻')
+_lists = {k: v.split() for k, v in CATS.items()}
+_moved = set(' '.join(REMAP.values()).split())
+for k in _lists:
+    _lists[k] = [n for n in _lists[k] if n not in _moved]
+for k, v in REMAP.items():
+    _lists[k] = v.split() + _lists.get(k, []) if k == '悪性腫瘍' else _lists.get(k, []) + v.split()
+_order = ['循環器','代謝・内分泌','血液','呼吸器','消化器','腎・泌尿器','神経','精神','整形・リウマチ','皮膚','眼・耳鼻・口腔','婦人科','感染症','悪性腫瘍','アレルギー・その他']
+assert not [k for k in _lists if k not in _order and _lists[k]], [k for k in _lists if k not in _order and _lists[k]]
+CATS = {k: ' '.join(_lists[k]) for k in _order}
 NAMES=[]
 for k,v in CATS.items():
     for n in v.split():
@@ -169,7 +188,7 @@ i['DS18']='='+'&'.join(cand(n,a) for n,a in enumerate(cells))
 i.column_dimensions['DS'].hidden=True
 i.column_dimensions['DR'].hidden=True
 i['A42']=i['A42'].value+'&IF(DR18="","","　ℹ 病名一覧にない病名："&DR18&"（そのままで可。書き間違いがないか確認）")&IF(DS18="","","　ℹ "&DS18&"は途中までの入力です。その欄の▼を押すと候補が出ます")'
-i['A1']=i['A1'].value.replace('"【ベータ版】入力シート','"【病名一覧の試作 第8版】入力シート') if isinstance(i['A1'].value,str) else i['A1'].value
+i['A1']=i['A1'].value.replace('"【ベータ版】入力シート','"【病名一覧の試作 第9版】入力シート') if isinstance(i['A1'].value,str) else i['A1'].value
 # 結合した欄の中のセルが1つでもロックされていると、保護されたシートでは欄ごと選べなくなる（第4版までの不具合）
 for b in blocks:
     for row in i[b]:
