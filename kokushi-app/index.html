@@ -238,8 +238,15 @@ html[data-skin="pop"] .icard.on{box-shadow:0 0 0 2px var(--accent),var(--glow)}
 html[data-skin="pop"] .mini{border-radius:22px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 html[data-skin="pop"] button.btn.ghost,html[data-skin="pop"] .btn.ghost{background:transparent!important;color:var(--accent)!important;border:1.5px solid var(--accent)!important}
 @media (prefers-reduced-motion: reduce){html[data-skin="pop"] .opt,html[data-skin="pop"] .playbtn,html[data-skin="pop"] .ly{transition:none}html[data-skin="pop"] .opt:hover,html[data-skin="pop"] .playbtn:hover{transform:none}}
+
+/* 背景の心電図（曲のテンポに合わせて動く） */
+#ecg{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none;opacity:.22}
+html[data-skin="pop"] #ecg{opacity:.32}
+.panel{background:color-mix(in srgb,var(--surface) 80%,transparent)}
+#ecg{opacity:.3}
 </style>
 
+<canvas id="ecg" aria-hidden="true"></canvas>
 <div class="wrap">
   <header>
     <h1>ラップで国試<small>医師国家試験の過去問を、韻を踏んだラップで覚える</small></h1>
@@ -1409,7 +1416,7 @@ function play(from){
   if(!SG.song)return;
   if(useClips()&&!P._waited){const ids=SG.song.lines.flatMap(l=>{const sid=useSing()&&singId(l);return sid&&CLIP.man.clips[sid]?[sid]:l.clips||[]}).filter((id,i,x)=>CLIP.man.clips[id]&&!CLIP.buf[id]&&x.indexOf(id)===i);
     if(ids.length){unlockAudio();audio();A.ctx.resume();P._waited=true;Promise.race([Promise.all(ids.map(loadClip)),new Promise(r=>setTimeout(r,20000))]).then(()=>{play(from);P._waited=false});return}}unlockAudio();audio();A.ctx.resume();stopPlay(true);preload();preloadClips();P.paused=false;
-  P.bus=makeBus();P.on=true;P.bar=Math.max(0,Math.min(totalBars()-1,from|0));P.next=A.ctx.currentTime+.15;P.log=[];P.line=-2;P.end=0;
+  P.bus=makeBus();P.on=true;P.bar=Math.max(0,Math.min(totalBars()-1,from|0));P.next=A.ctx.currentTime+.15;P.t0=P.next;P.log=[];P.line=-2;P.end=0;
   P.timer=setInterval(tick,40);tick();P.raf=requestAnimationFrame(frame);updateMini();syncPlayBtn();
 }
 // 再生を止めずに音の通り道だけ作り直す（ジャンル変更時）
@@ -1942,6 +1949,30 @@ on("s-voice",e=>{SG.voice=e.target.value},"change");on("s-singer",e=>{SG.singer=
   if(use){const [t,s,d]=await Promise.all([use("tts").catch(()=>null),use("sample").catch(()=>null),use("downloads").catch(()=>null)]);caps.tts=t;caps.sample=s;caps.downloads=d;if(view==="song")render()}
 })();
 render();
+</script>
+
+<script>
+// 背景の心電図：再生中は曲の拍（1拍＝1心拍）にR波を合わせ、止めているときは毎分60でゆっくり流す
+(function(){const cv=document.getElementById("ecg");if(!cv)return;const x=cv.getContext("2d");
+  const still=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let W=0,H=0,px=0,last=null,lastT=performance.now(),idle=0;
+  const size=()=>{const dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);px=0;last=null};
+  addEventListener("resize",size);size();
+  const g=(p,c,w,a)=>a*Math.exp(-((p-c)*(p-c))/(2*w*w));
+  const wave=p=>{p=((p%1)+1)%1;const q=p>.5?p-1:p;return g(q,-.16,.03,.12)+g(q,-.025,.008,-.12)+g(q,0,.011,1)+g(q,.028,.01,-.25)+g(q,.24,.05,.28)};
+  const color=()=>getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()||"#c33";
+  function beatPos(now){
+    try{if(P.on&&!P.paused&&A.ctx&&P.t0){const bs=60/bpmNow();return {pos:(A.ctx.currentTime-P.t0)/bs,bs}}}catch(e){}
+    idle+=(now-lastT)/1000;return {pos:idle,bs:1}}
+  function frame(now){const dt=Math.min(.1,(now-lastT)/1000);const b=beatPos(now);lastT=now;
+    const speed=W/(4*b.bs),nx=px+speed*dt,base=H*.62,amp=Math.min(140,H*.16);
+    x.lineWidth=2.2;x.lineCap="round";x.strokeStyle=color();
+    const steps=Math.max(1,Math.ceil(nx-px));
+    for(let i=1;i<=steps;i++){const xx=px+(nx-px)*i/steps;const t=b.pos-(nx-xx)/speed/b.bs;const y=base-amp*wave(t);
+      const wx=xx%W;x.clearRect(wx,0,18,H);if(last&&wx>=last[0]){x.beginPath();x.moveTo(last[0],last[1]);x.lineTo(wx,y);x.stroke()}last=[wx,y]}
+    px=nx%(W*1000);requestAnimationFrame(frame)}
+  if(!still)requestAnimationFrame(frame);else{x.strokeStyle=color();x.lineWidth=2;x.beginPath();for(let i=0;i<W;i++){const y=H*.62-Math.min(140,H*.16)*wave(i/(W/4));i?x.lineTo(i,y):x.moveTo(i,y)}x.stroke()}
+})();
 </script>
 
 </body>
