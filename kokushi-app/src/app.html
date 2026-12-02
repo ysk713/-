@@ -1861,13 +1861,10 @@ function songHTML(){
     <div class="toggles">
       <button class="opt" id="s-loop" aria-pressed="${SG.loop}">ループ</button>
       <button class="opt" id="s-mel" aria-pressed="${SG.melody}">メロディ</button>
-      <button class="opt" id="s-blank" aria-pressed="${SG.blank}">穴埋め</button>
-      <button class="opt" id="s-test">声を試す</button>
       ${false?`<button class="opt" id="s-clips" aria-pressed="${SG.useClips!==false}">録音した人の声</button>`:""}
       ${SG.vocal==="rap"?`<button class="opt" id="s-adlib" aria-pressed="${SG.adlib!==false}">合いの手</button>`:""}
       <button class="opt" id="s-reroll">作曲し直す</button>
       <button class="opt" id="s-save">保存</button>
-      <button class="opt" id="s-exp" aria-pressed="${SG.expOpen}">歌声ソフト用に書き出す</button>
     </div>
     ${SG.vocal==="sing"&&CAN_VV?vvPanelHTML():""}
     ${recPanelHTML()}
@@ -1887,7 +1884,7 @@ function songHTML(){
       ${SG.vox?`<div class="field"><label class="label" for="s-voxadj">歌と伴奏のずれ調整 <span class="num" id="s-voxadjv">${SG.voxAdj>0?"+":""}${SG.voxAdj}</span> ミリ秒（歌が遅れて聞こえるときは −）</label><input type="range" id="s-voxadj" min="-400" max="400" step="10" value="${SG.voxAdj}"></div>
       <p class="note">曲のテンポ・ジャンル・ムード・歌詞を変えたり「作曲し直す」を押したりすると、歌声と伴奏が合わなくなります。そのときは楽譜の書き出しからやり直してください。VOICEVOX の歌声を人に見せる・公開するときは「VOICEVOX:キャラクター名」の表記が必要です。</p>`:""}
     </div>`:""}
-    <p class="note">穴埋めでは【用語】が隠れます。タップすると表示されます。歌詞の横の「第○回 ○-○」を押すと、その過去問をその場で解けます。</p>
+    <p class="note">歌詞の横の「第○回 ○-○」を押すと、その過去問をその場で解けます。</p>
     <p class="note">楽器の音は本物の楽器の録音（ドラム・ピアノ・弦楽器など。くわしくは下の「このアプリについて」）。</p>
   </section>`:""}
   <section class="panel" aria-label="マイソング"><h2>マイソング</h2>
