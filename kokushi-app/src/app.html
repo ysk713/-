@@ -1863,7 +1863,6 @@ function songHTML(){
       <button class="opt" id="s-mel" aria-pressed="${SG.melody}">メロディ</button>
       ${false?`<button class="opt" id="s-clips" aria-pressed="${SG.useClips!==false}">録音した人の声</button>`:""}
       ${SG.vocal==="rap"?`<button class="opt" id="s-adlib" aria-pressed="${SG.adlib!==false}">合いの手</button>`:""}
-      <button class="opt" id="s-reroll">作曲し直す</button>
       <button class="opt" id="s-save">保存</button>
     </div>
     ${SG.vocal==="sing"&&CAN_VV?vvPanelHTML():""}
