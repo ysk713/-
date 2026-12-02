@@ -50,7 +50,7 @@ def clean(h):
     h = unicodedata.normalize('NFKC', h).replace('/', 'ぱー')
     h = ''.join(LET.get(c.upper(), c) for c in h)
     return ''.join(c for c in h if 'ぁ' <= c <= 'ゖ' or c == 'ー')
-def score(hA, hB, seed, chorus=False):
+def score(hA, hB, seed, chorus=False, fit2=False):
     """返り値: notes([[midi|None, frames, lyric]]), lead秒, bars"""
     rng = random.Random(seed)
     mA, mB = morae(clean(hA)), morae(clean(hB))
@@ -60,10 +60,14 @@ def score(hA, hB, seed, chorus=False):
     hold = 4
     la = len(A) - 1 + hold; lb = len(B) - 1 + hold
     half = -(-(max(la, lb) + 1) // 8) * 8   # 半小節(8ステップ)単位 → 1行は小節単位
-    total = half * 2
+    lens = None
+    if fit2 and la + 1 + lb <= 32:
+        # 症例の組：1行を2小節（32ステップ）に収め、後半の終わりを2小節目の終わりにそろえる
+        sb = max(la + 1, 32 - lb); lens = (sb, 32 - sb)
+    total = sum(lens) if lens else half * 2
     # 楽譜（ステップ単位）→ フレーム（累積で丸めてズレを防ぐ）
     ev = [(None, LEAD_STEPS, '')]
-    for part, L in ((A, half), (B, half)):
+    for part, L in zip((A, B), lens or (half, half)):
         used = 0
         for i, (p, m) in enumerate(part):
             d = hold if i == len(part) - 1 else 1
