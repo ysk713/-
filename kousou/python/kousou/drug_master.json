@@ -50,7 +50,7 @@
     {"names": ["シナール配合錠", "シナール"], "unit": "錠", "strengths": [], "max_daily": 9, "psych": false, "old_limit": 0, "indications": ["ビタミン", "色素沈着", "光線過敏性皮膚炎", "消耗性疾患", "妊産婦", "授乳婦"], "not_indicated": ["雀卵斑", "そばかす", "肝斑", "しみ", "美白"]},
     {"names": ["ジエノゲスト", "ディナゲスト"], "unit": "mg", "strengths": [0.5, 1], "max_daily": 2, "psych": false, "old_limit": 0, "indications": ["子宮内膜症", "子宮腺筋症"], "hormone28": false},
     {"names": ["ドロスピレノン・エチニルエストラジオール（フレックス）", "ヤーズフレックス"], "unit": "錠", "strengths": [], "max_daily": 1, "psych": false, "old_limit": 0, "indications": ["月経困難症", "子宮内膜症"], "hormone28": true, "ok_days": [84, 56, 120], "max_days": 120, "max_days_note": "連続投与は最長120日"},
-    {"names": ["ドロスピレノン・エチニルエストラジオール", "ヤーズ"], "unit": "錠", "strengths": [], "max_daily": 1, "psych": false, "old_limit": 0, "indications": ["月経困難症"], "hormone28": true},
+    {"names": ["ドロスピレノン・エチニルエストラジオール", "ヤーズ", "ドロエチ"], "unit": "錠", "strengths": [], "max_daily": 1, "psych": false, "old_limit": 0, "indications": ["月経困難症"], "hormone28": true},
     {"names": ["ノルエチステロン・エチニルエストラジオール", "フリウェル", "ルナベル"], "unit": "錠", "strengths": [], "max_daily": 1, "psych": false, "old_limit": 0, "indications": ["月経困難症"], "hormone28": true, "ok_days": [63, 84]},
     {"names": ["レボノルゲストレル・エチニルエストラジオール", "トリキュラー", "ラベルフィーユ", "ジェミーナ"], "unit": "錠", "strengths": [], "max_daily": 1, "psych": false, "old_limit": 0, "indications": ["避妊", "月経困難症"], "hormone28": true},
     {"names": ["デソゲストレル・エチニルエストラジオール", "マーベロン", "ファボワール"], "unit": "錠", "strengths": [], "max_daily": 1, "psych": false, "old_limit": 0, "indications": ["避妊"], "hormone28": true},
@@ -64,6 +64,14 @@
     {"names": ["ブデソニド・ホルモテロール", "シムビコート"], "unit": "吸入", "strengths": [30, 60], "max_daily": 8, "psych": false, "old_limit": 0, "indications": ["気管支喘息", "喘息", "慢性閉塞性肺疾患", "COPD"]},
     {"names": ["ペリンドプリル", "コバシル"], "unit": "mg", "strengths": [2, 4], "max_daily": 8, "psych": false, "old_limit": 0, "indications": ["高血圧"]},
     {"names": ["デスモプレシン", "ミニリンメルト"], "unit": "μg", "strengths": [25, 50, 60, 120, 240], "max_daily": 240, "psych": false, "old_limit": 0, "indications": ["中枢性尿崩症", "尿崩症", "夜尿", "夜間頻尿"]},
-    {"names": ["レベチラセタム", "イーケプラ"], "unit": "mg", "strengths": [250, 500], "max_daily": 3000, "psych": false, "old_limit": 0, "indications": ["てんかん", "癲癇", "部分発作", "強直間代発作"]}
+    {"names": ["レベチラセタム", "イーケプラ"], "unit": "mg", "strengths": [250, 500], "max_daily": 3000, "psych": false, "old_limit": 0, "indications": ["てんかん", "癲癇", "部分発作", "強直間代発作"]},
+    {"names": ["防風通聖散", "ツムラ防風通聖散", "ツムラ62"], "unit": "g", "strengths": [2.5], "max_daily": 7.5, "psych": false, "old_limit": 0, "indications": ["肥満症", "肥満", "高血圧", "便秘", "むくみ"]},
+    {"names": ["カンデサルタン・アムロジピン", "ユニシア"], "unit": "錠", "strengths": [], "max_daily": 1, "psych": false, "old_limit": 0, "indications": ["高血圧"]},
+    {"names": ["オルメサルタン・アゼルニジピン", "レザルタス"], "unit": "錠", "strengths": [], "max_daily": 1, "psych": false, "old_limit": 0, "indications": ["高血圧"]},
+    {"names": ["アジルサルタン・アムロジピン", "ザクラス"], "unit": "錠", "strengths": [], "max_daily": 1, "psych": false, "old_limit": 0, "indications": ["高血圧"]},
+    {"names": ["アスピリン・ダイアルミネート", "バッサミン", "バファリン配合錠A81"], "unit": "錠", "strengths": [], "max_daily": 4, "psych": false, "old_limit": 0, "indications": ["狭心症", "心筋梗塞", "脳梗塞", "血栓", "冠動脈", "ステント", "虚血性", "一過性脳虚血", "川崎病"]},
+    {"names": ["エストラジオール（貼付）", "エストラーナ"], "unit": "枚", "strengths": [0.09, 0.18, 0.36, 0.72], "max_daily": 1, "psych": false, "old_limit": 0, "indications": ["更年期障害", "卵巣欠落症状", "閉経後骨粗鬆症", "性腺機能低下", "卵巣機能不全"]},
+    {"names": ["プロゲステロン", "エフメノ"], "unit": "mg", "strengths": [100], "max_daily": 200, "psych": false, "old_limit": 0, "indications": ["更年期障害", "卵巣欠落症状", "子宮内膜増殖症"]},
+    {"names": ["ブデソニド・ホルモテロール（ブデホル）", "ブデホル"], "unit": "吸入", "strengths": [30, 60], "max_daily": 8, "psych": false, "old_limit": 0, "indications": ["気管支喘息", "喘息", "慢性閉塞性肺疾患", "COPD"]}
   ]
 }
