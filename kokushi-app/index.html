@@ -1867,11 +1867,8 @@ function songHTML(){
     <div class="transport"><button class="btn ghost" id="s-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="s-stop" aria-label="停止して最初に戻る">■ 停止</button><button class="btn ghost" id="s-fwd" aria-label="10秒進む">10秒 ⏩</button><span class="note" id="s-vstat" style="flex-basis:100%"></span><span class="num" id="s-time">${fmtT(posSec())} / ${fmtT(totalBars()*barSec())}</span></div>
     <canvas id="viz" aria-hidden="true"></canvas>
     <div class="toggles">
-      <button class="opt" id="s-loop" aria-pressed="${SG.loop}">ループ</button>
-      <button class="opt" id="s-mel" aria-pressed="${SG.melody}">メロディ</button>
       ${false?`<button class="opt" id="s-clips" aria-pressed="${SG.useClips!==false}">録音した人の声</button>`:""}
       ${SG.vocal==="rap"?`<button class="opt" id="s-adlib" aria-pressed="${SG.adlib!==false}">合いの手</button>`:""}
-      <button class="opt" id="s-save">保存</button>
     </div>
     ${SG.vocal==="sing"&&CAN_VV?vvPanelHTML():""}
     ${recPanelHTML()}
@@ -1894,7 +1891,7 @@ function songHTML(){
     <p class="note">歌詞の横の「第○回 ○-○」を押すと、その過去問をその場で解けます。</p>
     <p class="note">楽器の音は本物の楽器の録音（ドラム・ピアノ・弦楽器など。くわしくは下の「このアプリについて」）。</p>
   </section>`:""}
-  <section class="panel" aria-label="マイソング"><h2>マイソング</h2>
+  <section class="panel" aria-label="マイソング" ${SG.saved&&SG.saved.length?"":"hidden"}><h2>マイソング</h2>
     ${SG.saved.length?`<ul class="mysongs">${SG.saved.map((m,i)=>`<li><div><div>${esc(m.song.title)}</div><div class="meta">${esc(GENRES[m.genre]?.name||"")}・${esc(MOODS[m.mood]?.name||"")}・${esc(m.song.subjs.join("・"))}</div></div><span style="display:flex;gap:6px;flex:none"><button class="btn ghost" data-load="${i}">読み込む</button><button class="btn ghost" data-del="${i}" aria-label="削除">削除</button></span></li>`).join("")}</ul>`:'<p class="note">気に入った曲は「保存」でここに残せます（このブラウザ内に保存）。</p>'}
   </section>
   <section class="panel" aria-label="このアプリについて">
