@@ -62,7 +62,7 @@ for q in qs:
     c2=[x for x in FT if x[2]==t2];c1=[x for x in FT if x[3]==t1];cand=c2 or c1 or FT;mt['2' if c2 else '1' if c1 else '0']+=1
     f=min(cand,key=lambda x:(used[x[0]],random.random()));used[f[0]]+=1
     n=str(q['id'])[:3]
-    front=random.choice([f'第{n}回に出た',f'第{n}回の問題',f'くり返せ【{a}】'] if aw in ('答えは','原因は','治療は','検査は','診断は') else [f'第{n}回に出た',f'第{n}回の問題','引っかけ注意'])
+    front=f'くり返せ【{a}】' if aw in ('答えは','原因は','治療は','検査は','診断は') else '引っかけ注意'  # 「第○回に出た」は使わない（利用者の希望）
     l2=f"{front}／{f[0]}"
     out[classify(q)].append({'id':q['id'],'l':[l1,l2]})
 print({k:len(v) for k,v in out.items()},sum(len(v) for v in out.values()))
