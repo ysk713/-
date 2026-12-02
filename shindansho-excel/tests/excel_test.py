@@ -881,7 +881,36 @@ def check_template():
         problems.append("医務官氏名は印刷しない旨（A15）がない")
     if not ws["D18"].alignment.wrap_text:
         problems.append("病名の入力欄（D18）が折り返さない（横に伸びる）")
+    problems += merged_lock_problems(SRC)
     return problems
+
+
+def merged_lock_problems(path):
+    """保護されたシートで、結合した入力欄の中に1つでもロックされたセルがあると、Excel では欄ごと選べない。
+    （LibreOffice では選べてしまうので、ファイルの中身を直接見て確かめる）"""
+    import re, zipfile
+    from openpyxl.utils import range_boundaries, get_column_letter
+    z = zipfile.ZipFile(path)
+    styles = z.read("xl/styles.xml").decode()
+    xfs = re.findall(r'<xf [^>]*?(?:/>|>.*?</xf>)', re.search(r"<cellXfs[^>]*>(.*?)</cellXfs>", styles, re.S).group(1), re.S)
+    book = z.read("xl/workbook.xml").decode()
+    rels = z.read("xl/_rels/workbook.xml.rels").decode()
+    out = []
+    for name, rid in re.findall(r'<sheet [^>]*name="([^"]+)"[^>]*r:id="([^"]+)"', book):
+        m = re.search(rf'Id="{rid}"[^>]*Target="([^"]+)"', rels) or re.search(rf'Target="([^"]+)"[^>]*Id="{rid}"', rels)
+        xml = z.read("xl/" + m.group(1).lstrip("/").replace("xl/", "")).decode()
+        if "<sheetProtection" not in xml:
+            continue
+        attrs = dict(re.findall(r'<c r="([A-Z]+\d+)"([^>]*)', xml))
+        def locked(ref):
+            s = re.search(r's="(\d+)"', attrs.get(ref, ""))
+            return 'locked="0"' not in xfs[int(s.group(1)) if s else 0]
+        for ref in re.findall(r'<mergeCell ref="([^"]+)"', xml):
+            c1, r1, c2, r2 = range_boundaries(ref)
+            st = [locked(f"{get_column_letter(c)}{r}") for r in range(r1, r2 + 1) for c in range(c1, c2 + 1)]
+            if not st[0] and any(st):
+                out.append(f"{name}!{ref}：結合した入力欄の中にロックされたセルがある（Excel ではこの欄を選べない）")
+    return out
 
 
 def fill(case, path):

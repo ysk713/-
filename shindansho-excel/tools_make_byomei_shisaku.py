@@ -56,10 +56,10 @@ for rr in range(r, 401):
 ws.column_dimensions['A'].width=30; ws.column_dimensions['B'].width=16; ws.column_dimensions['C'].width=34; ws.column_dimensions['D'].hidden=True
 ws['A2'].font=ws['B2'].font=ws['C2'].font=Font(bold=True)
 ws.protection.sheet=True
-# 病名欄を8つに分ける
+# 病名欄を10個に分ける
 for mr in list(i.merged_cells.ranges):
     if str(mr)=='D18:P19': i.unmerge_cells('D18:P19')
-blocks=['D18:F18','G18:I18','J18:L18','M18:P18','D19:F19','G19:I19','J19:L19','M19:P19']
+blocks=['D18:E18','F18:G18','H18:J18','K18:N18','O18:P18','D19:E19','F19:G19','H19:J19','K19:N19','O19:P19']
 base=copy.copy(i['D18']._style)
 thin=Side(style='thin',color='FF808080')
 for b in blocks:
@@ -71,12 +71,14 @@ for b in blocks:
 for rr in (18,19):
     for col in range(4,17):
         i.cell(rr,col).border=Border(left=thin,right=thin,top=thin,bottom=thin)
-for a,ex in zip([b.split(':')[0] for b in blocks],['例：高血圧症','例：2型糖尿病','例：脂質異常症','例：気管支喘息','例：骨粗鬆症','例：不眠症','例：緑内障','例：花粉症']): i[a]=ex
-i['A18']='病名（慢性疾患）\n▼で一覧から選ぶか入力\n（最大8つ。一覧にない病名も可）'
+for a,ex in zip([b.split(':')[0] for b in blocks],['例：高血圧症','例：2型糖尿病','例：脂質異常症','例：気管支喘息','例：骨粗鬆症','例：不眠症','例：緑内障','例：花粉症','例：逆流性食道炎','例：前立腺肥大症']): i[a]=ex
+i['A18']='病名（慢性疾患）\n▼で一覧から選ぶか入力\n（最大10個。一覧にない病名も可）'
 cells=[b.split(':')[0] for b in blocks]
 # ▼の候補を絞り込む（薬品名と同じ：途中まで入れてEnter→もう一度▼で、その文字を含む病名だけが出る）
 # 病名一覧シートの隠し列 J～Y に、欄ごとに「一致した数の累計」と「一致した病名」を作る
 from openpyxl.utils import get_column_letter as L
+from openpyxl.formatting.rule import Rule
+ex_rule=[r for cf in i.conditional_formatting if str(cf.sqref)=='D18' for r in cf.rules][0]
 for n,a in enumerate(cells):
     C=L(10+2*n); R=L(11+2*n)
     ws[f'{C}1']=f'=TRIM(入力!{a}&"")'
@@ -85,23 +87,24 @@ for n,a in enumerate(cells):
     for rr in range(3,401):
         hit=f'IF(AND(${C}$1<>"",$A{rr}<>"",OR(ISNUMBER(SEARCH(${C}$1,$A{rr})),ISNUMBER(SEARCH(${C}$1,$C{rr}&"")),ISNUMBER(SEARCH(${C}$1,$D{rr}&"")))),1,0)'
         ws[f'{C}{rr}']=('=' if rr==3 else f'={C}{rr-1}+')+hit
-        ws[f'{R}{rr}']=f'=IF({rr-2}>${C}$2,"",INDEX($A$3:$A$400,MATCH({rr-2},${C}$3:${C}$400,0)))'
     for col in (C,R): ws.column_dimensions[col].hidden=True
-    # 薬品名の欄と同じ形にする：候補は入力シートの隠し列（18行目、EA列から欄ごとに 目印1＋候補18）に並べる
-    F=L(131+19*n); S1=L(132+19*n); S18=L(149+19*n)
-    i[f'{F}18']=f'=病名一覧!{R}1'
-    for k in range(1,19): i[f'{L(131+19*n+k)}18']=f'=INDEX(病名一覧!${R}$3:${R}$400,{k})'
-    for k in range(0,19): i.column_dimensions[L(131+19*n+k)].hidden=True
-    dv=DataValidation(type='list',formula1=f'IF(${F}$18,病名一覧!$A$3:$A$400,${S1}$18:${S18}$18)',
+    # ▼は「病名一覧」の R 列をそのまま指す（式を使わない普通の範囲。第1版で▼が開いた形）
+    # R 列は、何も入っていない／一覧どおりの病名のときは全部、途中までの入力のときは一致した病名だけ
+    for rr in range(3,401):
+        ws[f'{R}{rr}']=f'=IF(${R}$1,$A{rr}&"",IF({rr-2}>${C}$2,"",INDEX($A$3:$A$400,MATCH({rr-2},${C}$3:${C}$400,0))))'
+    dv=DataValidation(type='list',formula1=f'病名一覧!${R}$3:${R}$400',
         allow_blank=True,showErrorMessage=False,showInputMessage=True,promptTitle='病名',prompt='途中まで入れてEnter→▼で候補')
-    dv.add(a); i.add_data_validation(dv)
+    dv.add(blocks[n]); i.add_data_validation(dv)
+    # 薄い字の「例：」を8欄すべてに
+    if n>0:
+        i.conditional_formatting.add(a, Rule(type='expression', formula=[f'LEFT({a}&"",2)="例："'], dxf=ex_rule.dxf, stopIfTrue=ex_rule.stopIfTrue))
 # ④の見出しに候補を出す（薬品名の候補が⑥の見出しに出るのと同じ）
 def hint(n,a):
     C=L(10+2*n); R=L(11+2*n)
     return (f'IF(病名一覧!{R}1,"","　「"&TRIM({a}&"")&"」→ "&病名一覧!{R}3&IF(病名一覧!{R}4<>"","、"&病名一覧!{R}4,"")'
             f'&IF(病名一覧!{R}5<>"","、"&病名一覧!{R}5,"")&IF(病名一覧!{C}2>3,"　ほか"&(病名一覧!{C}2-3)&"件",""))')
 i['A17']='="④ 病名"&IF(DS18="","","　　候補（その欄の▼で選ぶ）：")&'+'&'.join(hint(n,a) for n,a in enumerate(cells))
-# 8つをつなぐ（「例：」は除く）
+# 10個をつなぐ（「例：」は除く）
 def part(a): return f'IF(OR(TRIM({a}&"")="",LEFT({a}&"",2)="例："),"","、"&TRIM({a}&""))'
 i['DQ18']='=MID('+'&'.join(part(a) for a in cells)+',2,999)'
 i.column_dimensions['DQ'].hidden=True
@@ -115,7 +118,11 @@ i['DS18']='='+'&'.join(cand(n,a) for n,a in enumerate(cells))
 i.column_dimensions['DS'].hidden=True
 i.column_dimensions['DR'].hidden=True
 i['A42']=i['A42'].value+'&IF(DR18="","","　ℹ 病名一覧にない病名："&DR18&"（そのままで可。書き間違いがないか確認）")&IF(DS18="","","　ℹ "&DS18&"は途中までの入力です。その欄の▼を押すと候補が出ます")'
-i['A1']=i['A1'].value.replace('"【ベータ版】入力シート','"【病名一覧の試作 第4版】入力シート') if isinstance(i['A1'].value,str) else i['A1'].value
+i['A1']=i['A1'].value.replace('"【ベータ版】入力シート','"【病名一覧の試作 第5版】入力シート') if isinstance(i['A1'].value,str) else i['A1'].value
+# 結合した欄の中のセルが1つでもロックされていると、保護されたシートでは欄ごと選べなくなる（第4版までの不具合）
+for b in blocks:
+    for row in i[b]:
+        for c in row: c.protection=Protection(locked=False)
 wb.save(DST); print('saved',last-2,'names')
 wb.template = True
 wb.save(DST.replace('.xlsx', '.xltx'))
