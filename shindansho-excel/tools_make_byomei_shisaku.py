@@ -57,9 +57,22 @@ for rr in (18,19):
 for a,ex in zip([b.split(':')[0] for b in blocks],['例：高血圧症','例：2型糖尿病','例：脂質異常症','例：気管支喘息','例：骨粗鬆症','例：不眠症','例：緑内障','例：花粉症']): i[a]=ex
 i['A18']='病名（慢性疾患）\n▼で一覧から選ぶか入力\n（最大8つ。一覧にない病名も可）'
 cells=[b.split(':')[0] for b in blocks]
-dv=DataValidation(type='list',formula1=f'病名一覧!$A$3:$A$400',allow_blank=True,showErrorMessage=False,showInputMessage=True,promptTitle='病名',prompt='途中まで入れて▼で候補')
-for a in cells: dv.add(a)
-i.add_data_validation(dv)
+# ▼の候補を絞り込む（薬品名と同じ：途中まで入れてEnter→もう一度▼で、その文字を含む病名だけが出る）
+# 病名一覧シートの隠し列 J～Y に、欄ごとに「一致した数の累計」と「一致した病名」を作る
+from openpyxl.utils import get_column_letter as L
+for n,a in enumerate(cells):
+    C=L(10+2*n); R=L(11+2*n)
+    ws[f'{C}1']=f'=TRIM(入力!{a}&"")'
+    ws[f'{C}2']=f'={C}400'
+    ws[f'{R}1']=f'=OR({C}1="",LEFT({C}1,2)="例：",COUNTIF($A$3:$A$400,{C}1)>0,{C}2=0)'
+    for rr in range(3,401):
+        hit=f'IF(AND(${C}$1<>"",$A{rr}<>"",ISNUMBER(SEARCH(${C}$1,$A{rr}))),1,0)'
+        ws[f'{C}{rr}']=('=' if rr==3 else f'={C}{rr-1}+')+hit
+        ws[f'{R}{rr}']=f'=IF({rr-2}>${C}$2,"",INDEX($A$3:$A$400,MATCH({rr-2},${C}$3:${C}$400,0)))'
+    for col in (C,R): ws.column_dimensions[col].hidden=True
+    dv=DataValidation(type='list',formula1=f'IF(病名一覧!${R}$1,病名一覧!$A$3:$A$400,病名一覧!${R}$3:INDEX(病名一覧!${R}$3:${R}$400,病名一覧!${C}$2))',
+        allow_blank=True,showErrorMessage=False,showInputMessage=True,promptTitle='病名',prompt='途中まで入れてEnter→▼で候補')
+    dv.add(a); i.add_data_validation(dv)
 # 8つをつなぐ（「例：」は除く）
 def part(a): return f'IF(OR(TRIM({a}&"")="",LEFT({a}&"",2)="例："),"","、"&TRIM({a}&""))'
 i['DQ18']='=MID('+'&'.join(part(a) for a in cells)+',2,999)'
@@ -67,10 +80,13 @@ i.column_dimensions['DQ'].hidden=True
 for a in ('D18','X18'):
     m[a]=m[a].value.replace('入力!D18','入力!$DQ$18')
 # 一覧にない病名を42行目で参考として知らせる
-def unk(a): return f'IF(OR(TRIM({a}&"")="",LEFT({a}&"",2)="例：",COUNTIF(病名一覧!$A$3:$A$400,TRIM({a}&""))>0),"","「"&TRIM({a}&"")&"」")'
-i['DR18']='='+'&'.join(unk(a) for a in cells)
+def unk(n,a): return f'IF(OR(TRIM({a}&"")="",LEFT({a}&"",2)="例：",COUNTIF(病名一覧!$A$3:$A$400,TRIM({a}&""))>0,病名一覧!{L(10+2*n)}2>0),"","「"&TRIM({a}&"")&"」")'
+def cand(n,a): return f'IF(病名一覧!{L(11+2*n)}1,"","「"&TRIM({a}&"")&"」")'
+i['DR18']='='+'&'.join(unk(n,a) for n,a in enumerate(cells))
+i['DS18']='='+'&'.join(cand(n,a) for n,a in enumerate(cells))
+i.column_dimensions['DS'].hidden=True
 i.column_dimensions['DR'].hidden=True
-i['A42']=i['A42'].value+'&IF(DR18="","","　ℹ 病名一覧にない病名："&DR18&"（そのままで可。書き間違いがないか確認）")'
+i['A42']=i['A42'].value+'&IF(DR18="","","　ℹ 病名一覧にない病名："&DR18&"（そのままで可。書き間違いがないか確認）")&IF(DS18="","","　ℹ "&DS18&"は途中までの入力です。その欄の▼を押すと候補が出ます")'
 i['A1']=i['A1'].value.replace('"【ベータ版】入力シート','"【病名一覧の試作】入力シート') if isinstance(i['A1'].value,str) else i['A1'].value
 wb.save(DST); print('saved',last-2,'names')
 wb.template = True
