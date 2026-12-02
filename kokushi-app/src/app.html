@@ -106,7 +106,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .toggles{display:flex;flex-wrap:wrap;gap:6px}
 canvas#viz{width:100%;height:56px;display:block}
 .lyrics{display:flex;flex-direction:column;gap:2px;max-height:360px;overflow-y:auto;padding-right:4px}
-.ly{display:grid;grid-template-columns:3.2em 1fr;gap:8px;padding:6px 8px;border-radius:8px;transition:background .15s}
+.ly{display:grid;grid-template-columns:2.2em 1fr;gap:8px;padding:6px 8px;border-radius:8px;transition:background .15s}
 .ly .sec{font-size:.68rem;font-weight:700;color:var(--muted);padding-top:.35em;letter-spacing:.04em}
 .ly .tx{font-size:1rem}
 .ly.cur{background:var(--accent-soft)}
@@ -1850,7 +1850,7 @@ function songHTML(){
     </div>
     ${SG.vocal==="sing"&&CAN_VV?vvPanelHTML():""}
     ${recPanelHTML()}
-    <div class="lyrics ${SG.blank?"blank":""}">${s.lines.map((l,i)=>`<div class="ly ${/サビ/.test(l.sec)?"chorus":""} ${P.on&&i===P.line?"cur":""}"><span class="sec">${esc(l.sec)}</span><span class="tx">${lyHTML(l.text)}${l.src?`<button class="srcq" data-q="${esc(l.src)}" aria-label="この過去問を解く">第${esc(l.src.slice(0,3))}回 ${esc(l.src.slice(3,4))}-${esc(l.src.slice(4))} ▸解く</button>`:""}${l.yomi&&SG.vocal!=="rap"?`<span class="yomi">${esc(l.yomi)}</span>`:""}</span></div>`).join("")}</div>
+    <div class="lyrics ${SG.blank?"blank":""}">${s.lines.map((l,i)=>`<div class="ly ${/サビ/.test(l.sec)?"chorus":""} ${P.on&&i===P.line?"cur":""}"><span class="sec">${/サビ/.test(l.sec)?"サビ":""}</span><span class="tx">${lyHTML(l.text)}${l.src?`<button class="srcq" data-q="${esc(l.src)}" aria-label="この過去問を解く">第${esc(l.src.slice(0,3))}回 ${esc(l.src.slice(3,4))}-${esc(l.src.slice(4))} ▸解く</button>`:""}${l.yomi&&SG.vocal!=="rap"?`<span class="yomi">${esc(l.yomi)}</span>`:""}</span></div>`).join("")}</div>
     ${SG.expOpen?`<div class="exp">
       <b>人に近い歌声にする（無料の歌声ソフト VOICEVOX を使用）</b>
       <p>歌声ソフトが、楽譜から自動で人に近い歌声を作ります。作った歌声をここに戻すと、伴奏に合わせて流れます。ソフトはご自分のPCに入れて使います（職場PCでは使えません）。</p>
