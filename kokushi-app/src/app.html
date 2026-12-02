@@ -149,61 +149,104 @@ mark.kw{background:none;color:var(--accent);font-weight:700;border-bottom:2px so
 .mini .now b{color:var(--accent)}
 body.has-mini .wrap{padding-bottom:90px}
 
-/* ===== ファンシーな見た目（2026-12-02）：パステルのグラデーション・すりガラス風のカード・丸いボタン ===== */
-:root{
+
+/* ===== 着せ替え「パステル」：やさしい色、控えめな飾り ===== */
+html[data-skin="pastel"]{
+  --bg:#faf7fc; --surface:#ffffff; --line:#ebe2f2; --ink:#2d2638; --muted:#6d6380;
+  --accent:#8a5cc2; --accent-soft:#f1e9fa; --accent2:#c06a9a; --accent3:#e0896a;
+  --f-head:"Zen Maru Gothic","M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+}
+@media (prefers-color-scheme: dark){html[data-skin="pastel"]:not([data-theme="light"]){
+  --bg:#1a1622; --surface:#231e2d; --line:#362e44; --ink:#efe9f7; --muted:#b9aecb;
+  --accent:#c4a2f0; --accent-soft:#2e2540; --accent2:#e8a3c6; --accent3:#f0b29a}}
+html[data-skin="pastel"][data-theme="dark"]{
+  --bg:#1a1622; --surface:#231e2d; --line:#362e44; --ink:#efe9f7; --muted:#b9aecb;
+  --accent:#c4a2f0; --accent-soft:#2e2540; --accent2:#e8a3c6; --accent3:#f0b29a}
+html[data-skin="pastel"] body{background-image:radial-gradient(36rem 24rem at 0% 0%,rgba(192,106,154,.08),transparent 60%),radial-gradient(36rem 24rem at 100% 10%,rgba(138,92,194,.08),transparent 60%);background-attachment:fixed}
+html[data-skin="pastel"] h1{color:var(--accent)}
+html[data-skin="pastel"] h1::before{content:"♪ ";color:var(--accent2)}
+html[data-skin="pastel"] .panel{border-radius:18px;box-shadow:0 2px 10px rgba(80,50,120,.06)}
+html[data-skin="pastel"] .opt{border-radius:999px}
+html[data-skin="pastel"] .opt[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+html[data-skin="pastel"] .btn{border-radius:999px}
+html[data-skin="pastel"] .playbtn{background:var(--accent)!important;border:0!important;color:#fff!important}
+html[data-skin="pastel"] .ly{border-radius:12px}
+html[data-skin="pastel"] .ly.cur{background:var(--accent-soft)}
+html[data-skin="pastel"] .ly .sec{color:var(--accent2)}
+html[data-skin="pastel"] .srcq{border-radius:999px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}
+html[data-skin="pastel"] mark.kw{background:linear-gradient(transparent 60%,rgba(224,137,106,.25) 60%);color:inherit}
+/* 着せ替えの切り替えボタン */
+.skins{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.skins .label{margin-right:2px}
+.skin{font:inherit;font-size:.82rem;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.skin i{width:14px;height:14px;border-radius:50%;display:inline-block}
+.skin[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft);font-weight:700}
+/* ===== 着せ替え「ポップ」：パステルのグラデーション・すりガラス風のカード・丸いボタン ===== */
+html[data-skin="pop"]{
   --bg:#fdf4ff; --surface:rgba(255,255,255,.78); --line:#ecd9f7; --ink:#2b1d3a; --muted:#6e5a85;
   --accent:#b0359b; --accent-soft:#fbe3f6; --accent2:#6d4cf0; --accent3:#ff8a5c;
   --grad:linear-gradient(120deg,#ff6fb5 0%,#a36bff 50%,#4fb8ff 100%);
   --glow:0 8px 28px rgba(176,53,155,.22);
   --f-head:"Zen Maru Gothic","M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+@media (prefers-color-scheme: dark){html[data-skin="pop"]:not([data-theme="light"]){
   --bg:#150f24; --surface:rgba(36,26,58,.78); --line:#3b2c5c; --ink:#f4ecff; --muted:#c1b2dc;
   --accent:#ff8ad6; --accent-soft:#3a2150; --accent2:#a993ff; --accent3:#ffb08a;
   --glow:0 8px 28px rgba(255,138,214,.18)}}
-:root[data-theme="dark"]{
+html[data-skin="pop"][data-theme="dark"]{
   --bg:#150f24; --surface:rgba(36,26,58,.78); --line:#3b2c5c; --ink:#f4ecff; --muted:#c1b2dc;
   --accent:#ff8ad6; --accent-soft:#3a2150; --accent2:#a993ff; --accent3:#ffb08a;
   --glow:0 8px 28px rgba(255,138,214,.18)}
-body{background:var(--bg);background-image:
+html[data-skin="pop"] body{background:var(--bg);background-image:
   radial-gradient(40rem 28rem at 8% -6%,rgba(255,111,181,.28),transparent 60%),
   radial-gradient(36rem 26rem at 100% 8%,rgba(79,184,255,.25),transparent 60%),
   radial-gradient(34rem 30rem at 50% 110%,rgba(163,107,255,.22),transparent 60%);background-attachment:fixed}
-h1{font-size:1.9rem;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.04em}
-h1::before{content:"♪ ";-webkit-text-fill-color:initial;color:var(--accent3)}
-h1 small{-webkit-text-fill-color:var(--muted);color:var(--muted);margin-top:2px}
-h2{color:var(--accent)}
-.panel{border-radius:22px;border:1px solid var(--line);box-shadow:var(--glow);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-.label{color:var(--accent2)}
-.opt{border-radius:999px;border-color:var(--line);background:var(--surface);transition:transform .15s ease,box-shadow .15s ease}
-.opt:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(163,107,255,.2)}
-.opt[aria-pressed="true"]{background:var(--grad);color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(176,53,155,.3)}
-.btn{border-radius:999px}
-.btn:not(.ghost){background:var(--grad);border-color:transparent;color:#fff}
-.playbtn{background:var(--grad)!important;border:0!important;color:#fff!important;box-shadow:0 10px 26px rgba(176,53,155,.38);transition:transform .15s ease}
-.playbtn:hover{transform:scale(1.05)}
-.song-title{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-.lyrics{gap:4px}
-.ly{border-radius:16px;transition:background .25s ease}
-.ly.cur{background:linear-gradient(120deg,rgba(255,111,181,.16),rgba(163,107,255,.16),rgba(79,184,255,.14));box-shadow:inset 0 0 0 1.5px rgba(176,53,155,.25)}
-.ly.chorus .sec{color:var(--accent3)}
-.ly .sec{color:var(--accent2);font-weight:700}
-mark.kw{background:linear-gradient(transparent 55%,rgba(255,138,92,.35) 55%);color:inherit;border-radius:2px}
-.srcq{border-radius:999px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}
-.srcq:hover{background:var(--grad);color:#fff}
-.qmodal .box{border-radius:24px;box-shadow:0 20px 50px rgba(43,29,58,.3)}
-.adlib{color:var(--accent3);font-weight:700}
-.icard{border-radius:18px}
-.icard.on{box-shadow:0 0 0 2px var(--accent),var(--glow)}
-.mini{border-radius:22px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-button.btn.ghost,.btn.ghost{background:transparent!important;color:var(--accent)!important;border:1.5px solid var(--accent)!important}
-@media (prefers-reduced-motion: reduce){.opt,.playbtn,.ly{transition:none}.opt:hover,.playbtn:hover{transform:none}}
+html[data-skin="pop"] h1{font-size:1.9rem;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.04em}
+html[data-skin="pop"] h1::before{content:"♪ ";-webkit-text-fill-color:initial;color:var(--accent3)}
+html[data-skin="pop"] h1 small{-webkit-text-fill-color:var(--muted);color:var(--muted);margin-top:2px}
+html[data-skin="pop"] h2{color:var(--accent)}
+html[data-skin="pop"] .panel{border-radius:22px;border:1px solid var(--line);box-shadow:var(--glow);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+html[data-skin="pop"] .label{color:var(--accent2)}
+html[data-skin="pop"] .opt{border-radius:999px;border-color:var(--line);background:var(--surface);transition:transform .15s ease,box-shadow .15s ease}
+html[data-skin="pop"] .opt:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(163,107,255,.2)}
+html[data-skin="pop"] .opt[aria-pressed="true"]{background:var(--grad);color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(176,53,155,.3)}
+html[data-skin="pop"] .btn{border-radius:999px}
+html[data-skin="pop"] .btn:not(.ghost){background:var(--grad);border-color:transparent;color:#fff}
+html[data-skin="pop"] .playbtn{background:var(--grad)!important;border:0!important;color:#fff!important;box-shadow:0 10px 26px rgba(176,53,155,.38);transition:transform .15s ease}
+html[data-skin="pop"] .playbtn:hover{transform:scale(1.05)}
+html[data-skin="pop"] .song-title{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+html[data-skin="pop"] .lyrics{gap:4px}
+html[data-skin="pop"] .ly{border-radius:16px;transition:background .25s ease}
+html[data-skin="pop"] .ly.cur{background:linear-gradient(120deg,rgba(255,111,181,.16),rgba(163,107,255,.16),rgba(79,184,255,.14));box-shadow:inset 0 0 0 1.5px rgba(176,53,155,.25)}
+html[data-skin="pop"] .ly.chorus .sec{color:var(--accent3)}
+html[data-skin="pop"] .ly .sec{color:var(--accent2);font-weight:700}
+html[data-skin="pop"] mark.kw{background:linear-gradient(transparent 55%,rgba(255,138,92,.35) 55%);color:inherit;border-radius:2px}
+html[data-skin="pop"] .srcq{border-radius:999px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}
+html[data-skin="pop"] .srcq:hover{background:var(--grad);color:#fff}
+html[data-skin="pop"] .qmodal .box{border-radius:24px;box-shadow:0 20px 50px rgba(43,29,58,.3)}
+html[data-skin="pop"] .adlib{color:var(--accent3);font-weight:700}
+html[data-skin="pop"] .icard{border-radius:18px}
+html[data-skin="pop"] .icard.on{box-shadow:0 0 0 2px var(--accent),var(--glow)}
+html[data-skin="pop"] .mini{border-radius:22px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+html[data-skin="pop"] button.btn.ghost,html[data-skin="pop"] .btn.ghost{background:transparent!important;color:var(--accent)!important;border:1.5px solid var(--accent)!important}
+@media (prefers-reduced-motion: reduce){html[data-skin="pop"] .opt,html[data-skin="pop"] .playbtn,html[data-skin="pop"] .ly{transition:none}html[data-skin="pop"] .opt:hover,html[data-skin="pop"] .playbtn:hover{transform:none}}
 </style>
 
 <div class="wrap">
   <header>
     <h1>ラップで国試<small>医師国家試験の過去問を、韻を踏んだラップで覚える</small></h1>
+    <div class="skins" role="group" aria-label="着せ替え"><span class="label">着せ替え</span>
+      <button class="skin" data-skin="std"><i style="background:#1f4fa3"></i>スタンダード</button>
+      <button class="skin" data-skin="pastel"><i style="background:linear-gradient(135deg,#c06a9a,#8a5cc2)"></i>パステル</button>
+      <button class="skin" data-skin="pop"><i style="background:linear-gradient(135deg,#ff6fb5,#a36bff,#4fb8ff)"></i>ポップ</button>
+    </div>
   </header>
+<script>
+// 着せ替え（スタンダード・パステル・ポップ）。選んだものはこのブラウザに覚えておく
+(function(){const KEY="kokushi-skin";let sk="pastel";try{sk=localStorage.getItem(KEY)||"pastel"}catch(e){}
+  const set=v=>{document.documentElement.dataset.skin=v;document.querySelectorAll(".skin").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.skin===v)));try{localStorage.setItem(KEY,v)}catch(e){}};
+  set(sk);document.querySelectorAll(".skin").forEach(b=>b.addEventListener("click",()=>set(b.dataset.skin)))})();
+</script>
   <main id="view"></main>
 </div>
 <div class="mini" id="mini" hidden></div>
@@ -1729,7 +1772,7 @@ function drawViz(){
   const cv=document.getElementById("viz");if(!cv||!P.bus)return;
   const w=cv.clientWidth,h=cv.clientHeight,dpr=window.devicePixelRatio||1;if(cv.width!==w*dpr){cv.width=w*dpr;cv.height=h*dpr}
   const x=cv.getContext("2d"),data=new Uint8Array(P.bus.an.frequencyBinCount);P.bus.an.getByteFrequencyData(data);
-  x.clearRect(0,0,cv.width,cv.height);{const gr=x.createLinearGradient(0,0,cv.width,0);gr.addColorStop(0,"#ff6fb5");gr.addColorStop(.5,"#a36bff");gr.addColorStop(1,"#4fb8ff");x.fillStyle=gr}
+  x.clearRect(0,0,cv.width,cv.height);{if(document.documentElement.dataset.skin==="pop"){const gr=x.createLinearGradient(0,0,cv.width,0);gr.addColorStop(0,"#ff6fb5");gr.addColorStop(.5,"#a36bff");gr.addColorStop(1,"#4fb8ff");x.fillStyle=gr}else x.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--accent")}
   const n=48,bw=cv.width/n;for(let i=0;i<n;i++){const v=data[Math.floor(i*data.length/n/1.4)]/255;const bh=Math.max(2*dpr,v*cv.height);x.fillRect(i*bw+1,cv.height-bh,bw-2,bh)}
 }
 function lyHTML(t){return esc(t).replace(/【(.+?)】/g,'<mark class="kw">$1</mark>').replace(/／/g,'<span class="fl"> ／ </span>')}
