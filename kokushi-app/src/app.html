@@ -1125,7 +1125,7 @@ function bassNote(out,t,m,dur,v,wave,pluck){
   if(SG.bass!=="chip"&&playSamp(out,SG.bass,t,m,dur,v*1.1,.06))return;
   const c=A.ctx,o=osc(c,wave,mtof(m)),lp=c.createBiquadFilter(),g=c.createGain();lp.type="lowpass";lp.frequency.value=wave==="sine"?2000:750;o.connect(lp).connect(g).connect(out);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.006);if(pluck)g.gain.setTargetAtTime(v*.3,t+.01,.2);g.gain.setValueAtTime(pluck?v*.3:v,t+dur-.03);g.gain.linearRampToValueAtTime(0,t+dur);o.start(t);o.stop(t+dur+.02)}
 
-const key=()=>useSing()?(scName()==="min"?45:48)+12*Math.log2(singRate()):48+((SG.song?SG.song.seed:0)%7);
+const key=()=>useSing()?(scName()==="min"?42:45)+12*Math.log2(singRate()):48+((SG.song?SG.song.seed:0)%7);
 const scale=()=>SCALES[scName()];
 const sn=d=>{const s=scale();return s[((d%7)+7)%7]+12*Math.floor(d/7)};
 // cbars：1つの和音を何小節鳴らすか（カノン進行は2小節ずつ＝16小節で一回り）。coff：歌詞が始まる小節（1）を進行の頭にそろえる
