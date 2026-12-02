@@ -240,6 +240,11 @@ html[data-skin="pop"] #ecg{opacity:.32}
 #eqbg{position:fixed;left:0;right:0;bottom:0;width:100vw;height:36vh;z-index:-1;pointer-events:none;opacity:.16}
 html[data-skin="pop"] #eqbg{opacity:.24}
 canvas#viz{display:none}
+
+/* 覚えた歌詞のチェック */
+.memo{font:inherit;font-size:.74rem;margin-left:6px;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:1px 9px;cursor:pointer;vertical-align:middle}
+.memo[aria-pressed="true"]{background:var(--ok-soft,#e1f2e9);color:var(--ok,#1d7a4e);border-color:var(--ok,#1d7a4e);font-weight:700}
+.ly.memd .tx{opacity:.55}
 </style>
 
 <canvas id="ecg" aria-hidden="true"></canvas>
@@ -870,18 +875,23 @@ async function loadRapGen(){if(RAPGEN)return RAPGEN;try{RAPGEN=window.EMBED_PAST
 const srcOf=qid=>String(qid).slice(0,4)+String(+String(qid).slice(4));
 function genLine(sub,k,li,sec){const g=sub==="_hot"?RAPGEN._hot[k]:RAPGEN[sub][k],x=g[li],qid=g[0][4],base=sub==="_hot"?`M${k}`:`G${qid}`,id=`${base}_${li}`;
   return {sec,text:x[0],yomi:x[1],clips:[id+"a",id+"b"],flow:true,cp:base,src:li===0&&qid?srcOf(qid):""}}
+/* 覚えた歌詞：2行1組ごとにチェック。チェックした組は次の曲から出さない（サビは対象外） */
+const MEMKEY="kokushi-memorized";let MEM=new Set();try{MEM=new Set(JSON.parse(localStorage.getItem(MEMKEY)||"[]"))}catch(e){}
+const saveMem=()=>{try{localStorage.setItem(MEMKEY,JSON.stringify([...MEM]))}catch(e){}};
+const memKey=l=>{if(!l||!l.clips||/サビ/.test(l.sec))return null;return l.clips[0].slice(0,-1).replace(/_\d+$/,"")};
+const memd=k=>!!k&&MEM.has(k);
 function rapExam(){
   const subs=subjsNow().filter(x=>RAPLYR[x]);if(!subs.length)return null;
   const L=(sub,ci,li,sec)=>{const si=SUBJECTS.indexOf(sub),x=(ci==="h"?RAPLYR[sub].h:RAPLYR[sub].c[ci])[li],id=`P${si}_${ci}_${li}`;return {sec,text:x[0],yomi:x[1],clips:[id+"a",id+"b"],flow:true,cp:`${si}_${ci}`,src:x[4]||""}};
   // 過去問に絡めた組（出典付き）を必ず多めに入れる
-  const pools=subs.map(sub=>{const all=RAPLYR[sub].c.map((_,i)=>({sub,i,p:!!RAPLYR[sub].c[i][0][4]}));const ps=shuffle(all.filter(x=>x.p)),os=shuffle(all.filter(x=>!x.p));const o=[];while(ps.length||os.length){if(ps.length)o.push(ps.shift());if(ps.length&&o.length%3!==2)o.push(ps.shift());else if(os.length)o.push(os.shift())}return o});
+  const pools=subs.map(sub=>{const all=RAPLYR[sub].c.map((_,i)=>({sub,i,p:!!RAPLYR[sub].c[i][0][4]})).filter(x=>!MEM.has(`P${SUBJECTS.indexOf(sub)}_${x.i}`));const ps=shuffle(all.filter(x=>x.p)),os=shuffle(all.filter(x=>!x.p));const o=[];while(ps.length||os.length){if(ps.length)o.push(ps.shift());if(ps.length&&o.length%3!==2)o.push(ps.shift());else if(os.length)o.push(os.shift())}return o});
   const pick=[];for(let r=0;pick.length<12&&r<20;r++)pools.forEach(pl=>{if(pl[r]&&pick.length<12)pick.push(pl[r])});
   const cp=(p,sec)=>[L(p.sub,p.i,0,sec),L(p.sub,p.i,1,sec)];
   const hook=[L(subs[0],"h",0,"サビ"),L(subs[0],"h",1,"サビ")];
   if(RAPGEN&&RAPGEN._hot){// 手書き4組 → サビ → メッセージ → 過去問の組4つ → サビ → メッセージ → 過去問の組4つ → サビ
-    const has=id=>!!(CLIP.man&&CLIP.man.clips[id]),gp=shuffle(subs.flatMap(sub=>(RAPGEN[sub]||[]).map((_,k)=>({sub,k,r:has(`G${RAPGEN[sub][k][0][4]}_1b`)?0:1})))).sort((x,y)=>x.r-y.r).slice(0,12),gc=(g,sec)=>[genLine(g.sub,g.k,0,sec),genLine(g.sub,g.k,1,sec)];
+    const has=id=>!!(CLIP.man&&CLIP.man.clips[id]),gp=shuffle(subs.flatMap(sub=>(RAPGEN[sub]||[]).map((_,k)=>({sub,k,m:MEM.has(`G${RAPGEN[sub][k][0][4]}`),r:has(`G${RAPGEN[sub][k][0][4]}_1b`)?0:1})))).filter(g=>!g.m).sort((x,y)=>x.r-y.r).slice(0,12),gc=(g,sec)=>[genLine(g.sub,g.k,0,sec),genLine(g.sub,g.k,1,sec)];
     // 熱いメッセージは1曲に4組（ブリッジ）
-    const hs=shuffle(RAPGEN._hot.map((_,k)=>k)).sort((x,y)=>(has(`sM${x}_1`)?0:1)-(has(`sM${y}_1`)?0:1)).slice(0,4),msg=hs.map(hk=>[genLine("_hot",hk,0,"メッセージ"),genLine("_hot",hk,1,"メッセージ")]);
+    const hs=shuffle(RAPGEN._hot.map((_,k)=>k).filter(k=>!MEM.has(`M${k}`))).sort((x,y)=>(has(`sM${x}_1`)?0:1)-(has(`sM${y}_1`)?0:1)).slice(0,4),msg=hs.map(hk=>[genLine("_hot",hk,0,"メッセージ"),genLine("_hot",hk,1,"メッセージ")]);
     // 1曲50行（声100本）：手書き4組 → サビ → メッセージ → 過去問5組 → サビ → 手書き4組 → メッセージ → 過去問7組 → サビ
     if(gp.length>=4)return {title:subjLabel()+" 国試ラップ",lines:[...pick.slice(0,4).flatMap(p=>cp(p,"A")),...hook,...msg[0],...gp.slice(0,5).flatMap(g=>gc(g,"B")),...(msg[1]||[]),...hook.map(x=>({...x})),...pick.slice(4,8).flatMap(p=>cp(p,"C")),...(msg[2]||[]),...gp.slice(5,12).flatMap(g=>gc(g,"D")),...(msg[3]||[]),...hook.map(x=>({...x}))],src:"auto",level:"exam"};
   }
@@ -1798,6 +1808,7 @@ function drawViz(){
   x.clearRect(0,0,cv.width,cv.height);{if(document.documentElement.dataset.skin==="pop"){const gr=x.createLinearGradient(0,0,cv.width,0);gr.addColorStop(0,"#ff6fb5");gr.addColorStop(.5,"#a36bff");gr.addColorStop(1,"#4fb8ff");x.fillStyle=gr}else x.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--accent")}
   const n=48,bw=cv.width/n;for(let i=0;i<n;i++){const v=data[Math.floor(i*data.length/n/1.4)]/255;const bh=Math.max(2*dpr,v*cv.height);x.fillRect(i*bw+1,cv.height-bh,bw-2,bh)}
 }
+function memStat(){const s=SG.song,ks=s?[...new Set(s.lines.map(memKey).filter(Boolean))]:[];return `覚えた歌詞：${MEM.size} 組（この曲 ${ks.filter(memd).length} / ${ks.length} 組）。チェックした組は、次に作る曲から出なくなります。`}
 function lyHTML(t){return esc(t).replace(/【(.+?)】/g,'<mark class="kw">$1</mark>').replace(/／/g,'<span class="fl"> ／ </span>')}
 function updateMini(){
   const m=document.getElementById("mini");if(!m)return;const show=P.on&&view!=="song";m.hidden=!show;document.body.classList.toggle("has-mini",show);
@@ -1860,7 +1871,7 @@ function songHTML(){
     </div>
     ${SG.vocal==="sing"&&CAN_VV?vvPanelHTML():""}
     ${recPanelHTML()}
-    <div class="lyrics ${SG.blank?"blank":""}">${s.lines.map((l,i)=>`<div class="ly ${/サビ/.test(l.sec)?"chorus":""} ${P.on&&i===P.line?"cur":""}"><span class="tx">${lyHTML(l.text)}${l.src?`<button class="srcq" data-q="${esc(l.src)}" aria-label="この過去問を解く">第${esc(l.src.slice(0,3))}回 ${esc(l.src.slice(3,4))}-${esc(l.src.slice(4))} ▸解く</button>`:""}${l.yomi&&SG.vocal!=="rap"?`<span class="yomi">${esc(l.yomi)}</span>`:""}</span></div>`).join("")}</div>
+    <div class="lyrics ${SG.blank?"blank":""}">${s.lines.map((l,i)=>`<div class="ly ${/サビ/.test(l.sec)?"chorus":""} ${P.on&&i===P.line?"cur":""} ${memd(memKey(l))?"memd":""}" data-memrow="${esc(memKey(l)||"")}"><span class="tx">${lyHTML(l.text)}${l.src?`<button class="srcq" data-q="${esc(l.src)}" aria-label="この過去問を解く">第${esc(l.src.slice(0,3))}回 ${esc(l.src.slice(3,4))}-${esc(l.src.slice(4))} ▸解く</button>`:""}${memKey(l)?`<button class="memo" data-mem="${esc(memKey(l))}" aria-pressed="${memd(memKey(l))}">✓ 覚えた</button>`:""}${l.yomi&&SG.vocal!=="rap"?`<span class="yomi">${esc(l.yomi)}</span>`:""}</span></div>`).join("")}</div><p class="note" id="memstat">${memStat()}</p>
     ${SG.expOpen?`<div class="exp">
       <b>人に近い歌声にする（無料の歌声ソフト VOICEVOX を使用）</b>
       <p>歌声ソフトが、楽譜から自動で人に近い歌声を作ります。作った歌声をここに戻すと、伴奏に合わせて流れます。ソフトはご自分のPCに入れて使います（職場PCでは使えません）。</p>
@@ -1912,6 +1923,7 @@ function qmRender(){let el=document.getElementById("qmodal");if(!QM.open){if(el)
 }
 async function openPastQ(src){Object.assign(QM,{open:true,q:null,src,sel:[],done:false,ans:""});qmRender();QM.q=await pastQ(src);if(QM.open&&QM.src===src){if(!QM.q)QM.src=src;qmRender()}}
 function bindSong(){
+  document.querySelectorAll("[data-mem]").forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.mem;if(MEM.has(k))MEM.delete(k);else MEM.add(k);saveMem();const on=MEM.has(k);document.querySelectorAll(`[data-mem="${CSS.escape(k)}"]`).forEach(x=>x.setAttribute("aria-pressed",String(on)));document.querySelectorAll(`[data-memrow="${CSS.escape(k)}"]`).forEach(x=>x.classList.toggle("memd",on));const ms=document.getElementById("memstat");if(ms)ms.textContent=memStat()});
   document.querySelectorAll("[data-q]").forEach(b=>b.onclick=e=>{e.stopPropagation();openPastQ(b.dataset.q)});
   const q=s=>document.querySelectorAll(s),on=(id,f,ev)=>{const e=document.getElementById(id);if(e)e.addEventListener(ev||"click",f)};
   q("[data-subj]").forEach(b=>b.onclick=()=>{const k=b.dataset.subj;SG.subjs=SG.subjs.includes(k)?SG.subjs.filter(x=>x!==k):[...SG.subjs,k].slice(-3);render()});
