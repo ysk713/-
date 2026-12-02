@@ -1845,7 +1845,7 @@ function songHTML(){
       <div class="field" ${SG.vocal==="read"||SG.vocal==="rap"?"":"hidden"}><label class="label" for="s-voice">声（読み上げ・ラップ）</label><select id="s-voice" ${SG.vocal==="read"||SG.vocal==="rap"?"":"disabled"} ${caps.tts?"":"hidden"}>${selOpts(VOICES,SG.voice)}</select></div>
       <div class="field"><label class="label" for="s-bpm">テンポ <span class="num" id="s-bpmv">${bpmNow()}</span> BPM</label><input type="range" id="s-bpm" min="${useSing()?77:60}" max="${useSing()?120:170}" value="${bpmNow()}"></div>
     </div>
-    <div class="field"><label class="label" for="s-vibe">好きな雰囲気（Claudeに作詞を頼むときに使います）</label><input type="text" id="s-vibe" maxlength="80" value="${esc(SG.vibe)}" placeholder="例：夏の夜のドライブ、疾走感のあるサビ、語呂合わせ多め"></div>
+    <div class="field" hidden><label class="label" for="s-vibe">好きな雰囲気（Claudeに作詞を頼むときに使います）</label><input type="text" id="s-vibe" maxlength="80" value="${esc(SG.vibe)}" placeholder="例：夏の夜のドライブ、疾走感のあるサビ、語呂合わせ多め"></div>
     <div class="row"><span class="note"><span id="s-load"></span>。設定は再生中でも次の小節から反映されます</span><span style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn ghost" id="s-auto">かんたん作詞で作曲</button>
       ${caps.sample?`<button class="btn" id="s-claude" ${SG.busy?"disabled":""}>${SG.busy?"作詞中…":s&&(s.src==="question"||s.src==="past")?"Claudeに作詞を頼む":"Claudeに作詞を頼む"}</button>`:""}</span></div>
