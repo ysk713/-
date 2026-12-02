@@ -51,7 +51,8 @@
   - エレピ：jRhodes3d（Jeff Learman。https://github.com/sfzinstruments/jlearman.jRhodes3d 、サンプルは CC BY）。
   - 弦楽合奏・バイオリン・チェロ・フルート・トランペット・ホルン（brass）・ハープ・マリンバ：VSCO 2 Community Edition（https://github.com/sgossner/VSCO-2-CE 、CC0）。
   - ウッドベース（bass_acoustic）：Karoryfer Meatbass（https://github.com/sfzinstruments/karoryfer.meatbass 、CC0）。
-  - ギター3種・エレキベース・サックス・オルガンは tonejs-instruments（Nicholas Brosowsky ほか。https://github.com/nbrosowsky/tonejs-instruments 、CC BY 3.0）。そのほかは GeneralUser GS（S. Christian Collins 作。改変・同梱自由。`snd/LICENSE-GeneralUser-GS.txt`）から書き出したもの。
+  - ひずみギター・シンセ・パッド・コーラス・三味線・琴・尺八・スチールドラム・和太鼓・バンジョー・クラビネット・アコーディオン・ハーモニカ・ビブラフォン・チェンバロ・スラップベース・シンセベース：FluidR3 GM（Frank Wen 作。midi-js-soundfonts〔https://github.com/gleitz/midi-js-soundfonts 〕で書き出された音、CC BY 3.0）。作り方は `tools/snd/build_fluid.py`。
+  - ギター3種・エレキベース・サックス・オルガンは tonejs-instruments（Nicholas Brosowsky ほか。https://github.com/nbrosowsky/tonejs-instruments 、CC BY 3.0）。ドラムの808・ブラシは GeneralUser GS（S. Christian Collins 作。改変・同梱自由。`snd/LICENSE-GeneralUser-GS.txt`）から書き出したもの。
 
 Pages 版の Content-Security-Policy は外部への通信を禁止しています。例外は同じフォルダの `snd/` と、同じPCの VOICEVOX（127.0.0.1 / localhost のポート50021）だけです。
 
