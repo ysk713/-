@@ -1,0 +1,39 @@
+# 世界医療情報マップ 引き継ぎメモ（2026-12-03 時点）
+
+クラウドの Claude Code で開発してきた分を、Mac での開発に引き継ぐためのメモ。
+作業の前に `git pull`（毎朝の自動収集がこのブランチにデータを入れるため）。
+
+## 基本
+- 開発ブランチ: `claude/magical-cori-brrhwd`（push はこのブランチだけ）
+- 公開: GitHub Pages https://ysk713.github.io/-/world-health-map/ ／ iPhone アプリ（TestFlight。Bundle ID `io.github.ysk713.worldhealthmap`、表示名 Health Map）
+- 月報くん（geppou）とは完全に別のアプリとして扱う（利用者の指示）。触らない
+- 「ラップで国試」（kokushi-app）は別の会話で開発中。このアプリの作業では触らない
+- 画面は英語が基本で日本語に切り替え（端末が日本語なら最初から日本語）。文言は `L("日本語", "English")`
+- 動かし方・Mac での開発手順は `../README.md`、iPhone アプリは `../app-ios/README.md`
+
+## iPhone アプリの組み立て（GitHub Actions: `.github/workflows/world-health-map-ios.yml`）
+- push すると Mac で組み立てて確認だけ。コミットの説明に `[testflight]` を書いて push すると TestFlight に送る（利用者の了承済み）。Actions の「Run workflow」（upload）でも送れる
+- 組み立て（archive）は署名なし、書き出し（export）のときに Apple 管理の配布用証明書で署名する。こうしないと開発用証明書が増えて上限エラーになった
+- 通知の部品の名前は `CapacitorBackgroundRunner`（`BackgroundRunner` ではない。間違えると登録ボタンが出ない）
+- 通知の見張り役は `app-ios/runners/news-alert.js`。組み立て時に `scripts/diseases.json` と sources.json の種類の見分け方が先頭に書き込まれる
+- アプリ版は `data/news/*`・`data/vaccines.json`・`data/anthems.json` を公開サイトから読む（アプリを入れ直さなくても最新）
+
+## 最近入れた主な機能
+- 通知（アプリ版）: 国・都市を最大10か所。地図の国のカードや通知の欄で登録、地図に印と名前、ニュースの種類と時間帯を選べる、Google ニュースの最新見出しを見張り役が直接見に行く、登録した場所の新着（医療を先に）
+- ツアー: 世界・地域・病気・国内・登録した場所。1か所約30秒、カードに ◀ ⏸ 次の国へ ▶
+- 国歌: 国のカードとツアーで「国歌を聞く」。ツアー中は次の国でも自動で流し、フェードイン・アウト。一覧は `scripts/build_anthems.py`（Wikidata＋Commons）、毎日の収集で録音のない国を探し直す
+- 欄の折りたたみ（見出しを押す。状態を覚える）、地図をたたむ、文字の大きさ（小・標準・大・特大、ふだんは大）
+- 国の画面のニュースは種類ごとの横タブ、記事に「公的機関／報道」「今日・N日前」「自動翻訳」
+- 横長の地図（拡大していないときは上下に動かない）、地図を動かし始めたらカードを消す、スマホは地図の左右の端でスクロール
+- 初回の使い方案内（? ボタン）、凡例をたためる
+- 在外公館の位置とカード（`scripts/build_missions.py`、首都以外の大使館の位置も直した）
+
+## 残っていること・確かめたいこと
+- 国歌の録音がまだ見つからない国: AX BF BI CD EH GU GW KI KP MD MK MN NC PF PG TG TT UA WS（毎日の収集で探し続ける。Commons はクラウド環境からだと 429 で断られやすい）
+- 公的機関の集め先（WHO 地域事務局・PAHO・Africa CDC・UNICEF・CDC・UKHSA・厚労省・FORTH・JIHS、国ごとの公的機関検索）を足した。収集後に件数が増えたか確かめる
+- iPhone 実機で未確認: 通知が実際に届くか（時間帯・種類）、国歌が鳴るか、2本指の拡大でカードが消えるか、地図の端のスクロール
+- claude.ai 版（https://claude.ai/artifact/59HVkhC9x6A1m681bXLshk）は最近の機能が入っていない古い版
+- Android 版は未着手（AI 意見調査で要望あり）
+
+## 試験のしかた（クラウドでやっていた方法）
+Playwright でローカルのサーバーを開き、d3・topojson・地図データは `app-ios/node_modules` から差し替えて動かした。アプリ版は `window.WHM_NATIVE = true` と `window.Capacitor = { Plugins: { CapacitorBackgroundRunner: … } }` を仮に用意して試す。
