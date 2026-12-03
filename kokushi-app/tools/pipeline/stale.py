@@ -5,7 +5,7 @@ sys.path.insert(0,os.environ.get('VV_DIR','voicevox'));from singmel import score
 S=os.environ.get('KOKUSHI_WORK','work');V=os.environ.get('VV_DIR','voicevox')
 C=json.load(open(S+'/current.json'))
 import re
-CASE={x['id'][:-2] for x in C if x['id'].endswith('_0') and re.match(r'^\d+(歳|か月|日)',x['t'])}  # 症例の組（2小節に収める）
+CASE={x['id'][:-2] for x in C if x['id'].endswith(('_0','_4')) and re.match(r'^\d+(歳|か月|日)',x['t'])}  # 症例の組（1行を2小節に収める。4行の組は _4〜_7）
 sp=json.load(open(S+'/speechrec.json'))
 # 録り直しの一覧のうち、実際に録音ファイルがあるものだけを「録音済み」とする
 for f,d in [('job_rec.json','rec2'),('job_mrec.json','rec2'),('job_rec3.json','rec4'),('job_mrec3.json','rec4'),('job_rec4.json','rec5'),('job_mrec4.json','rec5')]:

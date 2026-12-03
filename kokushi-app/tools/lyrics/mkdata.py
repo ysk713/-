@@ -11,5 +11,5 @@ raw=json.load(open('gen_raw.json'));out={}
 for sub,v in raw.items():
     out[sub]=[[line(x['l'][0])+[x['id']],line(x['l'][1])] for x in v]
 out['_hot']=[[line(a),line(b)] for a,b in HOT]
-json.dump(out,open('/home/user/-/kokushi-app/data/rapgen.json','w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
+json.dump(out,open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'..','..','data','rapgen.json'),'w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
 n=sum(len(v) for v in out.values());print(n,'couplets',n*2,'lines')

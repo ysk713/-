@@ -873,7 +873,9 @@ const lyrClip=(si,k)=>`L${si}_${k}`;
 let RAPGEN=null;
 async function loadRapGen(){if(RAPGEN)return RAPGEN;try{RAPGEN=window.EMBED_PAST&&!window.EMBED_PAST.files["rapgen.json"]?{}:await fetchJSON("data/rapgen.json")}catch(e){RAPGEN={}}if(typeof preloadClips==="function"&&CLIP.man)preloadClips();return RAPGEN}
 const srcOf=qid=>String(qid).slice(0,4)+String(+String(qid).slice(4));
-function genLine(sub,k,li,sec){const g=sub==="_hot"?RAPGEN._hot[k]:RAPGEN[sub][k],x=g[li],qid=g[0][4],base=sub==="_hot"?`M${k}`:`G${qid}`,id=`${base}_${li}`;
+/* 症例の4行の組（年齢・性別／主訴 → 決め手の所見 → 問い → 答え）は、声の番号を _4〜_7 にする（2行だったころの _0・_1 の声と混ざらないように） */
+const genLid=(g,li)=>g.length>2?li+4:li;
+function genLine(sub,k,li,sec){const g=sub==="_hot"?RAPGEN._hot[k]:RAPGEN[sub][k],x=g[li],qid=g[0][4],base=sub==="_hot"?`M${k}`:`G${qid}`,id=`${base}_${genLid(g,li)}`;
   return {sec,text:x[0],yomi:x[1],clips:[id+"a",id+"b"],flow:true,cp:base,src:li===0&&qid?srcOf(qid):""}}
 /* 覚えた歌詞：2行1組ごとにチェック。チェックした組は次の曲から出さない（サビは対象外） */
 const MEMKEY="kokushi-memorized";let MEM=new Set();try{MEM=new Set(JSON.parse(localStorage.getItem(MEMKEY)||"[]"))}catch(e){}
@@ -889,11 +891,18 @@ function rapExam(){
   const cp=(p,sec)=>[L(p.sub,p.i,0,sec),L(p.sub,p.i,1,sec)];
   const hook=[L(subs[0],"h",0,"サビ"),L(subs[0],"h",1,"サビ")];
   if(RAPGEN&&RAPGEN._hot){// 手書き4組 → サビ → メッセージ → 過去問の組4つ → サビ → メッセージ → 過去問の組4つ → サビ
-    const has=id=>!!(CLIP.man&&CLIP.man.clips[id]),gp=shuffle(subs.flatMap(sub=>(RAPGEN[sub]||[]).map((_,k)=>({sub,k,m:MEM.has(`G${RAPGEN[sub][k][0][4]}`),r:has(`G${RAPGEN[sub][k][0][4]}_1b`)?0:1})))).filter(g=>!g.m).sort((x,y)=>x.r-y.r).slice(0,12),gc=(g,sec)=>[genLine(g.sub,g.k,0,sec),genLine(g.sub,g.k,1,sec)];
+    const has=id=>!!(CLIP.man&&CLIP.man.clips[id]),
+      // 声があるか（最後の行の歌声か話し声）。4行の組は、声ができるまで出さない
+      voiced=g=>{const b=`G${g[0][4]}_${genLid(g,g.length-1)}`;return has("s"+b)||has(b+"b")},
+      gp=shuffle(subs.flatMap(sub=>(RAPGEN[sub]||[]).map((g,k)=>({sub,k,n:g.length,m:MEM.has(`G${g[0][4]}`),r:voiced(g)?0:1})))).filter(g=>!g.m&&!(g.n>2&&g.r&&CLIP.man)).sort((x,y)=>x.r-y.r),
+      gc=(g,sec)=>RAPGEN[g.sub][g.k].map((_,li)=>genLine(g.sub,g.k,li,sec)),
+      // 過去問の組を、行の数が n 行になるまで取る（4行の組があっても曲の長さがほぼ同じになるように）
+      take=n=>{const o=[];let c=0;while(gp.length&&c<n){const g=gp.shift();o.push(g);c+=g.n}return o};
     // 熱いメッセージは1曲に4組（ブリッジ）
     const hs=shuffle(RAPGEN._hot.map((_,k)=>k)).sort((x,y)=>(has(`sM${x}_1`)?0:1)-(has(`sM${y}_1`)?0:1)).slice(0,4),msg=hs.map(hk=>[genLine("_hot",hk,0,"メッセージ"),genLine("_hot",hk,1,"メッセージ")]);
     // 1曲50行（声100本）：手書き4組 → サビ → メッセージ → 過去問5組 → サビ → 手書き4組 → メッセージ → 過去問7組 → サビ
-    if(gp.length>=4)return {title:subjLabel()+" 国試ラップ",lines:[...pick.slice(0,4).flatMap(p=>cp(p,"A")),...hook,...msg[0],...gp.slice(0,5).flatMap(g=>gc(g,"B")),...(msg[1]||[]),...hook.map(x=>({...x})),...pick.slice(4,8).flatMap(p=>cp(p,"C")),...(msg[2]||[]),...gp.slice(5,12).flatMap(g=>gc(g,"D")),...(msg[3]||[]),...hook.map(x=>({...x}))],src:"auto",level:"exam"};
+    const gB=take(10),gD=take(14);
+    if(gB.length+gD.length>=4)return {title:subjLabel()+" 国試ラップ",lines:[...pick.slice(0,4).flatMap(p=>cp(p,"A")),...hook,...msg[0],...gB.flatMap(g=>gc(g,"B")),...(msg[1]||[]),...hook.map(x=>({...x})),...pick.slice(4,8).flatMap(p=>cp(p,"C")),...(msg[2]||[]),...gD.flatMap(g=>gc(g,"D")),...(msg[3]||[]),...hook.map(x=>({...x}))],src:"auto",level:"exam"};
   }
   return {title:subjLabel()+" 国試ラップ",lines:[...pick.slice(0,4).flatMap(p=>cp(p,"A")),...hook,...pick.slice(4,8).flatMap(p=>cp(p,"B")),...hook.map(x=>({...x})),...pick.slice(8,12).flatMap(p=>cp(p,"C")),...hook.map(x=>({...x}))],src:"auto",level:"exam"};
 }
@@ -1586,7 +1595,7 @@ function clipList(){
   Object.entries(RAP).forEach(([q,pr])=>pr.forEach(([t,y],i)=>L.push({id:`r${q}_${i}`,text:t,yomi:y,kind:"rap"})));
   ADLIBS.forEach((a,i)=>L.push({id:"b"+i,text:a,yomi:"",kind:"adlib"}));
   SUBJECTS.forEach((sub,si)=>{const d=LYR[sub];if(!d)return;d.v.forEach((l,i)=>L.push({id:lyrClip(si,i),text:l[0],yomi:l[1],kind:"exam"}));d.h.forEach((l,j)=>L.push({id:lyrClip(si,"h"+j),text:l[0],yomi:l[1],kind:"exam"}))});
-  if(RAPGEN)Object.entries(RAPGEN).forEach(([sub,arr])=>arr.forEach((g,k)=>{const base=sub==="_hot"?`M${k}`:`G${g[0][4]}`;g.forEach((x,li)=>["a","b"].forEach((h,j)=>L.push({id:`${base}_${li}${h}`,text:x[0].split("／")[j]||"",yomi:"",speech:x[2+j]||"",kind:"rap2"})))}));
+  if(RAPGEN)Object.entries(RAPGEN).forEach(([sub,arr])=>arr.forEach((g,k)=>{const base=sub==="_hot"?`M${k}`:`G${g[0][4]}`;g.forEach((x,li)=>["a","b"].forEach((h,j)=>L.push({id:`${base}_${genLid(g,li)}${h}`,text:x[0].split("／")[j]||"",yomi:"",speech:x[2+j]||"",kind:"rap2"})))}));
   SUBJECTS.forEach((sub,si)=>{const d=RAPLYR[sub];if(!d)return;[...d.c.map((c,ci)=>[c,ci]),[d.h,"h"]].forEach(([c,ci])=>c.forEach((x,li)=>["a","b"].forEach((h,k)=>L.push({id:`P${si}_${ci}_${li}${h}`,text:x[0].split("／")[k]||"",yomi:"",speech:x[2+k]||"",kind:"rap2"}))))});
   return L;
 }
