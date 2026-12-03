@@ -4,6 +4,8 @@
 const WORLD_URL = window.WHM_WORLD_URL || "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json";
 // iPhone アプリ版（app-ios/）では、収集データを公開サイトから読み、読めたものを端末に取っておく
 const NATIVE = !!window.WHM_NATIVE;
+// claude.ai 版: 外の画像・動画の埋め込み・音声は読めないので、動画は YouTube へのリンクにする（国歌は一覧を入れないのでボタンが出ない）
+const ARTIFACT = !!window.WHM_ARTIFACT;
 const DATA_BASE = window.WHM_DATA_BASE || "";
 const REGIONS = [
   ["all", "世界全体", "World"], ["asia", "アジア", "Asia"], ["middle_east", "中東", "Middle East"],
@@ -2776,7 +2778,7 @@ function videoCards(videos) {
     const label = el("span", { class: "video-card-title" });
     setHeadline(label, v);
     return el("li", {}, el("a", { class: "video-card", href: `https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}`, target: "_blank", rel: "noopener noreferrer" },
-      el("img", { src: `https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg`, alt: "", loading: "lazy" }),
+      ARTIFACT ? null : el("img", { src: `https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg`, alt: "", loading: "lazy" }),
       el("span", {}, label, el("span", { class: "muted" }, `${v.channel || ""}${v.date ? L("・", " · ") + fmtDate(v.date) : ""}`))));
   }));
 }
@@ -3089,7 +3091,7 @@ function shareButton(title, hash) {
 }
 
 function videoBlock(videos) {
-  if (NATIVE) return videos?.length ? videoCards(videos) : null;
+  if (NATIVE || ARTIFACT) return videos?.length ? videoCards(videos) : null;
   if (!videos?.length) return null;
   const node = $("#tpl-video").content.firstElementChild.cloneNode(true);
   const frame = node.querySelector("iframe");
