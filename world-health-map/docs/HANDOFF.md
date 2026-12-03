@@ -29,7 +29,7 @@
 - 在外公館の位置とカード（`scripts/build_missions.py`、首都以外の大使館の位置も直した）
 
 ## 残っていること・確かめたいこと
-- 国歌の録音がまだ見つからない国: AX BF BI CD EH GU GW KI KP MD MK MN NC PF PG TG TT UA WS（毎日の収集で探し続ける。Commons はクラウド環境からだと 429 で断られやすい）
+- 国歌の録音がまだ見つからない国: CD EH KP MN TG TT（2026-12-04 に Mac から探して 13 か国を足した。自動の検索で見つからない録音は `scripts/build_anthems.py` の MANUAL に手で書く。Wikidata の録音より優先する。セネガルは Wikidata の録音が文化協定の朗読だったので直した。グアム・ニューカレドニア・仏領ポリネシア・オーランドは SOVEREIGN で米・仏・フィンランドの国歌を使う）
 - 公的機関の集め先を足した結果（2026-12-04 確認）: 公的機関の記事 10件（11/29）→ 1,783件（12/02）、224か国に。WHO・UNICEF が大半。UKHSA・厚労省・FORTH は数件、JIHS は 0件（国に結びつく見出しが少ないため）
 - iPhone 実機で未確認: 通知が実際に届くか（時間帯・種類）、国歌が鳴るか、2本指の拡大でカードが消えるか、地図の端のスクロール
 - claude.ai 版（https://claude.ai/artifact/59HVkhC9x6A1m681bXLshk）は 2026-12-04 に Pages 版（12/03 のデータ）にそろえた。データは毎朝は変わらないので、ときどき `python3 scripts/build_artifact.py` で `artifact/` を作り、中身を publish_files（mode replace、slug は UUID `218cabb0-b7db-4fcc-8689-75471dcff0db`）で出し直す。claude.ai では外の音声・画像・動画の埋め込みが使えないため、国歌のボタンは出ず、動画は YouTube へのリンクになる。空気の質のその場の取得（Open-Meteo）もできない（毎朝の aqi.json は出る）

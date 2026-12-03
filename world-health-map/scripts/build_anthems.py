@@ -42,6 +42,22 @@ SKIP = {"AQ", "HM", "GS", "TF", "IO", "BV", "UM"}
 SEARCH_EXTRA = {"GB": ["God Save the King", "God Save the Queen"], "CN": ["March of the Volunteers"], "ES": ["Marcha Real"],
                 "PT": ["A Portuguesa"], "UA": ["Shche ne vmerla Ukrainy"], "KP": ["Aegukka"], "HK": ["March of the Volunteers"], "MO": ["March of the Volunteers"]}
 UK_TERRITORIES = {"AI", "BM", "FK", "GG", "JE", "KY", "MS", "PN", "SH", "TC", "VG", "IM", "GI"}
+# 英国以外の国の海外領土・自治地域は、その国の国歌を使う（地域の歌の録音が Commons にないため）
+SOVEREIGN = {"GU": "US", "NC": "FR", "PF": "FR", "AX": "FI"}
+# 自動の検索では見つからない（ファイル名に国名の英語がない等）か、Wikidata の録音がまちがっている国で、
+# Commons で今の国歌の録音だと確かめたもの（2026-12-04）。Wikidata の録音より優先する
+MANUAL = {
+    "BF": "National anthem of Burkina Faso.oga",                        # Une Seule Nuit
+    "BI": "Burundi Bwacu instrumental.ogg",
+    "GW": "Anthem of Guinea Bissau.webm",                               # Esta é a Nossa Pátria Bem Amada（カーボベルデの旧国歌と同じ曲）
+    "KI": "Kiribati Anthem Performed by US Navy Band.oga",
+    "MD": "Imnul Republicii Moldova US NAVY.ogg",                       # Limba noastră
+    "MK": "North Macedonia's National Anthem.ogg",                      # Denes nad Makedonija
+    "PG": "O Arise, All You Sons (instrumental).ogg",
+    "UA": "Ukrainian National Anthem played by U.S. Navy Band.mp3",
+    "WS": "Samoa Tulaʻi.ogg",                                           # The Banner of Freedom
+    "SN": "National Anthem of Senegal.ogg",                             # Le Lion rouge（Wikidata の録音は文化協定の朗読だった）
+}
 
 
 def commons_search(q: str) -> list[str]:
@@ -96,7 +112,9 @@ def main() -> None:
             continue
         o = by.get(a2, {"ja": "", "en": "", "files": set()})
         files = [f for f in sorted(o["files"], key=lambda f: -score(f)) if not f.lower().endswith((".mid", ".midi"))]
-        if not files and a2 not in UK_TERRITORIES:
+        if a2 in MANUAL:
+            files = [MANUAL[a2]]
+        if not files and a2 not in UK_TERRITORIES and a2 not in SOVEREIGN:
             # Commons で探す（国歌の名前 → 「National anthem of 国名」の順）
             names = SEARCH_EXTRA.get(a2, []) + ([o["en"]] if o["en"] else []) + [f"National anthem of {countries[a2]['en']}"]
             for q in names:
@@ -114,6 +132,11 @@ def main() -> None:
     for a2 in sorted(UK_TERRITORIES & set(countries)):
         if a2 not in out and "GB" in out:
             out[a2] = {**out["GB"], "note": "uk"}
+            if a2 in missing:
+                missing.remove(a2)
+    for a2, sov in sorted(SOVEREIGN.items()):
+        if a2 in countries and a2 not in out and sov in out:
+            out[a2] = {**out[sov], "note": sov.lower()}
             if a2 in missing:
                 missing.remove(a2)
     print(f"  録音が見つからない国: {', '.join(missing) or 'なし'}", file=sys.stderr)
