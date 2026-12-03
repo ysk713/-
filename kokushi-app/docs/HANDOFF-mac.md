@@ -18,7 +18,7 @@
 ## 2. 歌詞を直したあと、歌声を作り直す手順（`tools/pipeline/`）
 1. `python3 build.py`（index.html を作る）
 2. `node tools/pipeline/dumpall.js $KOKUSHI_WORK/current.json`（今の全歌詞と読みを書き出す。http://localhost:8765 で表示しておく）
-3. `python3 tools/pipeline/stale.py`（歌声が古い・ない行の一覧 `$VV_DIR/job_sing3.json` を作る。`singbase.json` は前回そろえた時点の読み）
+3. `python3 tools/pipeline/stale.py`（歌声が古い・ない行の一覧 `$VV_DIR/job_sing3.json` を作る。`tools/pipeline/singbase.json`（2026-12-03 にそろえた時点の読み）と `speechrec.json` を `$KOKUSHI_WORK` に写してから使う）
 4. `python3 tools/sing/sing.py $VV_DIR/job_sing3.json $VV_DIR/singlow`（歌声を作る。1行1〜2秒）
 5. `python3 tools/pipeline/merge_sing.py`（voice/ に入れ、clips.json の sing を更新）
 6. 公開前の確認：全行で「画面の歌詞」と「歌声を作った言葉」が一致すること（2026-12-02 の不具合の再発防止）
