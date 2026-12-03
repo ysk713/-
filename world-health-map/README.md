@@ -54,6 +54,48 @@ python3 -m http.server 8000
 
 Python 3.9 以上の標準ライブラリだけで動きます（追加インストール不要）。
 
+## Mac で続きを開発する
+
+### 1. 最初に1回だけ入れるもの
+- **Xcode**（App Store から。iPhone アプリをシミュレーターや実機で動かすのに使う）
+- **Node.js 22**（https://nodejs.org/ の LTS 版）
+- git はターミナルで `xcode-select --install` を実行すると入る
+- Claude Code を使うなら、Claude のデスクトップアプリ（「Code」タブ）か、ターミナルで `npm install -g @anthropic-ai/claude-code`
+
+### 2. リポジトリを取ってくる（最初の1回）
+```bash
+git clone https://github.com/ysk713/-.git ysk713-apps
+cd ysk713-apps
+git checkout claude/magical-cori-brrhwd   # このアプリの開発ブランチ
+```
+2回目からは `git pull` で最新にする（毎朝の収集データがブランチに入るため、作業の前に必ず）。
+
+### 3. ブラウザ版を動かす
+```bash
+cd world-health-map
+python3 -m http.server 8000
+# Safari か Chrome で http://localhost:8000/ を開く
+```
+
+### 4. iPhone アプリ版を動かす（シミュレーター・自分の iPhone）
+```bash
+cd world-health-map/app-ios
+npm ci          # 最初と、package.json が変わったとき
+npm run sync    # app.js などを直したら毎回（www を作り直して iOS のプロジェクトに入れる）
+open ios/App/App.xcodeproj
+```
+Xcode で上の「App」→ 動かす先（iPhone のシミュレーターか、ケーブルでつないだ iPhone）を選び、▶ を押す。
+自分の iPhone で動かすときは、Xcode の「Signing & Capabilities」で Team に自分の Apple Developer のチームを選ぶ。
+
+### 5. 直したら
+```bash
+git add -A
+git commit -m "何を直したか"
+git push
+```
+コミットの説明に `[testflight]` と書いて push すると、GitHub の Mac が組み立てて TestFlight に送る
+（書かなければ壊れていないかの確認だけ）。GitHub の Actions から「Run workflow」で upload に印を付けても送れる。
+
 ## ファイル構成
 
 ```
