@@ -34,6 +34,8 @@
 - Mac の pyopenjtalk（0.4.1）は読み違いが多い。gencase.py は前に作った読みを優先して使い、新しい言葉は `tools/yomi/yomi2.py` の KFIX に足して直した。歌声を作る前に、新しい行の読みを一度見ること。
 - 前からある2行の組の答えにも読み違いがある（例：膀胱瘻造設→「ぞーしつらえ」、飛沫→「しぶき」、呼吸筋→「こきゅーすじ」）。直すと歌声も作り直しになる。
 
+- **自動の組の歌詞の書き直し**（利用者の要望、2026-12-04）：全13分野・1315組を済ませた（`tools/lyrics/rewrite/<分野>.json`。どの組も行末の韻が3音以上）。直すときは `python3 tools/lyrics/rewrite_tool.py check <JSON>` で韻と読みを確かめる。書いたら韻の長さ（行末の母音が答えと何音そろうか）と読みを確かめ、`python3 tools/lyrics/apply_rewrite.py data/rapgen.json <分野>` で入れる。歌声は上の手順2で作る（声の番号 `_2`・`_3`）。
+
 ## 4. 利用者とのやりとりの決まり
 - 日本語。返信の最初に日付入りの題名。アプリを直したら最後に GitHub Pages の URL（https://ysk713.github.io/-/kokushi-app/）。claude.ai 版の URL は案内しない（2026-12-02 から更新しない）
 - 受け取った書類（PDF など）は消す前に必ず確認
