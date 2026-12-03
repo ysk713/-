@@ -1,5 +1,5 @@
 import json,re
-D='/home/user/-/kokushi-app/data'
+import os;D=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','data')
 NEG=r'(誤って|誤り|含まれない|みられない|認められない|適切でない|正しくない|必要性が低い|関連が低い|関係がない|該当しない|可能性が低い|行わない|禁忌|有用でない|頻度が低い|ないのは|ないもの)'
 def ans(q):
     if q.get('num') is not None: return None
