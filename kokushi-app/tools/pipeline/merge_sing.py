@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 S=os.environ.get('KOKUSHI_WORK','work')
 V=os.environ.get('KOKUSHI_APP','kokushi-app')+'/voice';O=os.environ.get('VV_DIR','voicevox')+'/singlow'
 meta=json.load(open(os.environ.get('VV_DIR','voicevox')+'/singmeta.json'))
-man=json.load(open(V+'/clips.json',encoding='utf-8'));art=json.load(open(S+'/artpack/voice/clips.json',encoding='utf-8'))
+man=json.load(open(V+'/clips.json',encoding='utf-8'))
 def packname(cid):
     m=re.match(r'sP(\d+)_',cid)
     if m: return f'spack{m.group(1)}.json'

@@ -4,7 +4,7 @@ import json, sys, os, subprocess
 from voicevox_core.blocking import Onnxruntime, OpenJtalk, Synthesizer, VoiceModelFile
 import pyopenjtalk
 ort = os.environ['VV_ORT']
-syn = Synthesizer(Onnxruntime.load_once(filename=ort), OpenJtalk(os.path.join(os.path.dirname(pyopenjtalk.__file__), 'dictionary')), cpu_num_threads=int(os.environ.get('TH', '4')))
+syn = Synthesizer(Onnxruntime.load_once(filename=ort), OpenJtalk((pyopenjtalk.OPEN_JTALK_DICT_DIR.decode() if hasattr(pyopenjtalk, 'OPEN_JTALK_DICT_DIR') else os.path.join(os.path.dirname(pyopenjtalk.__file__), 'dictionary'))), cpu_num_threads=int(os.environ.get('TH', '4')))
 with VoiceModelFile.open(os.environ.get('VV_VVM_DIR','voicevox_vvm/vvms')+'/0.vvm') as m: syn.load_voice_model(m)
 SP = 3
 clips = json.load(open(sys.argv[1], encoding='utf-8')); out = sys.argv[2]; os.makedirs(out, exist_ok=True)
