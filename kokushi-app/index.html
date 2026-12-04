@@ -27,7 +27,9 @@
   --bg:#10151d; --surface:#18202b; --ink:#e6ebf2; --muted:#9aa6b8; --line:#2a3544;
   --accent:#7fa7ee; --accent-soft:#1d2b44; --ok:#5cc792; --ok-soft:#163327; --ng:#f0857c; --ng-soft:#3a1d1b; --warn:#e2b45a; color-scheme:dark}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.7}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:.9375rem;line-height:1.7}
+/* 文字の大きさ（画面上の「文字」で選ぶ。rem で書いた文字が全部いっしょに大きくなる） */
+html[data-fs="s"]{font-size:87.5%}html[data-fs="l"]{font-size:115%}html[data-fs="xl"]{font-size:132%}
 .wrap{max-width:760px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:20px}
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 h1{font-family:var(--f-head);font-weight:900;font-size:1.5rem;margin:0;letter-spacing:.02em}
@@ -265,12 +267,21 @@ canvas#viz{display:none}
       <button class="skin" data-skin="pastel"><i style="background:linear-gradient(135deg,#c06a9a,#8a5cc2)"></i>パステル</button>
       <button class="skin" data-skin="pop"><i style="background:linear-gradient(135deg,#ff6fb5,#a36bff,#4fb8ff)"></i>ポップ</button>
     </div>
+    <div class="skins" role="group" aria-label="文字の大きさ"><span class="label">文字</span>
+      <button class="skin fs" data-fs="s">小</button>
+      <button class="skin fs" data-fs="m">中</button>
+      <button class="skin fs" data-fs="l">大</button>
+      <button class="skin fs" data-fs="xl">特大</button>
+    </div>
   </header>
 <script>
 // 着せ替え（スタンダード・パステル・ポップ）。選んだものはこのブラウザに覚えておく
 (function(){const KEY="kokushi-skin";let sk="pastel";try{sk=localStorage.getItem(KEY)||"pastel"}catch(e){}
-  const set=v=>{document.documentElement.dataset.skin=v;document.querySelectorAll(".skin").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.skin===v)));try{localStorage.setItem(KEY,v)}catch(e){}};
-  set(sk);document.querySelectorAll(".skin").forEach(b=>b.addEventListener("click",()=>set(b.dataset.skin)))})();
+  const set=v=>{document.documentElement.dataset.skin=v;document.querySelectorAll(".skin[data-skin]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.skin===v)));try{localStorage.setItem(KEY,v)}catch(e){}};
+  set(sk);document.querySelectorAll(".skin[data-skin]").forEach(b=>b.addEventListener("click",()=>set(b.dataset.skin)))})();
+(function(){const KEY="kokushi-fs";let fs="m";try{fs=localStorage.getItem(KEY)||"m"}catch(e){}
+  const set=v=>{document.documentElement.dataset.fs=v;document.querySelectorAll(".fs").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.fs===v)));try{localStorage.setItem(KEY,v)}catch(e){}};
+  set(fs);document.querySelectorAll(".fs").forEach(b=>b.addEventListener("click",()=>set(b.dataset.fs)))})();
 </script>
   <main id="view"></main>
 </div>
@@ -383,7 +394,7 @@ function homeHTML(){
     </div>
     <p class="note">試験日は初期値です。厚生労働省の公式発表に合わせて変更してください。</p>
     <p class="note">このアプリは医師国家試験の学習用です。実際の診療や医学的な判断には使わないでください。問題・解説・歌詞の内容は、教科書や公式の資料で確認してください。</p>
-    <p class="note">クレジット：音声 VOICEVOX:ずんだもん（歌）、VOICEVOX:青山龍星（メッセージ）、VOICEVOX:波音リツ（歌い方）（VOICEVOX を使用）／楽器の音 GeneralUser GS（S. Christian Collins）・tonejs-instruments（CC BY 3.0）・ドラム Virtuosity Drums（CC0）・ピアノ Salamander Grand Piano（Alexander Holm, CC BY 3.0）・エレピ jRhodes3d（Jeff Learman, CC BY）・弦・管・ハープ・マリンバ VSCO 2 Community Edition（CC0）・ウッドベース Karoryfer Meatbass（CC0）・そのほかの楽器 FluidR3 GM（Frank Wen、CC BY 3.0）／過去問 厚生労働省ホームページ（加工して作成）</p>
+    <p class="note">クレジット：音声 VOICEVOX:No.7（歌）、VOICEVOX:青山龍星（メッセージ）、VOICEVOX:ずんだもん、VOICEVOX:波音リツ（歌い方）（VOICEVOX を使用）／楽器の音 GeneralUser GS（S. Christian Collins）・tonejs-instruments（CC BY 3.0）・ドラム Virtuosity Drums（CC0）・ピアノ Salamander Grand Piano（Alexander Holm, CC BY 3.0）・エレピ jRhodes3d（Jeff Learman, CC BY）・弦・管・ハープ・マリンバ VSCO 2 Community Edition（CC0）・ウッドベース Karoryfer Meatbass（CC0）・そのほかの楽器 FluidR3 GM（Frank Wen、CC BY 3.0）／過去問 厚生労働省ホームページ（加工して作成）</p>
   </section>
   <section class="modes" aria-label="演習モード">
     <button class="mode primary" id="m-mock"><b>ミニ模試 10問</b><span>全分野からランダム出題</span></button>
@@ -668,7 +679,7 @@ const scName=()=>G_().forceMin?"min":G_().forceMaj?"maj":M_().scale;
 const SCALES={maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10]};
 const SKEY="kokushi-songs-v1";
 let caps={tts:null,sample:null,downloads:null,ready:false};
-const SG={subjs:[],genre:"lofi",genres:["lofi"],mood:"bright",lead:"nylon",comp:"epiano",bass:"bass_finger",kit:"jazz",pick:{lead:"auto",comp:"auto",bass:"auto",kit:"auto"},vocal:"sing",singer:"f",vox:null,voxAdj:0,voxMsg:"",expKey:null,expOpen:false,expMsg:"",expShowText:false,voice:"buttery",bpm:null,vibe:"",song:null,loop:true,melody:true,blank:false,busy:false,err:"",saved:[]};
+const SG={subjs:[],genre:"lofi",mood:"bright",lead:"nylon",comp:"epiano",bass:"bass_finger",kit:"jazz",pick:{lead:"auto",comp:"auto",bass:"auto",kit:"auto"},vocal:"sing",singer:"f",vox:null,voxAdj:0,voxMsg:"",expKey:null,expOpen:false,expMsg:"",expShowText:false,voice:"buttery",bpm:null,vibe:"",song:null,loop:true,melody:true,blank:false,busy:false,err:"",saved:[]};
 try{SG.saved=JSON.parse(localStorage.getItem(SKEY))||[]}catch(e){}
 function saveSongs(){try{localStorage.setItem(SKEY,JSON.stringify(SG.saved.slice(0,30)))}catch(e){}}
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -893,7 +904,7 @@ const MEMKEY="kokushi-memorized";let MEM=new Set();try{MEM=new Set(JSON.parse(lo
 const saveMem=()=>{try{localStorage.setItem(MEMKEY,JSON.stringify([...MEM]))}catch(e){}};
 const memKey=l=>{if(!l||!l.clips||/サビ/.test(l.sec)||l.clips[0][0]==="M")return null;return l.clips[0].slice(0,-1).replace(/_\d+$/,"")};  // 熱いメッセージ（M）とサビは対象外
 const memd=k=>!!k&&MEM.has(k);
-// メッセージ（青山龍星の _hot の組。今は歌わず話し声で語る）のうち、歌声が途中で裏返る（450〜500Hz に跳ねる）録音がある組。歌声を作り直すまで曲に出さない（2026-12-04 にブラウザで高さを測って選んだ）
+// メッセージ（青山龍星が歌う _hot の組）のうち、歌声が途中で裏返る（450〜500Hz に跳ねる）録音がある組。歌声を作り直すまで曲に出さない（2026-12-04 にブラウザで高さを測って選んだ）
 const MFLIP=new Set();  /* 2026-12-04 歌声を作り直して裏返りが直ったので空にした */
 function rapExam(){
   const subs=subjsNow().filter(x=>RAPLYR[x]);if(!subs.length)return null;
@@ -912,7 +923,7 @@ function rapExam(){
       // 過去問の組を、行の数が n 行になるまで取る（4行の組があっても曲の長さがほぼ同じになるように）
       take=n=>{const o=[];let c=0;while(gp.length&&c<n){const g=gp.shift();o.push(g);c+=g.n}return o};
     // 熱いメッセージは1曲に4組（ブリッジ）
-    const hs=shuffle(RAPGEN._hot.map((_,k)=>k).filter(k=>!MFLIP.has(k))).sort((x,y)=>(has(`M${x}_1b`)?0:1)-(has(`M${y}_1b`)?0:1)).slice(0,4),msg=hs.map(hk=>[genLine("_hot",hk,0,"メッセージ"),genLine("_hot",hk,1,"メッセージ")]);
+    const hs=shuffle(RAPGEN._hot.map((_,k)=>k).filter(k=>!MFLIP.has(k))).sort((x,y)=>(has(`sM${x}_1`)?0:1)-(has(`sM${y}_1`)?0:1)).slice(0,4),msg=hs.map(hk=>[genLine("_hot",hk,0,"メッセージ"),genLine("_hot",hk,1,"メッセージ")]);
     // 1曲50行（声100本）：手書き4組 → サビ → メッセージ → 過去問5組 → サビ → 手書き4組 → メッセージ → 過去問7組 → サビ
     const gB=take(10),gD=take(14);
     if(gB.length+gD.length>=4)return {title:subjLabel()+" 国試ラップ",lines:[...pick.slice(0,4).flatMap(p=>cp(p,"A")),...hook,...msg[0],...gB.flatMap(g=>gc(g,"B")),...(msg[1]||[]),...hook.map(x=>({...x})),...pick.slice(4,8).flatMap(p=>cp(p,"C")),...(msg[2]||[]),...gD.flatMap(g=>gc(g,"D")),...(msg[3]||[]),...hook.map(x=>({...x}))],src:"auto",level:"exam"};
@@ -990,10 +1001,8 @@ function autoLyrics(){
   const lines=[...chunks.slice(0,half).map(c=>L(c,"A")),...hook.map(c=>L(c,"サビ")),...chunks.slice(half).map(c=>L(c,"B")),...hook.map(c=>L(c,"サビ"))];
   return {title:subjLabel()+" 暗記ソング",lines:lines.slice(0,18),src:"auto"};
 }
-// ジャンルは何個でも選べる（もう一度押すと外れる）。曲を作るたびに、選んだジャンルから1つ選ぶ（選んでいなければ全ジャンルから）
 function setGenre(g){if(!GENRES[g])return;SG.genre=g;SG.rowScroll=null;applyAuto();SG.bpm=null;preload();melCache.clear();if(typeof P!=="undefined"&&P.on)swapBus()}
-function pickGenre(){const all=Object.keys(GENRES),c=SG.genres.filter(g=>GENRES[g]),pool=c.length?c:all,other=pool.filter(g=>g!==SG.genre),from=other.length?other:pool;const g=from[Math.floor(Math.random()*from.length)];if(g!==SG.genre)setGenre(g)}
-function newSong(ly){if(SG.genres.length!==1||SG.genres[0]!==SG.genre)pickGenre();if(typeof P!=="undefined"){P.paused=false;P.pauseBar=0}if(typeof VV!=="undefined")VV.lines=null;SG.song={id:Date.now(),title:ly.title,lines:ly.lines,src:ly.src,seed:Math.floor(Math.random()*1e9),subjs:SG.subjs.slice()};melCache.clear();if(typeof preloadClips==="function"&&CLIP.man)preloadClips()}
+function newSong(ly){if(typeof P!=="undefined"){P.paused=false;P.pauseBar=0}if(typeof VV!=="undefined")VV.lines=null;SG.song={id:Date.now(),title:ly.title,lines:ly.lines,src:ly.src,seed:Math.floor(Math.random()*1e9),subjs:SG.subjs.slice()};melCache.clear();if(typeof preloadClips==="function"&&CLIP.man)preloadClips()}
 
 async function claudeLyrics(){
   if(!caps.sample||SG.busy)return;
@@ -1665,7 +1674,7 @@ function voiceStat(){if(!SG.song||!CLIP.man)return null;const ids=SG.song.lines.
 function updVoiceStat(){const el=document.getElementById("s-vstat");if(!el)return;const v=voiceStat();el.textContent=v?`歌声：この曲 ${v.ok} / ${v.all} 本 準備OK${v.ok<v.all?"（読み込み中…）":""}${CLIP.lastErr&&v.ok<v.all?"　※読み込みエラー："+CLIP.lastErr:""}`:(CLIP.err?"声の一覧を読み込めませんでした（"+CLIP.err+"）":"声を準備しています…")}
 function preloadClips(){if(!CLIP.man||!SG.song)return;if(useSing())SG.song.lines.forEach((l,i)=>{const id=singId(l);if(id&&CLIP.man.clips[id])loadClip(id).then(b=>{if(b&&useSing())setTimeout(()=>singBuf(id,b),20*i)})});SG.song.lines.forEach((l,i)=>{if(l.clip)loadClip(l.clip);if(l.clips)l.clips.forEach(loadClip);if(echoOn()){const e=echoHere(i)&&echoId(l);if(e)loadClip(e);if(i===0)loadClip("b0")}})}
 const useClips=()=>!!CLIP.man&&(SG.vocal==="rap"||SG.vocal==="sing"&&!vvReady());
-// 「歌う」：あらかじめ作った ずんだもんの歌声（テンポ96・ハ長調／イ短調のメロディ）を行の頭から流す
+// 「歌う」：あらかじめ作った No.7 の歌声（2026-12-04 までは ずんだもん）（テンポ96・ハ長調／イ短調のメロディ）を行の頭から流す
 const SING_BPM=96;
 // テンポに合わせて歌声の速さを変える（高さは変えない。高さは曲ごとの調 singShift で決める）
 const singRate=()=>bpmNow()/SING_BPM;
@@ -1687,7 +1696,7 @@ function stretchBuf(b,f){
 // 曲の調とテンポに合わせた歌声（作ったものはとっておく）
 let SINGST={},SINGF=null;
 function singBuf(id,b){const f=(singPitch()/singRate()).toFixed(3);if(f!==SINGF){SINGST={};SINGF=f}if(!SINGST[id])SINGST[id]=stretchBuf(b,+f);return SINGST[id]}  // 調かテンポが変わったら作り直す（前のものは捨てて、メモリを使いすぎない）
-const singId=l=>l&&l.clips&&l.clips[0][0]!=="M"?"s"+l.clips[0].slice(0,-1):null;  // 熱いメッセージ（M）は歌わず、青山龍星の話し声で語る（2026-12-04 利用者の希望）
+const singId=l=>l&&l.clips?"s"+l.clips[0].slice(0,-1):null;  // 熱いメッセージ（M）も青山龍星の歌声でメロディに乗せる（2026-12-05 利用者の希望。歌声がない組だけ話し声で語る）
 const singMeta=l=>{const id=singId(l);return id&&CLIP.man&&CLIP.man.sing&&CLIP.man.sing[id]||null};
 // 行の頭で人の声を流す。あれば true
 function scheduleClipLine(li,t){
@@ -1891,7 +1900,7 @@ function songHTML(){
   <section class="panel" aria-label="作曲の設定">
     <div class="row"><h2>分野 × 音楽で暗記ソングを作る</h2></div>
     <div class="field"><span class="label">分野</span><div class="opts">${optBtns("subj",subjItems,SG.subjs.slice(0,3),true)}</div></div>
-    <div class="field"><span class="label">ジャンル</span><div class="opts">${optBtns("genre",Object.fromEntries(Object.entries(GENRES).map(([k,g])=>[k,g.name])),SG.genres,true)}</div></div>
+    <div class="field"><span class="label">ジャンル</span><div class="opts">${optBtns("genre",Object.fromEntries(Object.entries(GENRES).map(([k,g])=>[k,g.name])),SG.genre)}</div></div>
     <div class="field" hidden><span class="label">ムード</span><div class="opts">${optBtns("mood",Object.fromEntries(Object.entries(MOODS).map(([k,m])=>[k,m.name])),SG.mood)}</div></div>
     <div class="field" ${Object.keys(VOCALS).length<2?"hidden":""}><span class="label">ボーカル</span><div class="opts">${optBtns("vocal",VOCALS,SG.vocal)}</div>${CLIP.err&&window.KOKUSHI_IOS?`<p class="err">録音した人の声を読み込めませんでした（${esc(CLIP.err)}）。</p>`:""}<p class="note">${SG.vocal==="sing"?(vvReady()?"VOICEVOX がメロディを歌います。":(CLIP.man?(CLIP.man.sing?"ずんだもんがメロディをつけて歌います（テンポと調は歌に合わせて決まります）。":"歌詞を拍に乗せて歌い、メロディは楽器が演奏します。"):"声を読み込んでいます…")+(CAN_VV?"メロディそのものを歌わせるには、プレーヤーの下の「VOICEVOX が直接歌う」で歌声を作ってください（このPCで VOICEVOX を起動しておく必要があります）。":"")):(CLIP.man?"前半・後半を拍に乗せてラップします。":"声を読み込んでいます…")}${CLIP.man?" 声："+esc(CLIP.man.credit||"VOICEVOX:ずんだもん"):""}</p>${s&&(SG.vocal==="sing"||SG.vocal==="vv"||SG.vocal==="vox")&&s.lines.some(l=>!l.yomi)?'<p class="note" style="color:var(--warn)">この歌詞（問題・過去問から作ったもの）には読みがないため、歌う声は「ら」で歌います。ボーカルは「読み上げ」か「ラップ」がおすすめです。</p>':""}</div>
     <div class="grid2">
@@ -1943,7 +1952,7 @@ function songHTML(){
   <section class="panel" aria-label="このアプリについて">
     <p class="note">このアプリは医師国家試験の学習用です。実際の診療や医学的な判断には使わないでください。歌詞の内容は、教科書や公式の資料で確認してください。歌詞の一部は過去問から自動で作っているため、言い回しがぎこちない行があります。</p>
     <p class="note">過去問の出典：厚生労働省ホームページ 各回「医師国家試験問題および正答について」（第106〜120回）を加工して作成（問題文・選択肢の文字起こしと正答の付記。別冊の画像は含まない）。このアプリは厚生労働省が作成したものではありません。</p>
-    <p class="note">クレジット：音声 VOICEVOX:ずんだもん（歌）、VOICEVOX:青山龍星（メッセージ）、VOICEVOX:波音リツ（歌い方）（VOICEVOX を使用）／楽器の音 GeneralUser GS（S. Christian Collins）・tonejs-instruments（CC BY 3.0）・ドラム Virtuosity Drums（CC0）・ピアノ Salamander Grand Piano（Alexander Holm, CC BY 3.0）・エレピ jRhodes3d（Jeff Learman, CC BY）・弦・管・ハープ・マリンバ VSCO 2 Community Edition（CC0）・ウッドベース Karoryfer Meatbass（CC0）・そのほかの楽器 FluidR3 GM（Frank Wen、CC BY 3.0）</p>
+    <p class="note">クレジット：音声 VOICEVOX:No.7（歌）、VOICEVOX:青山龍星（メッセージ）、VOICEVOX:ずんだもん、VOICEVOX:波音リツ（歌い方）（VOICEVOX を使用）／楽器の音 GeneralUser GS（S. Christian Collins）・tonejs-instruments（CC BY 3.0）・ドラム Virtuosity Drums（CC0）・ピアノ Salamander Grand Piano（Alexander Holm, CC BY 3.0）・エレピ jRhodes3d（Jeff Learman, CC BY）・弦・管・ハープ・マリンバ VSCO 2 Community Edition（CC0）・ウッドベース Karoryfer Meatbass（CC0）・そのほかの楽器 FluidR3 GM（Frank Wen、CC BY 3.0）</p>
   </section></div>`;
 }
 /* 歌詞に出た過去問を、その場で1問解く */
@@ -1975,7 +1984,7 @@ function bindSong(){
   const q=s=>document.querySelectorAll(s),on=(id,f,ev)=>{const e=document.getElementById(id);if(e)e.addEventListener(ev||"click",f)};
   q("[data-subj]").forEach(b=>b.onclick=()=>{const k=b.dataset.subj;SG.subjs=SG.subjs.includes(k)?SG.subjs.filter(x=>x!==k):[...SG.subjs,k].slice(-3);render()});
   q("[data-level]").forEach(b=>b.onclick=async()=>{SG.level=b.dataset.level;SG.err="";const keep=SG.song&&SG.song.seed;newSong(autoLyrics());if(keep)SG.song.seed=keep;if(P.on)play();render()});
-  q("[data-genre]").forEach(b=>b.onclick=()=>{const g=b.dataset.genre,i=SG.genres.indexOf(g);if(i<0){SG.genres.push(g);setGenre(g)}else{SG.genres.splice(i,1);if(g===SG.genre&&SG.genres.length)setGenre(SG.genres[SG.genres.length-1])}render()});
+  q("[data-genre]").forEach(b=>b.onclick=()=>{setGenre(b.dataset.genre);render()});
   q("[data-mood]").forEach(b=>b.onclick=()=>{SG.mood=b.dataset.mood;SG.bpm=null;melCache.clear();render()});
   q("[data-vocal]").forEach(b=>b.onclick=()=>{const was=SG.vocal;SG.vocal=b.dataset.vocal;SG.melody=SG.vocal!=="rap";applyAuto();preload();if(P.bus)P.bus.lead.gain.value=leadGain();if(SG.vocal!=="read"&&SG.vocal!=="rap")stopVoice();render()});
   q("[data-pick]").forEach(b=>b.onclick=()=>{SG.rowScroll={};q(".irow").forEach(r=>SG.rowScroll[r.dataset.row]=r.scrollLeft);SG.pick[b.dataset.pick]=b.dataset.v;applyAuto();preload();render()});
