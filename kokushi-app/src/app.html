@@ -875,6 +875,7 @@ async function loadRapGen(){if(RAPGEN)return RAPGEN;try{RAPGEN=window.EMBED_PAST
 const srcOf=qid=>String(qid).slice(0,4)+String(+String(qid).slice(4));
 /* 声の番号：症例の4行の組（年齢・性別／主訴 → 決め手の所見 → 問い → 答え）は _4〜_7。
    歌詞を書き直した組は、1行目の6つ目に番号のずれ（2 なら _2・_3）を持つ。どちらも前の歌詞の声と混ざらないようにするため */
+// c：2行の症例の組（「35歳／妊婦健康診査」→「答えは／【…】」と、所見なしで答えに飛ぶ）は曲に出さない（書き直して声ができたら出る）
 const genOff=g=>g[0][5]!=null?g[0][5]:(g.length>2?4:0);
 const genLid=(g,li)=>li+genOff(g);
 function genLine(sub,k,li,sec){const g=sub==="_hot"?RAPGEN._hot[k]:RAPGEN[sub][k],x=g[li],qid=g[0][4],base=sub==="_hot"?`M${k}`:`G${qid}`,id=`${base}_${genLid(g,li)}`;
@@ -884,6 +885,8 @@ const MEMKEY="kokushi-memorized";let MEM=new Set();try{MEM=new Set(JSON.parse(lo
 const saveMem=()=>{try{localStorage.setItem(MEMKEY,JSON.stringify([...MEM]))}catch(e){}};
 const memKey=l=>{if(!l||!l.clips||/サビ/.test(l.sec)||l.clips[0][0]==="M")return null;return l.clips[0].slice(0,-1).replace(/_\d+$/,"")};  // 熱いメッセージ（M）とサビは対象外
 const memd=k=>!!k&&MEM.has(k);
+// メッセージ（青山龍星が歌う _hot の組）のうち、歌声が途中で裏返る（450〜500Hz に跳ねる）録音がある組。歌声を作り直すまで曲に出さない（2026-12-04 にブラウザで高さを測って選んだ）
+const MFLIP=new Set();  /* 2026-12-04 歌声を作り直して裏返りが直ったので空にした */
 function rapExam(){
   const subs=subjsNow().filter(x=>RAPLYR[x]);if(!subs.length)return null;
   const L=(sub,ci,li,sec)=>{const si=SUBJECTS.indexOf(sub),x=(ci==="h"?RAPLYR[sub].h:RAPLYR[sub].c[ci])[li],id=`P${si}_${ci}_${li}`;return {sec,text:x[0],yomi:x[1],clips:[id+"a",id+"b"],flow:true,cp:`${si}_${ci}`,src:x[4]||""}};
@@ -896,12 +899,12 @@ function rapExam(){
     const has=id=>!!(CLIP.man&&CLIP.man.clips[id]),
       // 声があるか（最後の行の歌声か話し声）。4行の組と書き直した組は、声ができるまで出さない
       voiced=g=>{const b=`G${g[0][4]}_${genLid(g,g.length-1)}`;return has("s"+b)||has(b+"b")},
-      gp=shuffle(subs.flatMap(sub=>(RAPGEN[sub]||[]).map((g,k)=>({sub,k,n:g.length,o:genOff(g),m:MEM.has(`G${g[0][4]}`),r:voiced(g)?0:1})))).filter(g=>!g.m&&!(g.o&&g.r&&CLIP.man)).sort((x,y)=>x.r-y.r),
+      gp=shuffle(subs.flatMap(sub=>(RAPGEN[sub]||[]).map((g,k)=>({sub,k,n:g.length,o:genOff(g),m:MEM.has(`G${g[0][4]}`),r:voiced(g)?0:1,c:g.length===2&&!genOff(g)&&/^\d+(歳|か月|日)/.test(g[0][0])})))).filter(g=>!g.m&&!g.c&&!(g.o&&g.r&&CLIP.man)).sort((x,y)=>x.r-y.r),
       gc=(g,sec)=>RAPGEN[g.sub][g.k].map((_,li)=>genLine(g.sub,g.k,li,sec)),
       // 過去問の組を、行の数が n 行になるまで取る（4行の組があっても曲の長さがほぼ同じになるように）
       take=n=>{const o=[];let c=0;while(gp.length&&c<n){const g=gp.shift();o.push(g);c+=g.n}return o};
     // 熱いメッセージは1曲に4組（ブリッジ）
-    const hs=shuffle(RAPGEN._hot.map((_,k)=>k)).sort((x,y)=>(has(`sM${x}_1`)?0:1)-(has(`sM${y}_1`)?0:1)).slice(0,4),msg=hs.map(hk=>[genLine("_hot",hk,0,"メッセージ"),genLine("_hot",hk,1,"メッセージ")]);
+    const hs=shuffle(RAPGEN._hot.map((_,k)=>k).filter(k=>!MFLIP.has(k))).sort((x,y)=>(has(`sM${x}_1`)?0:1)-(has(`sM${y}_1`)?0:1)).slice(0,4),msg=hs.map(hk=>[genLine("_hot",hk,0,"メッセージ"),genLine("_hot",hk,1,"メッセージ")]);
     // 1曲50行（声100本）：手書き4組 → サビ → メッセージ → 過去問5組 → サビ → 手書き4組 → メッセージ → 過去問7組 → サビ
     const gB=take(10),gD=take(14);
     if(gB.length+gD.length>=4)return {title:subjLabel()+" 国試ラップ",lines:[...pick.slice(0,4).flatMap(p=>cp(p,"A")),...hook,...msg[0],...gB.flatMap(g=>gc(g,"B")),...(msg[1]||[]),...hook.map(x=>({...x})),...pick.slice(4,8).flatMap(p=>cp(p,"C")),...(msg[2]||[]),...gD.flatMap(g=>gc(g,"D")),...(msg[3]||[]),...hook.map(x=>({...x}))],src:"auto",level:"exam"};
