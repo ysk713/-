@@ -10,7 +10,7 @@ dic = (pyopenjtalk.OPEN_JTALK_DICT_DIR.decode() if hasattr(pyopenjtalk, 'OPEN_JT
 syn = Synthesizer(Onnxruntime.load_once(filename=ort_lib), OpenJtalk(dic), cpu_num_threads=int(os.environ.get('TH','4')))
 with VoiceModelFile.open(os.environ['VV_SING_VVM']) as m: syn.load_voice_model(m)  # s0.vvm（歌い方）
 # s0.vvm に歌い方（波音リツ 6000）と声（ずんだもん 3003・青山龍星 3081）が入っている
-TEACH, SING = 6000, 3003
+TEACH, SING = 6000, 3029  # 歌い方は波音リツ、声は No.7（ノーマル）。2026-12-04 にずんだもん（3003）から変えた
 jobs = json.load(open(sys.argv[1], encoding='utf-8')); out = sys.argv[2]; os.makedirs(out, exist_ok=True)
 import io, wave
 import numpy as np
