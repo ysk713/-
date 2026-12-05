@@ -123,6 +123,7 @@ _KRE = re.compile('|'.join(_kpat(k) for k in _KK))
 _WRE = re.compile(r'(?<![A-Za-z])(' + '|'.join(re.escape(k) for k in _WK) + r')(?![A-Za-z])')
 UNKNOWN = set()
 def latin(s):
+    s = re.sub(r'ビタミンK|K(?=依存)', lambda m: m.group().replace('K', 'ケー'), s)  # K はカリウム。ビタミンK・K依存だけはケー
     s = _WRE.sub(lambda m: WORD[m.group(1)], s)
     def rest(m):
         w = m.group()
