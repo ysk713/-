@@ -1927,7 +1927,7 @@ function songHTML(){
     </div>
     ${VV_TOOLS&&SG.vocal==="sing"&&CAN_VV?vvPanelHTML():""}
     ${VV_TOOLS?recPanelHTML():""}
-    <div class="lyrics ${SG.blank?"blank":""}">${s.lines.map((l,i)=>`<div class="ly ${/サビ/.test(l.sec)?"chorus":""} ${P.on&&i===P.line?"cur":""} ${memd(memKey(l))?"memd":""}" data-memrow="${esc(memKey(l)||"")}"><span class="tx">${lyHTML(l.text)}${l.src?`<button class="srcq" data-q="${esc(l.src)}" aria-label="この過去問を解く">第${esc(l.src.slice(0,3))}回 ${esc(l.src.slice(3,4))}-${esc(l.src.slice(4))} ▸解く</button>`:""}${memKey(l)?`<button class="memo" data-mem="${esc(memKey(l))}" aria-pressed="${memd(memKey(l))}">✓ 覚えた</button>`:""}${l.yomi&&SG.vocal!=="rap"?`<span class="yomi">${esc(l.yomi)}</span>`:""}</span></div>`).join("")}</div><p class="note" id="memstat">${memStat()}</p>
+    <div class="lyrics ${SG.blank?"blank":""}">${s.lines.map((l,i)=>`<div class="ly ${/サビ/.test(l.sec)?"chorus":""} ${P.on&&i===P.line?"cur":""} ${memd(memKey(l))?"memd":""}" data-memrow="${esc(memKey(l)||"")}"><span class="tx">${lyHTML(l.text)}${l.src?`<button class="srcq" data-q="${esc(l.src)}" aria-label="この過去問を解く">第${esc(l.src.slice(0,3))}回 ${esc(l.src.slice(3,4))}-${esc(l.src.slice(4))} ▸解く</button>`:""}${memKey(l)?`<button class="memo" data-mem="${esc(memKey(l))}" aria-pressed="${memd(memKey(l))}">✓ 覚えた</button>`:""}</span></div>`).join("")}</div><p class="note" id="memstat">${memStat()}</p>
     ${SG.expOpen?`<div class="exp">
       <b>人に近い歌声にする（無料の歌声ソフト VOICEVOX を使用）</b>
       <p>歌声ソフトが、楽譜から自動で人に近い歌声を作ります。作った歌声をここに戻すと、伴奏に合わせて流れます。ソフトはご自分のPCに入れて使います（職場PCでは使えません）。</p>
