@@ -1909,7 +1909,6 @@ function songHTML(){
   ${s?`<section class="panel" aria-label="プレイヤー">
     <div class="player-head">
       <div style="min-width:0"><span class="label">${s.src==="claude"?"Claude作詞":"かんたん作詞"}・${esc(G_().name)}・${VOCALS[SG.vocal].replace(/（.*）/,"")}</span><p class="song-title">${esc(s.title)}</p></div>
-      <button class="playbtn" id="s-play" aria-label="${P.on?"一時停止":"再生"}">${P.on?"⏸":"▶"}</button>
     </div>
     <div class="transport"><button class="btn ghost" id="s-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="s-stop" aria-label="${P.on?"一時停止":"再生"}">${P.on?"⏸ 一時停止":"▶ 再生"}</button><button class="btn ghost" id="s-fwd" aria-label="10秒進む">10秒 ⏩</button><span class="note" id="s-vstat" style="flex-basis:100%"></span><span class="num" id="s-time">${fmtT(posSec())} / ${fmtT(totalBars()*barSec())}</span></div>
     <canvas id="viz" aria-hidden="true"></canvas>
@@ -1991,7 +1990,7 @@ on("s-voice",e=>{SG.voice=e.target.value},"change");on("s-singer",e=>{SG.singer=
   on("s-vibe",e=>{SG.vibe=e.target.value},"input");
   on("s-auto",()=>{SG.err="";newSong(autoLyrics());render()});
   on("s-claude",claudeLyrics);
-  updVoiceStat();  on("s-play",()=>{P.on?pausePlay():resumePlay()});on("s-back",()=>seek(-10));on("s-fwd",()=>seek(10));on("s-stop",()=>{P.on?pausePlay():resumePlay()});  // 一時停止。もう一度押すと続きから再生
+  updVoiceStat();  on("s-back",()=>seek(-10));on("s-fwd",()=>seek(10));on("s-stop",()=>{P.on?pausePlay():resumePlay()});  // 一時停止。もう一度押すと続きから再生
   on("s-loop",()=>{SG.loop=!SG.loop;if(SG.loop&&P.end)P.end=0;render()});
   on("s-mel",()=>{SG.melody=!SG.melody;if(P.bus)P.bus.lead.gain.value=leadGain();render()});
   on("s-blank",()=>{SG.blank=!SG.blank;render()});
