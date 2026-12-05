@@ -409,7 +409,7 @@ function homeHTML(){
     </div>
     <p class="note">試験日は初期値です。厚生労働省の公式発表に合わせて変更してください。</p>
     <p class="note">このアプリは医師国家試験の学習用です。実際の診療や医学的な判断には使わないでください。問題・解説・歌詞の内容は、教科書や公式の資料で確認してください。</p>
-    <p class="note">クレジット：音声 VOICEVOX:No.7（歌）、VOICEVOX:青山龍星（メッセージ）、VOICEVOX:ずんだもん、VOICEVOX:波音リツ（歌い方）（VOICEVOX を使用）／楽器の音 GeneralUser GS（S. Christian Collins）・tonejs-instruments（CC BY 3.0）・ドラム Virtuosity Drums（CC0）・ピアノ Salamander Grand Piano（Alexander Holm, CC BY 3.0）・エレピ jRhodes3d（Jeff Learman, CC BY）・弦・管・ハープ・マリンバ VSCO 2 Community Edition（CC0）・ウッドベース Karoryfer Meatbass（CC0）・そのほかの楽器 FluidR3 GM（Frank Wen、CC BY 3.0）／過去問 厚生労働省ホームページ（加工して作成）</p>
+    <p class="note">クレジット：音声 VOICEVOX:あいえるたん（歌）、VOICEVOX:青山龍星（メッセージ）、VOICEVOX:ずんだもん、VOICEVOX:波音リツ（歌い方）（VOICEVOX を使用）／楽器の音 GeneralUser GS（S. Christian Collins）・tonejs-instruments（CC BY 3.0）・ドラム Virtuosity Drums（CC0）・ピアノ Salamander Grand Piano（Alexander Holm, CC BY 3.0）・エレピ jRhodes3d（Jeff Learman, CC BY）・弦・管・ハープ・マリンバ VSCO 2 Community Edition（CC0）・ウッドベース Karoryfer Meatbass（CC0）・そのほかの楽器 FluidR3 GM（Frank Wen、CC BY 3.0）／過去問 厚生労働省ホームページ（加工して作成）</p>
   </section>
   <section class="modes" aria-label="演習モード">
     <button class="mode primary" id="m-mock"><b>ミニ模試 10問</b><span>全分野からランダム出題</span></button>
@@ -1689,7 +1689,7 @@ function voiceStat(){if(!SG.song||!CLIP.man)return null;const ids=SG.song.lines.
 function updVoiceStat(){const el=document.getElementById("s-vstat");if(!el)return;const v=voiceStat();el.textContent=v?`歌声：この曲 ${v.ok} / ${v.all} 本 準備OK${v.ok<v.all?"（読み込み中…）":""}${CLIP.lastErr&&v.ok<v.all?"　※読み込みエラー："+CLIP.lastErr:""}`:(CLIP.err?"声の一覧を読み込めませんでした（"+CLIP.err+"）":"声を準備しています…")}
 function preloadClips(){if(!CLIP.man||!SG.song)return;if(useSing())SG.song.lines.forEach((l,i)=>{const id=singId(l);if(id&&CLIP.man.clips[id])loadClip(id).then(b=>{if(b&&useSing())setTimeout(()=>singBuf(id,b),20*i)})});SG.song.lines.forEach((l,i)=>{if(l.clip)loadClip(l.clip);if(l.clips)l.clips.forEach(loadClip);if(echoOn()){const e=echoHere(i)&&echoId(l);if(e)loadClip(e);if(i===0)loadClip("b0")}})}
 const useClips=()=>!!CLIP.man&&(SG.vocal==="rap"||SG.vocal==="sing"&&!vvReady());
-// 「歌う」：あらかじめ作った No.7 の歌声（2026-12-04 までは ずんだもん）（テンポ96・ハ長調／イ短調のメロディ）を行の頭から流す
+// 「歌う」：あらかじめ作った あいえるたん の歌声（2026-12-05 まで No.7、2026-12-04 までは ずんだもん）（テンポ96・ハ長調／イ短調のメロディ）を行の頭から流す
 const SING_BPM=96;
 // テンポに合わせて歌声の速さを変える（高さは変えない。高さは曲ごとの調 singShift で決める）
 const singRate=()=>bpmNow()/SING_BPM;
@@ -1718,7 +1718,7 @@ function scheduleClipLine(li,t){
   if(!useClips()||!P.bus)return false;const l=SG.song.lines[li];
   if(useSing()){const sm=singMeta(l),sid=singId(l);if(sm){const b=CLIP.buf[sid];
     if(b){const c=A.ctx,s=c.createBufferSource(),r=singRate(),q=singPitch(),b2=singBuf(sid,b);s.buffer=b2;s.playbackRate.value=q;s.connect(P.bus.voice);const st=t-sm[0]/r;if(st>=c.currentTime)s.start(st);else if((c.currentTime-st)*q<b2.duration-.05)s.start(c.currentTime,(c.currentTime-st)*q);return true}
-    loadClip(sid)}}
+    loadClip(sid);if(!isMsg(l))return true}}  // 歌声の読み込みが間に合わない行は声を出さない（ずんだもんのラップの声で代わりに流さない。2026-12-05）。メッセージは同じ青山龍星の話し声で語る
   if(l.clips){const bs=l.clips.map(id=>CLIP.buf[id]);if(bs.some(x=>!x)){l.clips.forEach(loadClip);return false}
     if(isMsg(l)){// 熱いメッセージ：速さを変えず（声の高さも変わらない）、行の頭から語る
       const c=A.ctx,room=lineBars(li)*barSec()*.97,tot=bs[0].duration+bs[1].duration+MSG_GAP,rate=Math.max(1,tot/room);let st0=t+barSec()*.06;
@@ -1965,7 +1965,7 @@ function songHTML(){
     <div class="field"><span class="label">分野</span><div class="opts">${optBtns("subj",subjItems,SG.subjs.slice(0,3),true)}</div></div>
     <div class="field"><span class="label">ジャンル</span><div class="opts">${optBtns("genre",Object.fromEntries(Object.entries(GENRES).map(([k,g])=>[k,g.name])),SG.genre)}</div></div>
     <div class="field" hidden><span class="label">ムード</span><div class="opts">${optBtns("mood",Object.fromEntries(Object.entries(MOODS).map(([k,m])=>[k,m.name])),SG.mood)}</div></div>
-    <div class="field" ${Object.keys(VOCALS).length<2?"hidden":""}><span class="label">ボーカル</span><div class="opts">${optBtns("vocal",VOCALS,SG.vocal)}</div>${CLIP.err&&window.KOKUSHI_IOS?`<p class="err">録音した人の声を読み込めませんでした（${esc(CLIP.err)}）。</p>`:""}<p class="note">${SG.vocal==="sing"?(vvReady()?"VOICEVOX がメロディを歌います。":(CLIP.man?(CLIP.man.sing?"ずんだもんがメロディをつけて歌います（テンポと調は歌に合わせて決まります）。":"歌詞を拍に乗せて歌い、メロディは楽器が演奏します。"):"声を読み込んでいます…")+(CAN_VV?"メロディそのものを歌わせるには、プレーヤーの下の「VOICEVOX が直接歌う」で歌声を作ってください（このPCで VOICEVOX を起動しておく必要があります）。":"")):(CLIP.man?"前半・後半を拍に乗せてラップします。":"声を読み込んでいます…")}${CLIP.man?" 声："+esc(CLIP.man.credit||"VOICEVOX:ずんだもん"):""}</p>${s&&(SG.vocal==="sing"||SG.vocal==="vv"||SG.vocal==="vox")&&s.lines.some(l=>!l.yomi)?'<p class="note" style="color:var(--warn)">この歌詞（問題・過去問から作ったもの）には読みがないため、歌う声は「ら」で歌います。ボーカルは「読み上げ」か「ラップ」がおすすめです。</p>':""}</div>
+    <div class="field" ${Object.keys(VOCALS).length<2?"hidden":""}><span class="label">ボーカル</span><div class="opts">${optBtns("vocal",VOCALS,SG.vocal)}</div>${CLIP.err&&window.KOKUSHI_IOS?`<p class="err">録音した人の声を読み込めませんでした（${esc(CLIP.err)}）。</p>`:""}<p class="note">${SG.vocal==="sing"?(vvReady()?"VOICEVOX がメロディを歌います。":(CLIP.man?(CLIP.man.sing?"あいえるたんがメロディをつけて歌います（テンポと調は歌に合わせて決まります）。":"歌詞を拍に乗せて歌い、メロディは楽器が演奏します。"):"声を読み込んでいます…")+(CAN_VV?"メロディそのものを歌わせるには、プレーヤーの下の「VOICEVOX が直接歌う」で歌声を作ってください（このPCで VOICEVOX を起動しておく必要があります）。":"")):(CLIP.man?"前半・後半を拍に乗せてラップします。":"声を読み込んでいます…")}${CLIP.man?" 声："+(SG.vocal==="sing"?"VOICEVOX:あいえるたん（歌）、VOICEVOX:青山龍星（メッセージ）":"VOICEVOX:ずんだもん（ラップ）、VOICEVOX:青山龍星（合いの手・メッセージ）"):""}</p>${s&&(SG.vocal==="sing"||SG.vocal==="vv"||SG.vocal==="vox")&&s.lines.some(l=>!l.yomi)?'<p class="note" style="color:var(--warn)">この歌詞（問題・過去問から作ったもの）には読みがないため、歌う声は「ら」で歌います。ボーカルは「読み上げ」か「ラップ」がおすすめです。</p>':""}</div>
     <div class="grid2">
       <div class="field" hidden><label class="label" for="s-singer">歌う声</label><select id="s-singer">${selOpts(SINGERS,SG.singer)}</select></div>
       <div class="field" ${SG.vocal==="read"||SG.vocal==="rap"?"":"hidden"}><label class="label" for="s-voice">声（読み上げ・ラップ）</label><select id="s-voice" ${SG.vocal==="read"||SG.vocal==="rap"?"":"disabled"} ${caps.tts?"":"hidden"}>${selOpts(VOICES,SG.voice)}</select></div>
@@ -2015,7 +2015,7 @@ function songHTML(){
   <section class="panel" aria-label="このアプリについて">
     <p class="note">このアプリは医師国家試験の学習用です。実際の診療や医学的な判断には使わないでください。歌詞の内容は、教科書や公式の資料で確認してください。歌詞の一部は過去問から自動で作っているため、言い回しがぎこちない行があります。</p>
     <p class="note">過去問の出典：厚生労働省ホームページ 各回「医師国家試験問題および正答について」（第106〜120回）を加工して作成（問題文・選択肢の文字起こしと正答の付記。別冊の画像は含まない）。このアプリは厚生労働省が作成したものではありません。</p>
-    <p class="note">クレジット：音声 VOICEVOX:No.7（歌）、VOICEVOX:青山龍星（メッセージ）、VOICEVOX:ずんだもん、VOICEVOX:波音リツ（歌い方）（VOICEVOX を使用）／楽器の音 GeneralUser GS（S. Christian Collins）・tonejs-instruments（CC BY 3.0）・ドラム Virtuosity Drums（CC0）・ピアノ Salamander Grand Piano（Alexander Holm, CC BY 3.0）・エレピ jRhodes3d（Jeff Learman, CC BY）・弦・管・ハープ・マリンバ VSCO 2 Community Edition（CC0）・ウッドベース Karoryfer Meatbass（CC0）・そのほかの楽器 FluidR3 GM（Frank Wen、CC BY 3.0）</p>
+    <p class="note">クレジット：音声 VOICEVOX:あいえるたん（歌）、VOICEVOX:青山龍星（メッセージ）、VOICEVOX:ずんだもん、VOICEVOX:波音リツ（歌い方）（VOICEVOX を使用）／楽器の音 GeneralUser GS（S. Christian Collins）・tonejs-instruments（CC BY 3.0）・ドラム Virtuosity Drums（CC0）・ピアノ Salamander Grand Piano（Alexander Holm, CC BY 3.0）・エレピ jRhodes3d（Jeff Learman, CC BY）・弦・管・ハープ・マリンバ VSCO 2 Community Edition（CC0）・ウッドベース Karoryfer Meatbass（CC0）・そのほかの楽器 FluidR3 GM（Frank Wen、CC BY 3.0）</p>
   </section></div>`;
 }
 /* 歌詞に出た過去問を、その場で1問解く */
