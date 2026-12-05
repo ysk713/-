@@ -5,7 +5,7 @@ Pages 版（`kokushi-app/index.html`）を [Capacitor](https://capacitorjs.com/)
 
 ## アプリ版の違い
 
-- 楽器の音源・録音した人の声（VOICEVOX:ずんだもん）・過去問をすべてアプリに入れてあり、**電波がなくても動く**。
+- 楽器の音源・歌声（VOICEVOX:No.7・青山龍星など）・過去問をすべてアプリに入れてあり、**電波がなくても動く**。
 - 読み上げ・ラップのうち、録音のない歌詞は iPhone の日本語の声で読む（設定 → アクセシビリティ → 読み上げコンテンツ → 声 で「拡張」「プレミアム」の声を入れるとより自然）。
 - **マナーモード（消音スイッチ）でも音が鳴る**（`AppDelegate.swift` で音の扱いを「再生」に設定）。
 - パソコン向けの機能（VOICEVOX につなぐ・声の一括録音・PC保存版・ZIP保存）は出さない。
@@ -30,3 +30,68 @@ Pages 版（`kokushi-app/index.html`）を [Capacitor](https://capacitorjs.com/)
 3. 30分ほどで App Store Connect の「ラップで国試」（旧名「医師国試ドリル」）→ TestFlight に届く（Apple の処理にさらに数十分かかることがある）
 
 署名に使う鍵（シークレット）は世界医療情報マップと共通です。
+
+## App Store に出すまで（2026-12-05 から準備）
+
+1. **審査に出す版を作る**：上の「TestFlight に送るには」と同じ。TestFlight で一通り動くことを確かめる（電波を切っても歌声が出るか、過去問が開くか）。
+2. **App Store Connect に文面と画像を入れる**（下の文面をそのまま使える。スクリーンショットは `store/screenshots/`）
+3. **「App のプライバシー」**は「データを収集しない」を選ぶ。
+4. **年齢区分**：「医療または治療に関する情報」は「まれ／軽度」、ほかはすべて「なし」。
+5. **価格**は無料（0円）。広告・アプリ内課金は入れない（声の規約で「費用が発生しない配布」は非商用として使えるため）。
+6. 「審査用メモ」に下の文を貼り、ビルドを選んで「審査に提出」。
+
+### 権利の確認（2026-12-05）
+- **VOICEVOX**：商用・非商用とも使える。VOICEVOX を使ったとわかるクレジットが要る（アプリの下の「クレジット」と privacy.html に書いてある）。
+- **No.7**（歌）：クレジットを書けば非商用で使える。「費用が発生しない配布」は非商用に入る（https://voiceseven.com/）。有料にしたり広告を入れたりするときは、No.7製作委員会に事前に相談する。
+- **青山龍星**（メッセージ）：クレジットを書けば商用・非商用で使える。企業が携わる形のときは事前確認が要る。
+- **ずんだもん**：クレジットを書けば商用・非商用で使える。アプリでは「少し探せばわかる場所」にクレジットを書く。
+- **波音リツ**（歌い方のお手本）：クレジットを書けば商用・非商用で使える。
+- **過去問**：厚生労働省ホームページは公共データ利用規約（PDL1.0）。「出典：厚生労働省ホームページ …を加工して作成」と書き、厚生労働省が作ったように見せない（アプリ内に書いてある）。
+
+## App Store の文面（そのまま使える）
+
+**名前**: ラップで国試
+**サブタイトル**（30字まで）: 医師国家試験の過去問を歌で覚える
+**カテゴリ**: 教育（Education）／ 2つ目: ミュージック（Music）。医療（Medical）は審査が厳しくなるため使わない
+**プライバシーポリシー URL**: https://ysk713.github.io/-/kokushi-app/privacy.html
+**サポート URL**: https://github.com/ysk713/-/issues
+**著作権**: 2026 ysk713
+**キーワード**（100字まで）: 医師国家試験,国試,過去問,医学生,暗記,ラップ,歌,ゴロ,CBT,国家試験,医学,勉強,韻,覚え方,問題集
+
+**プロモーション用テキスト**（170字まで。審査なしで変えられる）
+```
+医師国家試験の過去問を、韻を踏んだ歌で覚える。分野とジャンルを選ぶだけで、毎回ちがう暗記ソングができます。電波がなくても使えます。
+```
+
+**説明**
+```
+医師国家試験（第106〜120回）の過去問を、韻を踏んだ歌詞にして歌で覚えるアプリです。
+
+・分野を選ぶだけで作曲：必修・循環器・呼吸器・消化器・腎泌尿器・内分泌代謝・血液・神経・感染症・小児・産婦人科・精神・公衆衛生から選ぶと、過去問から作った歌詞で1曲できあがります。
+・音楽のジャンル：Lo-fi、ヒップホップ、ロック、EDM、ジャズ、バラード、レゲエ、沖縄、和風など17種類。
+・症例問題は4行で：年齢と主訴、決め手の所見、問い、答えと覚え方の流れで歌います。
+・その場で解ける：歌詞に出てきた過去問は、タップするとその場で1問解けます（約6,600問）。
+・覚えた行に印：覚えた歌詞に印を付けて、残りを重点的に復習できます。
+・熱いメッセージ：曲の合間に、医師をめざす人への熱いメッセージが入ります。
+・電波がなくても使える：歌声・楽器の音・過去問はすべてアプリに入っています。
+・文字の大きさと着せ替えを選べます。
+
+このアプリは学習用です。実際の診療や医学的な判断には使わないでください。歌詞の一部は過去問から自動で作っているため、誤りやぎこちない言い回しがあります。教科書や公式の資料で確認してください。
+過去問の出典：厚生労働省ホームページ「医師国家試験問題および正答について」を加工して作成。このアプリは厚生労働省が作成したものではありません。
+音声：VOICEVOX:No.7、VOICEVOX:青山龍星、VOICEVOX:ずんだもん、VOICEVOX:波音リツ
+```
+
+**審査用メモ（App Review Information → Notes）**
+```
+This is a study app for the Japanese national medical licensing examination. It turns past exam questions into rhyming lyrics and plays them as songs with sung vocals and instruments, so students can memorize them.
+
+All content is bundled in the app and works offline: about 9,000 pre-generated singing voice clips (made with the VOICEVOX speech synthesis software, used under each voice's terms with credit), sampled instruments, and about 6,600 past exam questions (published by the Ministry of Health, Labour and Welfare of Japan, reused with attribution under its Public Data License). Tapping a question link in the lyrics opens the question so the user can answer it on the spot.
+
+How to try: choose a subject and a music genre, tap "かんたん作詞で作曲" (make a song), then tap "再生" (play). Tap "▸解く" next to a lyric line to answer that exam question.
+
+The app does not give medical advice or diagnose, and states that it is for study only. No account or login is required. No data is collected; settings are stored only on the device.
+```
+
+### 気をつけること
+- 「Web ページを包んだだけ」（ガイドライン 4.2）と言われたら、全部の歌声・楽器・過去問がアプリに入っていて電波なしで動くこと、マナーモードでも音が鳴ることを説明する。
+- 断られたら、理由を見て直してから再提出する。
