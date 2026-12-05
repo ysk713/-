@@ -68,7 +68,7 @@ for i, j in enumerate(jobs):
           j = dict(j, notes=[[None, n0[1] // 2, ''], [None, n0[1] - n0[1] // 2, '']] + j['notes'][1:])
           wav = synth(j)
       r = jump_run(wav)
-      if r >= 4:
+      if r >= 4 and j.get('sp') != 3081:  # 男性（メッセージ）は1オクターブ上げると裏声に聞こえるので、上げない（2026-12-05）
           # まだ跳ねるときは、低い音を1オクターブ上げて作り直し、跳ねが少ないほうを使う
           for low in (52, 55):
               w2 = synth(j, low); r2 = jump_run(w2)
