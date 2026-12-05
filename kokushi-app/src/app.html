@@ -687,7 +687,7 @@ const RAP={
 3:[["Ⅱ・Ⅲ・aVFでST上昇 下壁は【右冠動脈】","に さん えーぶいえふで えすてぃー じょうしょう かへきは うかんどうみゃく"],["前壁【LAD】 側壁【回旋枝】 覚えて脈々","ぜんぺき えるえーでぃー そくへき かいせんし おぼえて みゃくみゃく"]],
 4:[["右室梗塞 血圧下がる","うしつこうそく けつあつ さがる"],["【硝酸薬】は禁忌 【輸液】で上がる","しょうさんやくは きんき ゆえきで あがる"]],
 5:[["右の第2肋間 収縮期の雑音","みぎの だいに ろっかん しゅうしゅくきの ざつおん"],["頸部に放散 【大動脈弁狭窄】のサウンド","けいぶに ほうさん だいどうみゃくべんきょうさくの さうんど"]],
-6:[["長身やせ型 若い男 突然の胸痛","ちょうしん やせがた わかい おとこ とつぜんの きょうつう"],["片側の呼吸音が減弱 疑え【気胸】","かたがわの こきゅうおんが げんじゃく うたがえ ききょう"]],
+6:[["長身やせ型 若い男 突然の胸痛","ちょうしん やせがた わかい おとこ とつぜんの きょうつう"],["片側の呼吸音が減弱 疑え【気胸】","へんそくの こきゅうおんが げんじゃく うたがえ ききょう"]],
 7:[["拡張薬のあとでも 1秒率【70%未満】","かくちょうやくの あとでも いちびょうりつ ななじゅっぱーせんと みまん"],["閉塞性障害 それが【COPD】の判断","へいそくせい しょうがい それが しーおーぴーでぃーの はんだん"]],
 8:[["【BHL】に ACE上昇 高カルシウム","びーえいちえるに えーす じょうしょう こうかるしうむ"],["ぶどう膜炎も 【サルコイドーシス】のスキーム","ぶどうまくえんも さるこいどーしすの すきーむ"]],
 9:[["一次はPPIと【アモキシシリン】【クラリスロマイシン】","いちじは ぴーぴーあいと あもきししりん くらりすろまいしん"],["二次は【メトロニダゾール】にチェンジでウイン","にじは めとろにだぞーるに ちぇんじで ういん"]],
@@ -1870,10 +1870,10 @@ function lyHTML(t){return esc(t).replace(/【(.+?)】/g,'<mark class="kw">$1</ma
 function updateMini(){
   const m=document.getElementById("mini");if(!m)return;const show=P.on&&view!=="song";m.hidden=!show;document.body.classList.toggle("has-mini",show);
   if(!show)return;const li=P.line>=0&&SG.song?SG.song.lines[P.line].text:"";
-  m.innerHTML=`<div class="now"><b>${esc(SG.song.title)}</b>　${lyHTML(li)}</div><span style="display:flex;gap:6px;flex:none"><button class="btn ghost" id="mini-open">開く</button><button class="btn" id="mini-stop">停止</button></span>`;
-  document.getElementById("mini-stop").onclick=()=>stopPlay();document.getElementById("mini-open").onclick=()=>setView("song");
+  m.innerHTML=`<div class="now"><b>${esc(SG.song.title)}</b>　${lyHTML(li)}</div><span style="display:flex;gap:6px;flex:none"><button class="btn ghost" id="mini-open">開く</button><button class="btn" id="mini-stop">一時停止</button></span>`;
+  document.getElementById("mini-stop").onclick=()=>pausePlay();document.getElementById("mini-open").onclick=()=>setView("song");
 }
-function syncPlayBtn(){const b=document.getElementById("s-play");if(b){b.textContent=P.on?"⏸":"▶";b.setAttribute("aria-label",P.on?"一時停止":P.paused?"続きから再生":"再生")}}
+function syncPlayBtn(){const b=document.getElementById("s-play");if(b){b.textContent=P.on?"⏸":"▶";b.setAttribute("aria-label",P.on?"一時停止":P.paused?"続きから再生":"再生")}const t=document.getElementById("s-stop");if(t){t.textContent=P.on?"⏸ 一時停止":"▶ 再生";t.setAttribute("aria-label",P.on?"一時停止":P.paused?"続きから再生":"再生")}}
 const optBtns=(name,items,cur,multi)=>Object.entries(items).map(([k,v])=>`<button class="opt" data-${name}="${esc(k)}" aria-pressed="${multi?cur.includes(k):cur===k}">${esc(v)}</button>`).join("");
 function pickRow(role,label){
   const cat=role==="bass"?BCAT:role==="kit"?KCAT:CAT,rec=(REC[SG.genre]||{})[role]||[],cur=SG.pick[role],auto=G_()[role];
@@ -1911,7 +1911,7 @@ function songHTML(){
       <div style="min-width:0"><span class="label">${s.src==="claude"?"Claude作詞":"かんたん作詞"}・${esc(G_().name)}・${VOCALS[SG.vocal].replace(/（.*）/,"")}</span><p class="song-title">${esc(s.title)}</p></div>
       <button class="playbtn" id="s-play" aria-label="${P.on?"一時停止":"再生"}">${P.on?"⏸":"▶"}</button>
     </div>
-    <div class="transport"><button class="btn ghost" id="s-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="s-stop" aria-label="停止して最初に戻る">■ 停止</button><button class="btn ghost" id="s-fwd" aria-label="10秒進む">10秒 ⏩</button><span class="note" id="s-vstat" style="flex-basis:100%"></span><span class="num" id="s-time">${fmtT(posSec())} / ${fmtT(totalBars()*barSec())}</span></div>
+    <div class="transport"><button class="btn ghost" id="s-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="s-stop" aria-label="${P.on?"一時停止":"再生"}">${P.on?"⏸ 一時停止":"▶ 再生"}</button><button class="btn ghost" id="s-fwd" aria-label="10秒進む">10秒 ⏩</button><span class="note" id="s-vstat" style="flex-basis:100%"></span><span class="num" id="s-time">${fmtT(posSec())} / ${fmtT(totalBars()*barSec())}</span></div>
     <canvas id="viz" aria-hidden="true"></canvas>
     <div class="toggles">
       ${false?`<button class="opt" id="s-clips" aria-pressed="${SG.useClips!==false}">録音した人の声</button>`:""}
@@ -1960,14 +1960,15 @@ function qmHTML(){const q=QM.q;if(!q)return `<div class="box"><p>${QM.src?"問�
     ${q.img?`<p class="note">この問題は別冊の画像を見て解く問題です（画像はアプリに入っていません）。</p>`:""}
     ${q.num!=null?`<div class="row" style="justify-content:flex-start"><input type="text" id="qm-num" inputmode="numeric" style="width:8em" ${QM.done?"disabled":""} value="${esc(QM.ans)}"> ${esc(q.unit||"")}</div>`:
       q.c.map((c,i)=>`<button class="ch ${QM.done?(corr.includes(i)?"ok":QM.sel.includes(i)?"ng":""):QM.sel.includes(i)?"sel":""}" data-ch="${i}" ${QM.done?"disabled":""}>${"abcdefghijk"[i]}　${esc(c)}</button>`).join("")}
-    ${QM.done?`<p><b style="color:var(${ok?"--ok":"--ng"})">${ok?"正解":"不正解"}</b>　正答：${q.num!=null?esc(q.num)+" "+esc(q.unit||""):corr.map(i=>"abcdefghijk"[i]).join("、")}</p>`:`<div class="row"><span class="note">${need>1?need+"つ選びます":""}</span><button class="btn" id="qm-go">答える</button></div>`}
+    ${QM.done?`<p class="qm-res"><b style="color:var(${ok?"--ok":"--ng"})">${ok?"正解":"不正解"}</b>　正答：${q.num!=null?esc(q.num)+" "+esc(q.unit||""):corr.map(i=>"abcdefghijk"[i]).join("、")}</p>`:`<div class="row"><span class="note">${need>1?need+"つ選びます":""}</span><button class="btn" id="qm-go">答える</button></div>`}
     <p class="note">出典：厚生労働省「医師国家試験問題および正答について」を加工して作成</p></div>`}
 function qmRender(){let el=document.getElementById("qmodal");if(!QM.open){if(el)el.remove();return}
   if(!el){el=document.createElement("div");el.id="qmodal";el.className="qmodal";document.body.appendChild(el);el.addEventListener("click",e=>{if(e.target===el){QM.open=false;qmRender()}})}
-  el.innerHTML=qmHTML();const q=QM.q;
+  const ob=el.querySelector(".box"),st=ob&&ob.dataset.src===QM.src?ob.scrollTop:0;  // 選択肢・答えるを押しても、窓の中のスクロール位置を保つ
+  el.innerHTML=qmHTML();const q=QM.q,nb=el.querySelector(".box");if(nb){nb.dataset.src=QM.src;nb.scrollTop=st}
   el.querySelector("#qm-close").onclick=()=>{QM.open=false;qmRender()};
   el.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>{const i=+b.dataset.ch,need=q&&q.num==null?(Array.isArray(q.a)?q.a.length:1):1;QM.sel=need>1?(QM.sel.includes(i)?QM.sel.filter(x=>x!==i):[...QM.sel,i].slice(-need)):[i];qmRender()});
-  const go=el.querySelector("#qm-go");if(go)go.onclick=()=>{const n=el.querySelector("#qm-num");if(n)QM.ans=n.value;if(!QM.ans&&!QM.sel.length)return;QM.done=true;qmRender()};
+  const go=el.querySelector("#qm-go");if(go)go.onclick=()=>{const n=el.querySelector("#qm-num");if(n)QM.ans=n.value;if(!QM.ans&&!QM.sel.length)return;QM.done=true;qmRender();const r=el.querySelector(".qm-res");if(r)r.scrollIntoView({block:"nearest"})};
 }
 async function openPastQ(src){Object.assign(QM,{open:true,q:null,src,sel:[],done:false,ans:""});qmRender();QM.q=await pastQ(src);if(QM.open&&QM.src===src){if(!QM.q)QM.src=src;qmRender()}}
 function bindSong(){
@@ -1990,7 +1991,7 @@ on("s-voice",e=>{SG.voice=e.target.value},"change");on("s-singer",e=>{SG.singer=
   on("s-vibe",e=>{SG.vibe=e.target.value},"input");
   on("s-auto",()=>{SG.err="";newSong(autoLyrics());render()});
   on("s-claude",claudeLyrics);
-  updVoiceStat();  on("s-play",()=>{P.on?pausePlay():resumePlay()});on("s-back",()=>seek(-10));on("s-fwd",()=>seek(10));on("s-stop",()=>{stopPlay();P.paused=false;P.pauseBar=0;updTime()});
+  updVoiceStat();  on("s-play",()=>{P.on?pausePlay():resumePlay()});on("s-back",()=>seek(-10));on("s-fwd",()=>seek(10));on("s-stop",()=>{P.on?pausePlay():resumePlay()});  // 一時停止。もう一度押すと続きから再生
   on("s-loop",()=>{SG.loop=!SG.loop;if(SG.loop&&P.end)P.end=0;render()});
   on("s-mel",()=>{SG.melody=!SG.melody;if(P.bus)P.bus.lead.gain.value=leadGain();render()});
   on("s-blank",()=>{SG.blank=!SG.blank;render()});
