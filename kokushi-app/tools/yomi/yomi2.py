@@ -115,6 +115,7 @@ KFIX.update({
 })
 def kata(x): return ''.join(chr(ord(c) + 0x60) if 'ぁ' <= c <= 'ゖ' else c for c in x)
 def hira(x): return ''.join(chr(ord(c) - 0x60) if 'ァ' <= c <= 'ヶ' else c for c in x)
+KFIX.update({'熱傷様':'ねっしょうよう','豚脂様':'とんしよう','とうひ様':'とうひよう','膜様':'まくよう','苔癬様':'たいせんよう','痤瘡様':'ざそうよう','ニキビ様':'にきびよう'})  # 2026-12-06 「様」は「よう」（利用者の指摘：熱傷様）
 _KK = sorted(KFIX, key=len, reverse=True)
 _WK = sorted(WORD, key=len, reverse=True)
 def _kpat(k):
