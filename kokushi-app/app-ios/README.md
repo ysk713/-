@@ -34,7 +34,7 @@ Pages 版（`kokushi-app/index.html`）を [Capacitor](https://capacitorjs.com/)
 ## App Store に出すまで（2026-12-05 から準備）
 
 1. **審査に出す版を作る**：上の「TestFlight に送るには」と同じ。TestFlight で一通り動くことを確かめる（電波を切っても歌声が出るか、過去問が開くか）。
-2. **App Store Connect に文面と画像を入れる**（下の文面をそのまま使える。スクリーンショットは `store/screenshots/` の6枚。6.9インチ用 1320×2868）
+2. **App Store Connect に文面と画像を入れる**（下の文面をそのまま使える。スクリーンショットは `store/screenshots-6.3/` の6枚（1206×2622。いまの App Store Connect の iPhone 欄「medium display」用）。`store/screenshots/` は同じ6枚の6.9インチ用 1320×2868）
 3. **「App のプライバシー」**は「データを収集しない」を選ぶ。
 4. **年齢区分**：「医療または治療に関する情報」は「まれ／軽度」、ほかはすべて「なし」。
 5. **価格**は有料（250円前後）にする予定。先に「ビジネス」で有料 App の契約・銀行口座・税金の情報を入れる。使っている声・音源・過去問はどれも有料でも使える（下の「権利の確認」）。
@@ -67,11 +67,12 @@ Pages 版（`kokushi-app/index.html`）を [Capacitor](https://capacitorjs.com/)
 ```
 医師国家試験（第106〜120回）の過去問を、韻を踏んだ歌詞にして歌で覚えるアプリです。
 
-・分野を選ぶだけで作曲：必修・循環器・呼吸器・消化器・腎泌尿器・内分泌代謝・血液・神経・感染症・小児・産婦人科・精神・公衆衛生から選ぶと、過去問から作った歌詞で1曲できあがります。
+・分野を選ぶだけで作曲：必修・循環器・呼吸器・消化器・腎泌尿器・内分泌代謝・血液・神経・感染症・小児・産婦人科・精神・公衆衛生・整形外科・眼科・耳鼻咽喉科・皮膚科の17分野から選ぶと、過去問から作った歌詞で1曲できあがります。
 ・音楽のジャンル：Lo-fi、ヒップホップ、ロック、EDM、ジャズ、バラード、レゲエ、沖縄、和風など17種類。
 ・症例問題は4行で：年齢と主訴、決め手の所見、問い、答えと覚え方の流れで歌います。
 ・その場で解ける：歌詞に出てきた過去問は、タップするとその場で1問解けます（約6,600問）。
 ・覚えた行に印：覚えた歌詞に印を付けて、残りを重点的に復習できます。
+・穴埋め：歌詞の【答え】を隠して、覚えたか確かめられます。歌詞の行を押すと、その行から歌い直します。
 ・熱いメッセージ：ときどき曲の合間に、医師をめざす人への熱いメッセージが入ります。
 ・電波がなくても使える：歌声・楽器の音・過去問はすべてアプリに入っています。
 ・文字の大きさと着せ替えを選べます。
@@ -85,7 +86,7 @@ Pages 版（`kokushi-app/index.html`）を [Capacitor](https://capacitorjs.com/)
 ```
 This is a study app for the Japanese national medical licensing examination. It turns past exam questions into rhyming lyrics and plays them as songs with sung vocals and instruments, so students can memorize them.
 
-All content is bundled in the app and works offline: about 9,000 pre-generated singing voice clips (made with the VOICEVOX speech synthesis software, used under each voice's terms with credit), sampled instruments, and about 6,600 past exam questions (published by the Ministry of Health, Labour and Welfare of Japan, reused with attribution under its Public Data License). Tapping a question link in the lyrics opens the question so the user can answer it on the spot.
+All content is bundled in the app and works offline: about 19,000 pre-generated voice clips (made with the VOICEVOX speech synthesis software, used under each voice's terms with credit), sampled instruments, and about 6,600 past exam questions (published by the Ministry of Health, Labour and Welfare of Japan, reused with attribution under its Public Data License). Tapping a question link in the lyrics opens the question so the user can answer it on the spot.
 
 How to try: choose a subject and a music genre, tap "かんたん作詞で作曲" (make a song), then tap "再生" (play). Tap "▸解く" next to a lyric line to answer that exam question.
 
