@@ -1,0 +1,6 @@
+raw/
+songs-raw/
+*.m4a
+*.wav
+__pycache__/
+run.log
