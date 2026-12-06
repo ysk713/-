@@ -127,6 +127,7 @@ KFIX.update({'一行':'いちぎょう'})  # 2026-12-06 利用者の指摘（歌
 KFIX.update({'末梢血管':'まっしょうけっかん'})  # 2026-12-06 利用者の指摘（血管は「けっかん」）
 KFIX.update({'ANCA':'あんか'})  # 2026-12-06 利用者の指摘（ANCA は「あんか」）
 KFIX.update({'労作':'ろうさ'})  # 2026-12-06 利用者の指摘（医学では労作時＝ろうさじ、労作性狭心症＝ろうさせい）
+KFIX.update({'帯状':'たいじょう'})  # 2026-12-06 帯状に（たいじょうに）
 _KK = sorted(KFIX, key=len, reverse=True)
 _WK = sorted(WORD, key=len, reverse=True)
 def _kpat(k):
