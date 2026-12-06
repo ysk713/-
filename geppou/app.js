@@ -170,7 +170,7 @@ const ADVERSE_RE = /副反応|副作用|有害事象|腫脹|発赤|硬結|アナ
 const isVaccineName = (n) => VACCINE_RE.test(n) && !EXPOSURE_RE.test(n) && !ADVERSE_RE.test(n);
 const isVaccineAdverse = (n) => VACCINE_RE.test(n) && ADVERSE_RE.test(n);
 // 保健サービス（指導・予防・検査・相談・証明など）は、病名の語より先に Z にする（「メンタルヘルスチェック」が精神・行動にならないように）
-const SERVICE_RE = /指導|予防(?!接種後)|チェック|健診|検診|相談|証明|診断書|紹介状|面談|面接|処置|抜糸|就業制限|受け取り|検査|研修|教育|講話|巡視|ドック|交換/;
+const SERVICE_RE = /指導|予防(?!接種後)|チェック|健診|検診|相談|証明|診断書|紹介状|面談|面接|処置|抜糸|就業制限|受け取り|検査|研修|教育|講話|巡視|ドック|交換|家族歴|既往歴|注意喚起|委員会|高ストレス者/;
 // 骨折・捻挫・脱臼・断裂は、部位の語（「頸部」「膝蓋」など）より先に外傷にする（骨粗鬆症による・病的なものは除く）
 const INJURY_RE = /骨折|捻挫|脱臼|靭帯断裂|腱断裂|肉離れ/, NONTRAUMA_RE = /骨粗鬆|病的|疲労性?骨折/;
 const isServiceName = (n) => SERVICE_RE.test(n) && !EXPOSURE_RE.test(n) && !isVaccineAdverse(n);
@@ -186,7 +186,7 @@ const CONSULT_TAIL = /(?:について)?の?(?:相談|面談|カウンセリン�
 // 略語は単語として出てきたときだけ（「AFP高値」が AF＝心房細動にならないように。icd.py の ABBREV と同じ）
 const ABBREV = { HTN: "循環器系の疾患", AF: "循環器系の疾患", PAF: "循環器系の疾患", URI: "呼吸器系の疾患", PCOS: "内分泌，栄養及び代謝疾患", DM: "内分泌，栄養及び代謝疾患", GERD: "消化器系の疾患", COPD: "呼吸器系の疾患", UTI: "腎尿路生殖器系の疾患" };
 const ABBREV_RE = new RegExp("(?<![A-Za-z])(" + Object.keys(ABBREV).sort((a, b) => b.length - a.length).join("|") + ")(?![A-Za-z])", "i"), ABBREV_RE_G = new RegExp(ABBREV_RE.source, "gi");
-const CONSULT_GENERIC = /ストレス|メンタル|健康|育児|栄養|生活|心理|子育て|疲労|過重労働|長時間労働|超過勤務|残業|職場|復職|就労|人間関係|キャリア/;   // 病名ではない相談・面談（語のどこにあっても）は Z のまま
+const CONSULT_GENERIC = /歯科|ストレス|メンタル|健康|育児|栄養|生活|心理|子育て|疲労|過重労働|長時間労働|超過勤務|残業|職場|復職|就労|人間関係|キャリア/;   // 病名ではない相談・面談（語のどこにあっても）は Z のまま
 function preClassify(t, hint) {
   if (NORMAL_RE.test(t)) return Z;
   { const m = t.match(ABBREV_RE); if (m && !/[一-龯ぁ-んァ-ン]/.test(t.replace(ABBREV_RE_G, "").replace("疑い", "").replace("の", ""))) { const c = ABBREV[m[1].toUpperCase()]; if (CATEGORIES.includes(c)) return c; } }
@@ -3615,11 +3615,22 @@ function outbreakTraces(list, { labels = true } = {}) {
   const ps = Object.keys(g);
   if (!ps.length) return [];
   const rising = (p) => g[p].some((o) => o.trend === "流行・増加");
+  // 近い公館どうし（西アフリカ・東南アジアなど）は文字が重なって読めないので、流行・増加の多い公館の文字だけ出し、
+  // 近くのほかの公館は印だけにする（文字に「ほか○公館」と足す。印にマウスを重ねると全部の記述が出る）
+  const lab = new Map(), kept = [];
+  const score = (p) => (rising(p) ? 100 : 0) + g[p].length;
+  for (const p of [...ps].sort((a, b) => score(b) - score(a))) {
+    const [la, lo] = coord(p);
+    const near = kept.find((k) => Math.abs(k.lo - lo) < 13 && Math.abs(k.la - la) < 6);
+    if (near) { near.more++; continue; }
+    kept.push({ p, la, lo, more: 0 });
+  }
+  for (const k of kept) lab.set(k.p, g[k.p].slice(0, 2).map((o) => o.name + TREND_MARK[o.trend]).join("・") + (g[k.p].length > 2 ? "…" : "") + (k.more ? `　ほか${k.more}公館` : ""));
   return [{
     type: "scatter", mode: labels ? "markers+text" : "markers", name: "丙表の流行情報（↑流行・増加）",
     x: ps.map((p) => coord(p)[1]), y: ps.map((p) => coord(p)[0]),
     marker: { symbol: "cross", size: 12, color: ps.map((p) => (rising(p) ? "#B00020" : "#1565C0")), line: { color: "#fff", width: 1 } },
-    text: ps.map((p) => g[p].slice(0, 3).map((o) => o.name + TREND_MARK[o.trend]).join("・") + (g[p].length > 3 ? "…" : "")),
+    text: ps.map((p) => lab.get(p) || ""),
     textposition: "top center", textfont: { size: 12, color: isDark() ? "#ff8a80" : "#7a0016" },
     hovertext: ps.map((p) => `<b>${p}</b><br>` + g[p].map((o) => `${o.name}（${o.trend}）：${wrap(o.sentence)}`).join("<br>")),
     hoverinfo: "text", customdata: ps,
@@ -4709,6 +4720,7 @@ function pageImport() {
       <h3 class="stephd"><span class="stepno">3</span>読み取る</h3>
       <div class="row"><button class="primary" id="start">読み取り開始</button><button id="pauseRead" hidden></button><button class="danger" id="stopRead" hidden title="読み取りをやめます。読み終えた分は下の表で確認・保存でき、まだ読んでいないファイルは一覧に残ります">■ 読み取りを中止</button><span id="progress" class="muted">${esc(importBusy || drafts.length ? importProgress : "")}</span></div>
     </div>
+    ${unclassNoteHtml()}
     <div id="drafts"></div>
     <div id="submitGrid"></div>
     <h2>医務官配置表（名簿）</h2>
@@ -4825,6 +4837,7 @@ function pageImport() {
   $("#files").onchange = (e) => { add([...e.target.files].map((f) => ({ file: f, path: f.name }))); e.target.value = ""; };
   $("#folder").onchange = (e) => { add([...e.target.files].map((f) => ({ file: f, path: f.webkitRelativePath || f.name }))); e.target.value = ""; };
   $("#start").onclick = () => readFiles(pending.filter((p) => p.sel !== false));
+  wireUnclassNote();
   $("#pickRoster").onclick = () => $("#roster").click();
   const rd = $("#rosterDrop");
   rd.onclick = () => $("#roster").click();
@@ -4916,6 +4929,19 @@ function finishDraftMonth(r, name) {
 }
 // 読み取りは他のタブを開いても続ける。進み具合はここに持ち、「取り込み」タブに戻ったら表示し直す
 let importBusy = false, importProgress = "", importPaused = false;
+// 保存した月報の病名のうち、キーワードで分類できなかったもの（取り込みのタブに「分類する」の案内を出す。件数がずれないように）
+let unclassNames = [];
+function unclassNoteHtml() {
+  const left = unclassNames.filter((nm) => !state.overrides[nm] && classify(nm) === OTHER);
+  if (!left.length) return "";
+  return `<div class="card notice-cls" id="unclassNote"><b>分類できなかった病名が ${left.length}件あります</b>（${left.slice(0, 6).map(esc).join("、")}${left.length > 6 ? " ほか" : ""}）。
+    このままでは疾病分類の集計で「その他・分類不能」に入ります。<div class="row" style="margin-top:6px"><button class="primary" id="goCls">分類を選ぶ（設定の「疾病分類の手動設定」を開く）</button><button id="unclassHide">あとで</button></div></div>`;
+}
+function wireUnclassNote() {
+  const go = document.getElementById("goCls"), hide = document.getElementById("unclassHide");
+  if (go) go.onclick = () => { savePref("advSettingsOpen", true); goPage("settings"); setTimeout(() => { const c = document.getElementById("clsCard"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); };
+  if (hide) hide.onclick = () => { unclassNames = []; const n = document.getElementById("unclassNote"); if (n) n.remove(); };
+}
 // 読み取りの中止（読み取り中だけ使える。いま読んでいるファイルもすぐにやめる）
 let importStop = false, importStopFn = null;
 // 1件の読み取りにかける時間の上限。超えたらそのファイルはスキップして次へ（一覧に残し、あとで1件ずつ読み直せる）
@@ -5455,6 +5481,11 @@ async function saveDraftsRun(pick) {
   drafts = pick ? drafts.filter((d) => !chosen.includes(d)) : [];
   persistDrafts();
   if (drafts.length) importProgress = `まだ保存していない ${drafts.length}件が下の表に残っています。確認してから保存してください。`;
+  {
+    const ns = new Set(unclassNames);
+    for (const d of targets) { const r = d.post && state.reports[`${d.month}|${d.post}`]; for (const x of (r && r.diseases) || []) if (!state.overrides[x.name] && classify(x.name, x.cat) === OTHER) ns.add(x.name); }
+    unclassNames = [...ns];
+  }
   refreshMonths(lastMonth);
   render();
   toast(`${saved}件を保存しました` + (skippedDup ? `（取り込み済みの ${skippedDup}件はスキップ）` : "") + (drafts.length ? `（残りの ${drafts.length}件は表に残しています）` : "") + (skipped.length ? `（公館未選択のため未保存: ${skipped.join("、")}）` : "") + (noMonth.length ? `（対象月が空のため未保存: ${noMonth.join("、")}）` : ""));
@@ -12427,7 +12458,7 @@ function pageSettings() {
       <textarea id="hcText" rows="5" placeholder="ケニア,25,18&#10;タイ,60,45">${esc(Object.keys(state.headcount || {}).sort(jaCmp).flatMap((p) => headcountList(p).map((h) => `${p},${h.staff || 0},${h.family || 0}${h.from ? "," + h.from : ""}`)).join("\n"))}</textarea>
       <div class="row"><button class="primary" id="hcSave">在籍人数を保存</button><span id="hcMsg" class="muted"></span></div>
     </div>
-    <div class="card">
+    <div class="card" id="clsCard">
       <h3 style="margin-top:0">疾病分類の手動設定</h3>
       <p class="muted">キーワードで分類できなかった病名に分類を割り当てます。次回以降も同じ病名に適用されます。</p>
       <div class="row"><button data-dis-csv>📄 すべての病名の疾病分類・まとめ先をCSVで書き出す</button><span class="muted">病名・件数・報告した公館数・疾病分類・まとめ先（自動／手動）の一覧。公館名・個人情報は含みません</span></div>
