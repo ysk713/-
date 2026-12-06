@@ -1,7 +1,7 @@
 """ずんだもんの歌声（VOICEVOX 歌唱）を行ごとに作る。
 使い方: python sing.py jobs.json outdir
 jobs: [{"id":..., "notes":[[midi or null, frames, "ア"],...]}]"""
-import json, sys, os, glob, subprocess, time
+import json, sys, os, glob, subprocess, time, math
 from voicevox_core.blocking import Onnxruntime, OpenJtalk, Synthesizer, VoiceModelFile
 from voicevox_core import Score, Note
 import pyopenjtalk
@@ -37,7 +37,10 @@ def synth(j, low=None):
     お手本（波音リツ）は低い音を出せず1〜2オクターブ上に跳ねることがあるため。
     low を指定すると、その高さより低い音は1オクターブ上で歌う（男性の声の一番低い音が裏返るとき）"""
     ks = [n[0] for n in j['notes']]
-    sc = Score([Note(n[1], n[2] if n[0] is not None else '', key=ks[x], id=str(x)) for x, n in enumerate(j['notes'])])
+    male = j.get('sp') == 3081
+    # 男性（青山龍星）：お手本（波音リツ）は低い音だと音程がふらつく。1オクターブ上で歌い方を作り、下の f0 の処理で高さだけ下げる（2026-12-06）
+    up = 12 if male else 0
+    sc = Score([Note(n[1], n[2] if n[0] is not None else '', key=(ks[x] + up if ks[x] is not None else None), id=str(x)) for x, n in enumerate(j['notes'])])
     q = syn.create_sing_frame_audio_query(sc, TEACH)
     q.volume_scale = 1.0
     f0 = list(q.f0); pos = 0; last = next(k for k in ks if k is not None)
@@ -51,6 +54,14 @@ def synth(j, low=None):
             if f0[x] <= 0: continue
             while f0[x] > t * 1.414: f0[x] /= 2
             while f0[x] < t / 1.414: f0[x] *= 2
+        # 音ごとの中心の高さを楽譜の音に寄せる（揺れは残す）。男性は 0.85、女性は TUNE で指定したときだけ（2026-12-06）
+        tune = float(os.environ.get('TUNE', '0.85' if male else '0'))
+        if tune and ph.frame_length > 3:
+            seg = [x for x in range(pos, pos + ph.frame_length) if f0[x] > 0]
+            if len(seg) > 3:
+                med = sorted(math.log2(f0[x]) for x in seg)[len(seg) // 2]
+                sh = (math.log2(t) - med) * tune
+                for x in seg: f0[x] *= 2 ** sh
         pos += ph.frame_length
     q.f0 = f0
     return syn.frame_synthesis(q, j.get('sp', SING))
