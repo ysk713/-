@@ -98,6 +98,10 @@ td.num,th.r{text-align:right}
 .opt{font:inherit;font-size:.85rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer}
 .opt:hover{border-color:var(--accent)}
 .opt[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:700}
+.opt.locked{color:var(--muted,#888);border-style:dashed}
+.store{margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.store.open{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft,rgba(0,0,0,.06))}
+.store .store-t{margin:0 0 4px}.store .row{gap:8px;flex-wrap:wrap;margin-top:8px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
 .grid2>*{min-width:0}
 select{width:100%}
@@ -960,8 +964,52 @@ function rapExam(){
   return {title:subjLabel()+" 国試ラップ",lines:[...pick.slice(0,4).flatMap(p=>cp(p,"A")),...hook,...pick.slice(4,8).flatMap(p=>cp(p,"B")),...hook.map(x=>({...x})),...pick.slice(8,12).flatMap(p=>cp(p,"C")),...hook.map(x=>({...x})),...hook.map(x=>({...x}))],src:"auto",level:"exam"};
 }
 // 分野を選んでいないときは全分野から（並びは毎回ばらばら）
-const subjsNow=()=>SG.subjs.length?SG.subjs:shuffle(SUBJECTS);
-const subjLabel=()=>SG.subjs.length?SG.subjs.join("・"):"全分野";
+/* ---- アプリ内課金（iPhone アプリ版だけ。Pages 版はこれまでどおり全部使える）----
+   必修は無料。ほかの分野は、1回の購入（買い切り）でずっと使える。購入・復元は App Store（StoreKit）が行い、
+   アプリ側の KokushiStore（ios/App/App/KokushiStore.swift）が結果を返す。お金や個人情報はこのページを通らない */
+const FREE_SUBJ=["必修"];
+const STORE={owned:false,price:"",busy:false,msg:"",open:false};
+try{STORE.owned=localStorage.getItem("kokushi-owned")==="1"}catch(e){}
+const LOCKED=()=>!!window.KOKUSHI_IOS&&!STORE.owned;
+const storeCall=(m,o={})=>{const C=window.Capacitor;
+  if(C&&C.Plugins&&C.Plugins.KokushiStore&&typeof C.Plugins.KokushiStore[m]==="function")return C.Plugins.KokushiStore[m](o);
+  if(C&&typeof C.nativePromise==="function")return C.nativePromise("KokushiStore",m,o);
+  return Promise.reject(new Error("App Store につながりません"))};
+const setOwned=v=>{STORE.owned=!!v;try{localStorage.setItem("kokushi-owned",v?"1":"0")}catch(e){}};
+async function storeInit(){
+  if(!window.KOKUSHI_IOS)return;
+  try{const C=window.Capacitor;if(C&&C.Plugins&&C.Plugins.KokushiStore&&C.Plugins.KokushiStore.addListener)C.Plugins.KokushiStore.addListener("change",r=>{setOwned(r&&r.owned);if(view==="song")render()})}catch(e){}
+  try{const r=await storeCall("status");setOwned(r&&r.owned);STORE.price=(r&&r.price)||""}catch(e){}
+  if(view==="song")render();
+}
+async function storeBuy(){
+  if(STORE.busy)return;STORE.busy=true;STORE.msg="App Store に問い合わせています…";render();
+  try{const r=await storeCall("buy");
+    if(r&&r.owned){setOwned(true);STORE.msg="ありがとうございます。すべての分野が使えるようになりました。";STORE.open=false}
+    else if(r&&r.pending)STORE.msg="購入の承認を待っています（ファミリー共有の「承認と購入のリクエスト」など）。承認されると使えるようになります。";
+    else STORE.msg="";
+  }catch(e){STORE.msg="購入できませんでした（"+String(e&&e.message||e).slice(0,120)+"）。電波のある所で、もう一度お試しください。"}
+  STORE.busy=false;render();
+}
+async function storeRestore(){
+  if(STORE.busy)return;STORE.busy=true;STORE.msg="購入の記録を確認しています…";render();
+  try{const r=await storeCall("restore");setOwned(r&&r.owned);STORE.msg=r&&r.owned?"購入を復元しました。すべての分野が使えます。":"この Apple アカウントでの購入は見つかりませんでした。"}
+  catch(e){STORE.msg="確認できませんでした（"+String(e&&e.message||e).slice(0,120)+"）。電波のある所で、もう一度お試しください。"}
+  STORE.busy=false;render();
+}
+function storeHTML(){
+  if(!window.KOKUSHI_IOS)return "";
+  const msg=STORE.msg?`<p class="note">${esc(STORE.msg)}</p>`:"";
+  if(STORE.owned)return msg;
+  const price=STORE.price?`（${esc(STORE.price)}）`:"";
+  return `<div class="store${STORE.open?" open":""}" id="store">
+    <p class="store-t"><b>無料版：必修だけ使えます</b></p>
+    <p class="note">ほかの16分野（循環器・呼吸器・消化器・腎泌尿器・内分泌代謝・血液・神経・感染症・小児・産婦人科・精神・公衆衛生・整形外科・眼科・耳鼻咽喉科・皮膚科）は、1回の購入${price}でずっと使えます。月ごとの支払いはありません。</p>
+    <div class="row"><button class="btn primary" id="store-buy" ${STORE.busy?"disabled":""}>すべての分野を使えるようにする${price}</button><button class="btn ghost" id="store-restore" ${STORE.busy?"disabled":""}>購入を復元</button></div>${msg}</div>`;
+}
+// 分野を選んでいないときは全分野から（無料版は必修だけ）
+const subjsNow=()=>{const a=SG.subjs.length?SG.subjs:shuffle(SUBJECTS);if(!LOCKED())return a;const f=a.filter(x=>FREE_SUBJ.includes(x));return f.length?f:FREE_SUBJ.slice()};
+const subjLabel=()=>LOCKED()?FREE_SUBJ.join("・"):SG.subjs.length?SG.subjs.join("・"):"全分野";
 function examLyrics(rap){
   if(rap){const r=rapExam();if(r)return r}
   const subs=subjsNow().filter(x=>LYR[x]);if(!subs.length)return null;
@@ -2011,7 +2059,7 @@ function songHTML(){
   return `<div style="display:flex;flex-direction:column;gap:20px">
   <section class="panel" aria-label="作曲の設定">
     <div class="row"><h2>分野 × 音楽で暗記ソングを作る</h2></div>
-    <details class="field fold" id="fold-subj" ${FOLD.subj?"open":""}><summary><span class="label">分野</span><span class="cur">${esc(subjLabel())}</span><span class="hint"></span></summary><div class="opts">${optBtns("subj",subjItems,SG.subjs.slice(0,3),true)}</div></details>
+    <details class="field fold" id="fold-subj" ${FOLD.subj?"open":""}><summary><span class="label">分野</span><span class="cur">${esc(subjLabel())}</span><span class="hint"></span></summary><div class="opts">${LOCKED()?SUBJECTS.map(x=>FREE_SUBJ.includes(x)?`<button class="opt" data-subj="${esc(x)}" aria-pressed="true">${esc(x)}</button>`:`<button class="opt locked" data-subj="${esc(x)}" aria-pressed="false" aria-label="${esc(x)}（購入すると使えます）">🔒 ${esc(x)}</button>`).join(""):optBtns("subj",subjItems,SG.subjs.slice(0,3),true)}</div>${storeHTML()}</details>
     <details class="field fold" id="fold-genre" ${FOLD.genre?"open":""}><summary><span class="label">ジャンル</span><span class="cur">${esc(G_().name)}</span><span class="hint"></span></summary><div class="opts">${optBtns("genre",Object.fromEntries(Object.entries(GENRES).map(([k,g])=>[k,g.name])),SG.genre)}</div></details>
     <div class="field" hidden><span class="label">ムード</span><div class="opts">${optBtns("mood",Object.fromEntries(Object.entries(MOODS).map(([k,m])=>[k,m.name])),SG.mood)}</div></div>
     <div class="field" ${Object.keys(VOCALS).length<2?"hidden":""}><span class="label">ボーカル</span><div class="opts">${optBtns("vocal",VOCALS,SG.vocal)}</div>${CLIP.err&&window.KOKUSHI_IOS?`<p class="err">録音した人の声を読み込めませんでした（${esc(CLIP.err)}）。</p>`:""}<p class="note">${SG.vocal==="sing"?(vvReady()?"VOICEVOX がメロディを歌います。":(CLIP.man?(CLIP.man.sing?"あいえるたんがメロディをつけて歌います（テンポと調は歌に合わせて決まります）。":"歌詞を拍に乗せて歌い、メロディは楽器が演奏します。"):"声を読み込んでいます…")+(CAN_VV?"メロディそのものを歌わせるには、プレーヤーの下の「VOICEVOX が直接歌う」で歌声を作ってください（このPCで VOICEVOX を起動しておく必要があります）。":"")):(CLIP.man?"前半・後半を拍に乗せてラップします。":"声を読み込んでいます…")}${CLIP.man?" 声："+(SG.vocal==="sing"?"VOICEVOX:あいえるたん（歌）、VOICEVOX:青山龍星（メッセージ）":"VOICEVOX:ずんだもん（ラップ）、VOICEVOX:青山龍星（合いの手・メッセージ）"):""}</p>${s&&(SG.vocal==="sing"||SG.vocal==="vv"||SG.vocal==="vox")&&s.lines.some(l=>!l.yomi)?'<p class="note" style="color:var(--warn)">この歌詞（問題・過去問から作ったもの）には読みがないため、歌う声は「ら」で歌います。ボーカルは「読み上げ」か「ラップ」がおすすめです。</p>':""}</div>
@@ -2096,7 +2144,8 @@ function bindSong(){
   document.querySelectorAll("[data-mem]").forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.mem;memSet(k,!MEM.has(k))});bindStudy();
   document.querySelectorAll("[data-q]").forEach(b=>b.onclick=e=>{e.stopPropagation();openPastQ(b.dataset.q)});
   const q=s=>document.querySelectorAll(s),on=(id,f,ev)=>{const e=document.getElementById(id);if(e)e.addEventListener(ev||"click",f)};
-  q("[data-subj]").forEach(b=>b.onclick=()=>{const k=b.dataset.subj;SG.subjs=SG.subjs.includes(k)?SG.subjs.filter(x=>x!==k):[...SG.subjs,k].slice(-3);render()});
+  on("store-buy",storeBuy);on("store-restore",storeRestore);
+  q("[data-subj]").forEach(b=>b.onclick=()=>{const k=b.dataset.subj;if(LOCKED()){if(!FREE_SUBJ.includes(k)){STORE.open=true;STORE.msg="";render();const el=document.getElementById("store");if(el)el.scrollIntoView({behavior:"smooth",block:"center"})}return}SG.subjs=SG.subjs.includes(k)?SG.subjs.filter(x=>x!==k):[...SG.subjs,k].slice(-3);render()});
   q("[data-level]").forEach(b=>b.onclick=async()=>{SG.level=b.dataset.level;SG.err="";const keep=SG.song&&SG.song.seed;newSong(autoLyrics());if(keep)SG.song.seed=keep;if(P.on)play();render()});
   q("[data-genre]").forEach(b=>b.onclick=()=>{setGenre(b.dataset.genre);render()});
   ["subj","genre"].forEach(k=>{const d=document.getElementById("fold-"+k);if(d)d.ontoggle=()=>{FOLD[k]=d.open;saveFold()}});
@@ -2129,7 +2178,7 @@ on("s-voice",e=>{SG.voice=e.target.value},"change");on("s-singer",e=>{SG.singer=
   updateLoad();
 }
 (async()=>{
-  newSong(autoLyrics());applyAuto();
+  newSong(autoLyrics());applyAuto();storeInit();
   loadClipManifest().then(m=>{if(m){preloadClips();if(view==="song")render()}});loadRapGen().then(()=>{if(!P.on&&RAPGEN&&RAPGEN._hot){newSong(autoLyrics());render()}});
   try{preload()}catch(e){}
   const use=window.claude&&window.claude.use;

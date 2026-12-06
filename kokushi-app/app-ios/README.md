@@ -37,8 +37,16 @@ Pages 版（`kokushi-app/index.html`）を [Capacitor](https://capacitorjs.com/)
 2. **App Store Connect に文面と画像を入れる**（下の文面をそのまま使える。スクリーンショットは `store/screenshots-6.3/` の6枚（1206×2622。いまの App Store Connect の iPhone 欄「medium display」用）。`store/screenshots/` は同じ6枚の6.9インチ用 1320×2868）
 3. **「App のプライバシー」**は「データを収集しない」を選ぶ。
 4. **年齢区分**：「医療または治療に関する情報」は「まれ／軽度」、ほかはすべて「なし」。
-5. **価格**は有料（250円前後）にする予定。先に「ビジネス」で有料 App の契約・銀行口座・税金の情報を入れる。使っている声・音源・過去問はどれも有料でも使える（下の「権利の確認」）。
-6. 「審査用メモ」に下の文を貼り、ビルドを選んで「審査に提出」。
+5. **価格**：アプリは**無料**で、**App 内課金（買い切り 500円）**で必修以外の16分野が使えるようにする（2026-12-06 利用者が決定。下の「App 内課金」）。先に「ビジネス」で有料 App の契約・銀行口座・税金の情報を入れる（App 内課金にもこの契約が要る）。使っている声・音源・過去問はどれも有料でも使える（下の「権利の確認」）。**配信は日本だけ**（EU で売ると、登録した住所・電話がストアに出るため）。**Mac（Apple シリコン）での配信はしない**（「価格および配信状況」の「Make this app available」のチェックを外す）。
+6. 「審査用メモ」に下の文を貼り、ビルドと App 内課金を選んで「審査に提出」。
+
+### App 内課金（2026-12-06 から）
+- **無料**：必修（約470組）。**購入後**：ほかの16分野も全部。1回買えばずっと使える（非消耗型）。購入の画面に「購入を復元」ボタンがある（Apple の決まり）。
+- **Pages 版（ブラウザ）**はこれまでどおり全分野無料のまま。アプリの中には Pages 版への案内を出さない（Apple の決まりで、アプリの外の購入・無料版へ誘う案内は出せない）。
+- しくみ：`ios/App/App/KokushiStore.swift`（StoreKit 2）が購入・復元・購入済みかの確認を行い、画面（`src/app.html` の `STORE`・`LOCKED()`）は結果だけを受け取る。支払いや Apple ID はページを通らない。
+- **App Store Connect での作り方**：アプリ →「収益化」→「App 内課金」→「＋」→ 種類 **非消耗型**、参照名「全分野」、**製品 ID `io.github.ysk713.kokushi.full`**（`KokushiStore.swift` と同じにする）。価格 **¥500**、配信は日本。ローカリゼーション（日本語）：表示名「すべての分野」、説明「必修以外の16分野が使えるようになります（買い切り）」。審査用のスクリーンショットは `store/iap-review.png`、審査メモは「アプリの分野の欄で鍵の付いた分野を押すと、購入の案内が出ます」。
+- 初めての App 内課金は、**アプリのバージョンと一緒に審査に出す**（バージョンのページの「App 内課金とサブスクリプション」で選ぶ）。
+- **試し方**：TestFlight 版では、購入しても実際にはお金がかからない（サンドボックス）。鍵の分野を押す →「すべての分野を使えるようにする」→ 購入 → 鍵が外れる。アプリを消して入れ直し →「購入を復元」で鍵が外れることも確かめる。
 
 ### 権利の確認（2026-12-05）
 - **VOICEVOX**：商用・非商用とも使える。VOICEVOX を使ったとわかるクレジットが要る（アプリの下の「クレジット」と privacy.html に書いてある）。
@@ -60,12 +68,13 @@ Pages 版（`kokushi-app/index.html`）を [Capacitor](https://capacitorjs.com/)
 
 **プロモーション用テキスト**（170字まで。審査なしで変えられる）
 ```
-医師国家試験の過去問を、韻を踏んだ歌で覚える。分野とジャンルを選ぶだけで、毎回ちがう暗記ソングができます。電波がなくても使えます。
+医師国家試験の過去問を、韻を踏んだ歌で覚える。分野とジャンルを選ぶだけで、毎回ちがう暗記ソングができます。必修は無料。電波がなくても使えます。
 ```
 
 **説明**
 ```
 医師国家試験（第106〜120回）の過去問を、韻を踏んだ歌詞にして歌で覚えるアプリです。
+必修は無料で使えます。ほかの16分野は、App 内課金（1回の購入、買い切り）で使えるようになります。月ごとの支払いはありません。
 
 ・分野を選ぶだけで作曲：必修・循環器・呼吸器・消化器・腎泌尿器・内分泌代謝・血液・神経・感染症・小児・産婦人科・精神・公衆衛生・整形外科・眼科・耳鼻咽喉科・皮膚科の17分野から選ぶと、過去問から作った歌詞で1曲できあがります。
 ・音楽のジャンル：Lo-fi、ヒップホップ、ロック、EDM、ジャズ、バラード、レゲエ、沖縄、和風など17種類。
@@ -87,6 +96,8 @@ Pages 版（`kokushi-app/index.html`）を [Capacitor](https://capacitorjs.com/)
 This is a study app for the Japanese national medical licensing examination. It turns past exam questions into rhyming lyrics and plays them as songs with sung vocals and instruments, so students can memorize them.
 
 All content is bundled in the app and works offline: about 19,000 pre-generated voice clips (made with the VOICEVOX speech synthesis software, used under each voice's terms with credit), sampled instruments, and about 6,600 past exam questions (published by the Ministry of Health, Labour and Welfare of Japan, reused with attribution under its Public Data License). Tapping a question link in the lyrics opens the question so the user can answer it on the spot.
+
+In-app purchase: the app is free. The 必修 (essential) subject is free; a one-time non-consumable purchase ("io.github.ysk713.kokushi.full") unlocks the other 16 subjects. Tap a locked subject (with a lock icon) in the 分野 (subject) list to see the purchase panel, which has a "購入を復元" (Restore Purchases) button.
 
 How to try: choose a subject and a music genre, tap "かんたん作詞で作曲" (make a song), then tap "再生" (play). Tap "▸解く" next to a lyric line to answer that exam question.
 

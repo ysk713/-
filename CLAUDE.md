@@ -29,6 +29,6 @@
 | `world-health-map/` | 世界医療情報マップ | iPhone アプリ版は `world-health-map/app-ios/`（Capacitor。GitHub Actions の Mac で組み立てる） |
 | `shihou-app/` | 司法試験 合格ノート | |
 | `mental-health-app/` | メンタルヘルス・マネジメント検定 問題集 | |
-| `kokushi-app/` | ラップで国試（過去問を韻を踏んだラップで覚える。歌詞に出た過去問だけその場で解ける） | 本体は `src/app.html`（claude.ai 版と共通）。`python3 kokushi-app/build.py` で `index.html`（Pages版）を作る。Pages 版の CSP は例外として同じPCの VOICEVOX（127.0.0.1:50021）への接続だけ許可。iPhone アプリ版は `kokushi-app/app-ios/`（Capacitor。GitHub Actions の Mac で組み立てる）。claude.ai 版（https://claude.ai/artifact/Vrqcr3xgQCx1hyEBDPzT4D）は 2026-12-02 から更新しない（利用者の希望。URL も案内しない） |
+| `kokushi-app/` | ラップで国試（過去問を韻を踏んだラップで覚える。歌詞に出た過去問だけその場で解ける） | 本体は `src/app.html`（claude.ai 版と共通）。`python3 kokushi-app/build.py` で `index.html`（Pages版）を作る。Pages 版の CSP は例外として同じPCの VOICEVOX（127.0.0.1:50021）への接続だけ許可。iPhone アプリ版は `kokushi-app/app-ios/`（Capacitor。GitHub Actions の Mac で組み立てる）。iPhone 版は無料＋App 内課金（必修は無料、ほかの16分野は買い切り500円。Pages 版は全部無料のまま。2026-12-06 決定）。claude.ai 版（https://claude.ai/artifact/Vrqcr3xgQCx1hyEBDPzT4D）は 2026-12-02 から更新しない（利用者の希望。URL も案内しない） |
 
 詳しくは各フォルダの README を参照。
