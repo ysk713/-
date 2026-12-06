@@ -3198,6 +3198,45 @@ def t_backup(app):
 
 # ----------------------------------------------------------------------- デモ・通信
 
+@test("日替わりチェック（11-24〜12-06）の指摘：病名の分類のぬけ・誤り、地図の文字の重なり、作成ボタンの帯、デモの巡回健診、分類できなかった病名の案内")
+def t_daily_fix_1206(browser, base):
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        want = {"じん肺": "呼吸器", "珪肺": "呼吸器", "石綿肺": "呼吸器", "マイコプラズマ肺炎": "呼吸器", "鼻出血": "症状", "声がれ": "症状",
+                "麻しん": "感染症", "風しん": "感染症", "レジオネラ症": "感染症", "回帰熱": "感染症", "猫ひっかき病": "感染症",
+                "野球肘": "筋骨格", "腰椎分離症": "筋骨格", "四十肩": "筋骨格", "肩腱板炎": "筋骨格", "有痛性外脛骨": "筋骨格", "足関節不安定症": "筋骨格",
+                "子宮頸部異形成": "腎尿路", "甲状腺腫瘍": "新生物", "甲状腺がん": "新生物", "甲状腺腫": "内分泌", "皮様嚢腫": "新生物",
+                "星状神経節ブロック": "Z", "腕神経叢ブロック": "Z", "区域麻酔": "Z", "鎮静": "Z", "局所麻酔薬中毒": "損傷", "房室ブロック": "循環器",
+                "睡眠薬依存": "精神", "季節性感情障害": "精神", "病的賭博": "精神", "黄斑円孔": "眼", "涙道閉塞": "眼", "眼窩蜂窩織炎": "眼", "色覚異常": "眼",
+                "色素沈着": "皮膚", "肝斑": "皮膚", "稗粒腫": "皮膚", "掌蹠角化症": "皮膚", "高LDLコレステロール血症": "内分泌", "鉄過剰症": "内分泌",
+                "外リンパ瘻": "耳", "授乳期の乳腺炎": "妊娠", "全身麻酔後の悪心": "損傷", "化学物質ばく露": "Z", "悪性高熱症の家族歴": "Z",
+                "熱中症の注意喚起": "Z", "衛生委員会": "Z", "高ストレス者": "Z", "歯科相談": "Z"}
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, classify(n)]))", list(want))
+        bad = {n: got[n] for n, w in want.items() if w not in got[n]}
+        eq(bad, {}, "分類が違う病名")
+        # 地図：近い公館の流行の文字は1つにまとめる（同じ地域で文字が重なる組がない）
+        r = app.js("""(() => { const tr = outbreakTraces(outbreaksOf(curMonth()).filter((o) => o.trend !== '減少・終息'))[0];
+          const pts = tr.x.map((x, i) => [x, tr.y[i], tr.text[i]]).filter((p) => p[2]);
+          let clash = 0; for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) if (Math.abs(pts[i][0] - pts[j][0]) < 13 && Math.abs(pts[i][1] - pts[j][1]) < 6) clash++;
+          return { clash, n: pts.length, all: tr.x.length, more: tr.text.some((t) => /ほか[0-9]+公館/.test(t)) }; })()""")
+        ok(r["clash"] == 0 and r["n"] < r["all"] and r["more"], f"地図の文字が重なる: {r}")
+        # デモの巡回健診は訓令別表にある組み合わせだけ
+        jk = app.js("Object.keys(state.junkai).flatMap((m) => junkaiMonth(m)).map((j) => [j.from, j.dest, circuitRel(j.from, j.dest)])")
+        ok(len(jk) >= 10 and all(x[2] for x in jk), f"別表にない巡回健診: {[x for x in jk if not x[2]]}")
+        # 作成ボタンの帯は左右いっぱい・不透明
+        app.tab("report")
+        w = app.js("(() => { const b = document.querySelector('.mkbar'), m = document.querySelector('main'); const cs = getComputedStyle(b); return [Math.round(b.getBoundingClientRect().width), Math.round(m.getBoundingClientRect().width - parseFloat(getComputedStyle(m).paddingLeft) - parseFloat(getComputedStyle(m).paddingRight)), cs.backgroundColor]; })()")
+        ok(abs(w[0] - w[1]) <= 2 and "0)" not in w[2] and "rgba" not in w[2], f"作成ボタンの帯: {w}")
+        # 取り込みのタブ：分類できなかった病名の案内 → 設定の「疾病分類の手動設定」へ
+        app.js("(unclassNames = ['架空のよくわからない病名'], goPage('import'), 0)")
+        ok(app.page.is_visible("#unclassNote"), "分類できなかった病名の案内が出ない")
+        app.page.click("#goCls"); app.page.wait_for_selector("#clsCard", state="visible")
+        ok(app.js("document.querySelector('#advSettings').open"), "詳細設定が開かない")
+    finally:
+        app.close()
+
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")
