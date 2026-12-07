@@ -3615,23 +3615,58 @@ function outbreakTraces(list, { labels = true } = {}) {
   const ps = Object.keys(g);
   if (!ps.length) return [];
   const rising = (p) => g[p].some((o) => o.trend === "流行・増加");
-  // 近い公館どうし（西アフリカ・東南アジアなど）は文字が重なって読めないので、流行・増加の多い公館の文字だけ出し、
-  // 近くのほかの公館は印だけにする（文字に「ほか○公館」と足す。印にマウスを重ねると全部の記述が出る）
-  const lab = new Map(), kept = [];
+  // 近い公館どうし（西アフリカ・東南アジアなど）は文字が重なって読めないので、文字の幅を地図の上の大きさ（度）に直して、
+  // ほかの文字・ほかの公館の印にかからない置き場所（上・下・右・左）を探す。置けない公館は印だけにして、近くの文字に「ほか○公館」と足す
+  // （印にマウスを重ねると全部の記述が出る）。1366×768 の平面の地図で、文字1字 ≒ 経度3.8度・高さ ≒ 緯度4.4度、印 ≒ 3.8度四方
+  // 画面が狭いと地図が小さくなり、同じ字の大きさでも度にすると大きくなる（main の幅 1300px を基準に伸ばす）
+  const zk = Math.max(1, 1300 / Math.max(320, (document.querySelector("main") || {}).clientWidth || 1300));
+  const CH = 3.8 * zk, LH = 4.4 * zk, MK = 2.1 * zk, OFF = 2.4 * zk;
+  const lab = new Map(), pos = new Map(), boxes = [];
   const score = (p) => (rising(p) ? 100 : 0) + g[p].length;
+  const textOf = (p, more) => g[p].slice(0, 2).map((o) => o.name + TREND_MARK[o.trend]).join("・") + (g[p].length > 2 ? "…" : "") + (more ? `　ほか${more}公館` : "");
+  // 文字の幅：全角1字＝1、半角（数字・記号）＝0.6
+  const wOf = (t) => [...t].reduce((n, c) => n + (/[ -~]/.test(c) ? 0.6 : 1), 0) * CH;
+  const boxAt = (la, lo, w, where) => where === "top center" ? [lo - w / 2, lo + w / 2, la + OFF, la + OFF + LH]
+    : where === "bottom center" ? [lo - w / 2, lo + w / 2, la - OFF - LH, la - OFF]
+    : where === "middle right" ? [lo + MK + 0.5, lo + MK + 0.5 + w, la - LH / 2, la + LH / 2] : [lo - MK - 0.5 - w, lo - MK - 0.5, la - LH / 2, la + LH / 2];
+  const hit = (x, y) => x[0] < y[1] && y[0] < x[1] && x[2] < y[3] && y[2] < x[3];
+  const marks = ps.map((p) => { const [la, lo] = coord(p); return { p, b: [lo - MK, lo + MK, la - MK, la + MK] }; });
+  const free = (bx, p) => !boxes.some((x) => hit(x.b, bx)) && !marks.some((m) => m.p !== p && hit(m.b, bx));
+  const kept = [], skipped = [];
   for (const p of [...ps].sort((a, b) => score(b) - score(a))) {
     const [la, lo] = coord(p);
-    const near = kept.find((k) => Math.abs(k.lo - lo) < 13 && Math.abs(k.la - la) < 6);
-    if (near) { near.more++; continue; }
-    kept.push({ p, la, lo, more: 0 });
+    let done = false;
+    // 長い文字（2つの病名）→ 短い文字（1つ目の病名だけ）の順に、置き場所を試す
+    for (const t of [textOf(p, 0), g[p][0].name + TREND_MARK[g[p][0].trend] + (g[p].length > 1 ? "…" : "")]) {
+      for (const where of ["top center", "bottom center", "middle right", "middle left"]) {
+        const bx = boxAt(la, lo, wOf(t), where);
+        if (free(bx, p)) { boxes.push({ p, b: bx }); kept.push({ p, la, lo, t, where, more: 0 }); done = true; break; }
+      }
+      if (done) break;
+    }
+    if (!done) skipped.push({ p, la, lo });
   }
-  for (const k of kept) lab.set(k.p, g[k.p].slice(0, 2).map((o) => o.name + TREND_MARK[o.trend]).join("・") + (g[k.p].length > 2 ? "…" : "") + (k.more ? `　ほか${k.more}公館` : ""));
+  // 置けなかった公館は、いちばん近い文字に「ほか○公館」と数える（文字が長くなってほかにかかるときは数えるだけで足さない）
+  for (const s2 of skipped) {
+    let best = null, bd = 1e9;
+    for (const k of kept) { const d = Math.hypot(k.lo - s2.lo, k.la - s2.la); if (d < bd) { bd = d; best = k; } }
+    if (best && bd < 20) best.more++;
+  }
+  for (const k of kept) {
+    let t = k.t;
+    if (k.more) {
+      const t2 = t + `　ほか${k.more}公館`, bx = boxAt(k.la, k.lo, wOf(t2), k.where);
+      const self = boxes.findIndex((x) => x.p === k.p), keep = boxes.splice(self, 1)[0];
+      if (free(bx, k.p)) { t = t2; boxes.push({ p: k.p, b: bx }); } else boxes.push(keep);
+    }
+    lab.set(k.p, t); pos.set(k.p, k.where);
+  }
   return [{
     type: "scatter", mode: labels ? "markers+text" : "markers", name: "丙表の流行情報（↑流行・増加）",
     x: ps.map((p) => coord(p)[1]), y: ps.map((p) => coord(p)[0]),
     marker: { symbol: "cross", size: 12, color: ps.map((p) => (rising(p) ? "#B00020" : "#1565C0")), line: { color: "#fff", width: 1 } },
     text: ps.map((p) => lab.get(p) || ""),
-    textposition: "top center", textfont: { size: 12, color: isDark() ? "#ff8a80" : "#7a0016" },
+    textposition: ps.map((p) => pos.get(p) || "top center"), textfont: { size: 12, color: isDark() ? "#ff8a80" : "#7a0016" },
     hovertext: ps.map((p) => `<b>${p}</b><br>` + g[p].map((o) => `${o.name}（${o.trend}）：${wrap(o.sentence)}`).join("<br>")),
     hoverinfo: "text", customdata: ps,
   }];
@@ -6517,10 +6552,10 @@ function pageStats() {
   main.innerHTML = `
     <h2>${fmtMonth(m)} 統計</h2>
     <div class="kpis">
-      <div class="kpi"><div class="label">1公館あたり受診者数（平均）</div><div class="value">${f1(all.mean)}<small> 名</small></div><div class="delta muted">標準偏差 ${f1(all.sd)}</div></div>
-      <div class="kpi"><div class="label">中央値</div><div class="value">${f1(all.median)}<small> 名</small></div><div class="delta muted">四分位範囲 ${f1(all.q1)}〜${f1(all.q3)}</div></div>
+      <div class="kpi"><div class="label" title="1公館あたりの受診者数（延べ）の平均">平均受診者数（1公館）</div><div class="value">${f1(all.mean)}<small> 名</small></div><div class="delta muted">標準偏差 ${f1(all.sd)}</div></div>
+      <div class="kpi"><div class="label" title="1公館あたりの受診者数（延べ）の中央値">中央値（1公館）</div><div class="value">${f1(all.median)}<small> 名</small></div><div class="delta muted">四分位範囲 ${f1(all.q1)}〜${f1(all.q3)}</div></div>
       <div class="kpi"><div class="label">診断件数（乙表）</div><div class="value">${(realN + zN).toLocaleString("ja-JP")}</div><div class="delta muted">うち実患 ${pct(realN, realN + zN)}</div></div>
-      <div class="kpi"><div class="label">前月比（前月も提出の${mom.length}公館）</div><div class="value"><span class="up">▲${up}</span> <span class="down">▼${down}</span></div><div class="delta muted">増加 ${up}・減少 ${down}・同数 ${same}</div></div>
+      <div class="kpi"><div class="label" title="前月も月報を提出した${mom.length}公館で、受診者数が増えた・減った公館の数">前月比（${mom.length}公館）</div><div class="value"><span class="up">▲${up}</span> <span class="down">▼${down}</span></div><div class="delta muted">増加 ${up}・減少 ${down}・同数 ${same}</div></div>
     </div>
     <div class="card">
       <h3 style="margin-top:0">受診者数の記述統計（1公館あたり・延べ人数）</h3>
@@ -8931,7 +8966,7 @@ function pageReport() {
     </div>
     <div class="card step mkcard">
       <div class="stephead"><span class="stepno">4</span><h3>作成</h3><span class="muted">PDF か Word を選んで作ります（同じ内容です）。別のタブで作り、そのタブで確かめて保存します。作成中もこのタブで作業を続けられます</span></div>
-      <div class="row"><button class="primary big" id="mk" title="印刷・配布向け。レイアウトがそのまま残ります">📄 PDFで作成</button><button class="primary big" id="mkWord" title="文章や表をあとから書き直せます">📝 Wordで作成（.docx）</button><button class="danger" id="mkStop" hidden>■ 作成を中止</button><b id="mkWhat"></b><span id="wst" class="muted"></span></div>
+      <div class="row"><button class="primary big" id="mk" title="印刷・配布向け。レイアウトがそのまま残ります">📄 PDFで作成</button><button class="primary big" id="mkWord" title="文章や表をあとから書き直せます">📝 Wordで作成（.docx）</button><button class="danger" id="mkStop" hidden>■ 作成を中止</button><b id="mkWhat"></b><span id="mkNone" class="mknone" hidden></span><span id="wst" class="muted"></span></div>
       <details class="quiet"><summary>PDF と Word について（違い・印刷・目次）</summary>
       <ul class="muted" style="margin:6px 0 4px">
         <li>どちらも内容は同じで、パスワードは付けません。保存先は医務官のみがアクセスできるフォルダにしてください</li>
@@ -8966,8 +9001,20 @@ function pageReport() {
     document.querySelectorAll("[data-rpost-del]").forEach((b) => (b.onclick = () => { rposts = rposts.filter((x) => x !== b.dataset.rpostDel); savePref("reportPosts", rposts); showOpts(); }));
     const inS = inReportScope(regs, rposts), ms = spanMonths(m, span), have = ms.filter((mm) => reportsOf(mm).some((r) => inS(r.post)));
     $("#rspanLab").textContent = `対象：${mode === "recent" && span ? "直近 " : ""}${reportLabel(m, span)}・${regionsLabel(regs, rposts)}（月報のある月 ${have.length}/${ms.length}）`;
-    if ($("#mkWhat")) $("#mkWhat").textContent = `期間：${reportLabel(m, span)}`;
+    // 作成ボタンの帯にも対象（地域・国）を出す（上の「対象：」はスクロールで見えなくなるため）
+    if ($("#mkWhat")) $("#mkWhat").textContent = `期間：${reportLabel(m, span)}・対象：${regionsLabel(regs, rposts)}`;
+    mkNoneNote();
   };
+  // 選んだ章のうち、期間・範囲に報告がないもの（緊急移送・邦人援護）を、作る前から帯に出す
+  const mkNoneNote = () => {
+    const el = $("#mkNone"); if (!el) return;
+    const inR = inReportScope(regs, rposts), mmList = spanMonths(m, span), ch = [...document.querySelectorAll("[data-rsec]")].filter((c) => c.checked).map((c) => c.dataset.rsec);
+    const none = [["evac", "緊急移送"], ["hogo", "邦人援護"]].filter(([k]) => ch.includes(k) && !mmList.some((mm) => casesOf(mm, k).some((c) => inR(c.post)))).map(([, t]) => t);
+    el.hidden = !none.length;
+    el.textContent = none.length ? `この範囲には${none.join("・")}の報告がありません（その章は入りません）` : "";
+  };
+  main.addEventListener("change", (e) => { if (e.target.matches && e.target.matches("[data-rsec], [data-rpur]")) setTimeout(mkNoneNote, 0); });
+  main.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-rpur], #secAll, #secNone")) setTimeout(mkNoneNote, 0); });
   const periodChanged = () => { recompute(); showOpts(); if ($("#raiPick")) { drawStatNotePick(); drawAiPick(); } };
   document.querySelectorAll("[data-rspan]").forEach((b) => (b.onclick = () => {
     if (b.dataset.rspan === "custom") mode = "custom";

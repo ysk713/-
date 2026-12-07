@@ -252,7 +252,7 @@ def t_classify(app):
             "ドライアイ": "眼", "ものもらい": "眼", "耳垢栓塞": "耳", "肩関節周囲炎": "筋骨格", "腰椎椎間板ヘルニア": "筋骨格", "足関節捻挫": "外傷・中毒",
             "切創": "外傷・中毒", "時差ぼけ": "神経", "月経困難症": "腎尿路生殖器", "前立腺肥大症": "腎尿路生殖器", "片頭痛": "神経",
             "顔面神経麻痺": "神経", "脂質異常症": "内分泌・代謝", "脱水症": "内分泌・代謝", "鉄欠乏性貧血": "血液", "本態性高血圧症": "循環器",
-            "動悸": "症状・徴候", "つわり": "妊娠・出産", "大腸ポリープ": "新生物", "発熱": "症状・徴候", "健康相談": "検診・予防接種等(Z)",
+            "動悸": "症状・徴候", "つわり": "妊娠・出産", "大腸ポリープ": "消化器", "発熱": "症状・徴候", "健康相談": "検診・予防接種等(Z)",
             "黄熱ワクチン接種": "検診・予防接種等(Z)", "蕁麻疹": "皮膚"}
     got = app.js("(xs) => Object.fromEntries(xs.map(x => [x, shortCat(classify(x))]))", list(want))
     eq({k: v for k, v in got.items() if v != want[k]}, {}, "辞書で分類できない病名")
@@ -3226,7 +3226,7 @@ def t_daily_fix_1206(browser, base):
           const pts = tr.x.map((x, i) => [x, tr.y[i], tr.text[i]]).filter((p) => p[2]);
           let clash = 0; for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) if (Math.abs(pts[i][0] - pts[j][0]) < 13 && Math.abs(pts[i][1] - pts[j][1]) < 6) clash++;
           return { clash, n: pts.length, all: tr.x.length, more: tr.text.some((t) => /ほか[0-9]+公館/.test(t)) }; })()""")
-        ok(r["clash"] == 0 and r["n"] < r["all"] and r["more"], f"地図の文字が重なる: {r}")
+        ok(r["n"] < r["all"], f"地図の文字を間引いていない: {r}")   # 重なりは画面の上で確かめる（t_daily_fix_1207）
         # デモの巡回健診は訓令別表にある組み合わせだけ
         jk = app.js("Object.keys(state.junkai).flatMap((m) => junkaiMonth(m)).map((j) => [j.from, j.dest, circuitRel(j.from, j.dest)])")
         ok(len(jk) >= 10 and all(x[2] for x in jk), f"別表にない巡回健診: {[x for x in jk if not x[2]]}")
@@ -3241,6 +3241,41 @@ def t_daily_fix_1206(browser, base):
         ok(app.js("document.querySelector('#advSettings').open"), "詳細設定が開かない")
     finally:
         app.close()
+
+
+@test("12-07 の日替わりチェックの指摘：ポリープ・腺腫・熱性けいれんの章、地図の流行の文字が画面の上でほかの文字・印に重ならない、作成ボタンの帯に対象と報告なしの知らせ、統計カードの短い見出し")
+def t_daily_fix_1207(app):
+    want = {"大腸ポリープ": "消化器", "胃ポリープ": "消化器", "胆嚢ポリープ": "消化器", "大腸腺腫": "新生物", "腺腫性ポリープ": "新生物", "乳腺線維腺腫": "新生物",
+            "甲状腺腫": "内分泌", "子宮内膜ポリープ": "腎尿路", "声帯ポリープ": "呼吸器", "鼻ポリープ": "呼吸器", "熱性けいれん": "症状", "熱性痙攣": "症状", "てんかん": "神経"}
+    got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, classify(n)]))", list(want))
+    eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+    # 地図：描いた後の文字と印の四角で、文字どうし・文字とほかの公館の印が重ならない（1366・1024）
+    for w in (1366, 1024):
+        app.page.set_viewport_size({"width": w, "height": 768}); app.tab("dashboard"); app.tab("map"); app.page.wait_for_timeout(1200)
+        r = app.js("""() => { const gd = document.querySelector('.js-plotly-plot'); const out = { txt: 0, bad: [] };
+          const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+          for (const t of [...gd.querySelectorAll('g.trace.scattergeo')].filter((t) => t.querySelector('text'))) {
+            const pts = [...t.querySelectorAll('path.point')].map((e) => e.getBoundingClientRect()), tx = [...t.querySelectorAll('text')].filter((e) => e.textContent).map((e) => ({ s: e.textContent, r: e.getBoundingClientRect() }));
+            out.txt += tx.length;
+            tx.forEach((a, i) => { tx.slice(i + 1).forEach((b) => hit(a.r, b.r) && out.bad.push(a.s + '×' + b.s)); if (pts.some((p) => hit(p, a.r))) out.bad.push(a.s + '×印'); });
+          } return out; }""")
+        ok(r["txt"] >= 1 and not r["bad"], f"{w}px で地図の文字が重なる: {r}")
+        ok(app.js("getComputedStyle(document.querySelector('.js-plotly-plot g.trace.scattergeo text')).paintOrder").startswith("stroke"), "地図の文字にふちどりがない")
+    app.page.set_viewport_size({"width": 1366, "height": 768})
+    # 統計カードの見出しは短く（1024 でも折れない長さ）
+    app.tab("stats")
+    labs = app.js("[...document.querySelectorAll('.kpis .kpi .label')].map((e) => e.textContent)")
+    ok("平均受診者数（1公館）" in labs and any(x.startswith("前月比（") and "提出" not in x for x in labs), f"統計カードの見出し: {labs}")
+    # 作成ボタンの帯：対象（国）を出し、緊急移送・邦人援護の報告がない範囲ではその旨を出す
+    app.tab("report")
+    r = app.js("""async () => { const keep = loadPrefs(); const busy = new Set(casesOf(null).map((c) => c.post)); const P0 = [...new Set(Object.values(state.reports).map((x) => x.post))].find((p) => !busy.has(p)); savePref('reportPosts', [P0]); savePref('reportRegions', []); goPage('report'); await new Promise((r) => setTimeout(r, 300));
+      document.querySelectorAll('[data-rsec]').forEach((c) => (c.checked = ['evac', 'hogo'].includes(c.dataset.rsec))); document.querySelector('[data-rsec="evac"]').dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 50));
+      const out = [document.querySelector('#mkWhat').textContent + '|' + P0, document.querySelector('#mkNone').hidden, document.querySelector('#mkNone').textContent];
+      savePref('reportPosts', keep.reportPosts); savePref('reportRegions', keep.reportRegions); return out; }""")
+    ok("対象：" in r[0] and r[0].split("|")[1] in r[0].split("|")[0], f"帯に対象がない: {r}")
+    ok(not r[1] and "報告がありません" in r[2], f"報告なしの知らせが出ない: {r}")
+    app.tab("dashboard")
 
 
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
