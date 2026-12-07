@@ -4,3 +4,4 @@ songs-raw/
 *.wav
 __pycache__/
 run.log
+preview/

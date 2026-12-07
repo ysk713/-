@@ -11,7 +11,7 @@ const out = path.join(here, "www");
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
-for (const d of ["snd", "data"]) fs.cpSync(path.join(src, d), path.join(out, d), { recursive: true });
+for (const d of ["snd", "data", "songs"]) fs.cpSync(path.join(src, d), path.join(out, d), { recursive: true });
 // 声は「歌う」で使う歌声（s…）と前奏の掛け声（b0）だけを入れる（ラップの話し声は使わないので、アプリを小さくするため外す）
 {
   const vin = path.join(src, "voice"), vout = path.join(out, "voice");

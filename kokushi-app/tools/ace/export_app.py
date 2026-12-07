@@ -1,0 +1,58 @@
+"""ACE-Step で作った完成曲（songs-raw/）を、アプリで聞けるように kokushi-app/songs/ に書き出す。
+
+実行:  python3 kokushi-app/tools/ace/export_app.py
+出力:  kokushi-app/songs/<分野の番号>_<曲の番号>.m4a（AAC 80kbps。Pages と iPhone アプリの容量を抑えるため）
+       kokushi-app/songs/songs.json（アプリが読む一覧。曲ごとの分野・ジャンル・声・歌詞と、各行が歌われる秒）
+曲を作り直したら、もう一度実行する（m4a は作り直した曲だけ書き直す）。
+"""
+import json, os, subprocess
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+APP = os.path.dirname(os.path.dirname(HERE))
+RAW = os.path.join(HERE, "songs-raw")
+OUT = os.path.join(APP, "songs")
+SUBJECTS = ["必修", "循環器", "呼吸器", "消化器", "腎・泌尿器", "内分泌・代謝", "血液", "神経", "感染症", "小児",
+            "産婦人科", "精神", "公衆衛生", "整形外科", "眼科", "耳鼻咽喉科", "皮膚科"]
+GENRE_NAME = {"hiphop": "ヒップホップ", "lofi": "Lo-fi", "trap": "トラップ", "jazz": "ジャズ", "wa": "和風",
+              "jpop": "J-POP", "rock": "ロック", "edm": "EDM", "reggae": "レゲエ", "funk": "ファンク", "citypop": "シティポップ"}
+
+
+def fill(marks, n, dur):
+    """歌い出しの秒が取れなかった行（None）は、前後の行から割り振る"""
+    m = list(marks[:n]) + [None] * max(0, n - len(marks))
+    for i in range(n):
+        if m[i] is None:
+            a = next(((j, m[j]) for j in range(i - 1, -1, -1) if m[j] is not None), (-1, 0.0))
+            b = next(((j, m[j]) for j in range(i + 1, n) if m[j] is not None), (n, float(dur) - 4))
+            m[i] = round(a[1] + (b[1] - a[1]) * (i - a[0]) / (b[0] - a[0]), 2)
+    return m
+
+
+def main():
+    meta = json.load(open(os.path.join(RAW, "songs.json"), encoding="utf-8"))
+    os.makedirs(OUT, exist_ok=True)
+    songs, keep = [], set()
+    for key, v in sorted(meta.items(), key=lambda kv: (SUBJECTS.index(kv[1]["sub"]), kv[1]["take"])):
+        name = f"{SUBJECTS.index(v['sub']) + 1:02d}_{v['take']:02d}.m4a"
+        src, dst = os.path.join(RAW, v["file"]), os.path.join(OUT, name)
+        keep.add(name)
+        if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-map_metadata", "-1", "-ac", "2", "-ar", "44100",
+                            "-c:a", "aac", "-b:a", "80k", "-movflags", "+faststart", dst], check=True)
+        dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", dst],
+                                   capture_output=True, text=True).stdout.strip() or v["dur"])
+        ls = v["lines"]
+        ts = fill(v.get("marks") or [], len(ls), dur)
+        songs.append({"sub": v["sub"], "take": v["take"], "genre": GENRE_NAME.get(v["genre"], v["genre"]),
+                      "voice": "女性" if v["voice"] == "f" else "男性", "file": name, "dur": round(dur, 1),
+                      "lines": [[t, l["text"], l["qid"]] for t, l in zip(ts, ls)]})
+    for f in os.listdir(OUT):
+        if f.endswith(".m4a") and f not in keep:
+            os.remove(os.path.join(OUT, f))
+    json.dump({"songs": songs}, open(os.path.join(OUT, "songs.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    size = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT))
+    print(f"kokushi-app/songs/ に {len(songs)} 曲を書き出しました（{size / 1e6:.1f} MB）")
+
+
+if __name__ == "__main__":
+    main()
