@@ -2079,7 +2079,7 @@ function fsHighlight(){const s=fsCur(),box=document.getElementById("fs-ly");if(!
   const tt=document.getElementById("fs-time");if(tt)tt.textContent=fmtT(FA.currentTime)+" / "+fmtT(s.dur);
   if(k===FS.line||!box)return;FS.line=k;box.querySelectorAll(".ly").forEach((e,i)=>e.classList.toggle("cur",i===k));
   const e=box.children[k];if(e)box.scrollTop=Math.max(0,e.offsetTop-box.offsetTop-box.clientHeight/3)}
-function fsSyncBtn(){const b=document.getElementById("fs-play");if(b)b.textContent=FA.paused?"▶ 再生":"⏸ 一時停止";document.querySelectorAll("[data-fs]").forEach(x=>x.classList.toggle("on",+x.dataset.fs===FS.i&&!FA.paused))}
+function fsSyncBtn(){const b=document.getElementById("fs-play");if(b)b.textContent=FA.paused?"▶ 再生":"⏸ 一時停止";document.querySelectorAll("[data-fsong]").forEach(x=>x.classList.toggle("on",+x.dataset.fsong===FS.i&&!FA.paused))}
 FA.addEventListener("timeupdate",fsHighlight);FA.addEventListener("play",fsSyncBtn);FA.addEventListener("pause",fsSyncBtn);
 FA.addEventListener("ended",()=>{const l=FS.list||[],n=l.findIndex((s,i)=>i>FS.i&&s.sub===FS.sub);if(n>=0)fsPlay(n);else fsSyncBtn()});  // 同じ分野の次の曲へ
 function fsPlay(i,at){const s=FS.list[i];if(!s)return;if(typeof P!=="undefined"&&P.on)pausePlay();
@@ -2091,7 +2091,7 @@ function fsHTML(){
   const subs=SUBJECTS.filter(x=>FS.list.some(s=>s.sub===x)),s=fsCur();
   return `<section class="panel" aria-label="完成曲"><div class="row"><h2>完成曲を聞く</h2><span class="note">歌手が歌う、できあがった曲です</span></div>
     <div class="opts">${subs.map(x=>LOCKED()&&!FREE_SUBJ.includes(x)?`<button class="opt locked" data-fssub="${esc(x)}" aria-pressed="false" aria-label="${esc(x)}（購入すると使えます）">🔒 ${esc(x)}</button>`:`<button class="opt" data-fssub="${esc(x)}" aria-pressed="${x===FS.sub}">${esc(x)}</button>`).join("")}</div>
-    <ul class="fslist">${fsSongs().map(t=>{const i=FS.list.indexOf(t);return `<li><button class="fsitem${i===FS.i&&!FA.paused?" on":""}" data-fs="${i}"><span class="num">${t.take}</span><span>${esc(t.genre)}<small>・${esc(t.voice)}の声</small></span><span class="num">${fmtT(t.dur)}</span></button></li>`}).join("")}</ul>
+    <ul class="fslist">${fsSongs().map(t=>{const i=FS.list.indexOf(t);return `<li><button class="fsitem${i===FS.i&&!FA.paused?" on":""}" data-fsong="${i}"><span class="num">${t.take}</span><span>${esc(t.genre)}<small>・${esc(t.voice)}の声</small></span><span class="num">${fmtT(t.dur)}</span></button></li>`}).join("")}</ul>
     ${s&&s.sub===FS.sub?`<div class="transport"><button class="btn ghost" id="fs-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="fs-play">${FA.paused?"▶ 再生":"⏸ 一時停止"}</button><button class="btn ghost" id="fs-fwd" aria-label="10秒進む">10秒 ⏩</button><span class="num" id="fs-time">${fmtT(FA.currentTime)} / ${fmtT(s.dur)}</span></div>
     <div class="toggles"><button class="opt" id="fs-blank" aria-pressed="${!!SG.blank}">穴埋め</button></div>
     <div class="lyrics ${SG.blank?"blank":""}" id="fs-ly">${s.lines.map((l,i)=>`<div class="ly${i===FS.line?" cur":""}" data-fsat="${l[0]}"><span class="tx">${lyHTML(l[1])}${l[2]&&(i===0||s.lines[i-1][2]!==l[2])?`<button class="srcq" data-q="${esc(l[2])}" aria-label="この過去問を解く">第${esc(l[2].slice(0,3))}回 ${esc(l[2].slice(3,4))}-${esc(l[2].slice(4))} ▸解く</button>`:""}</span></div>`).join("")}</div>
@@ -2099,7 +2099,7 @@ function fsHTML(){
   </section>`}
 function bindFS(){const q=s=>document.querySelectorAll(s);
   q("[data-fssub]").forEach(b=>b.onclick=()=>{const k=b.dataset.fssub;if(LOCKED()&&!FREE_SUBJ.includes(k)){STORE.open=true;STORE.msg="";FOLD.subj=true;render();const el=document.getElementById("store");if(el)el.scrollIntoView({behavior:"smooth",block:"center"});return}FS.sub=k;render()});
-  q("[data-fs]").forEach(b=>b.onclick=()=>{const i=+b.dataset.fs;if(i===FS.i&&!FA.paused)FA.pause();else fsPlay(i)});
+  q("[data-fsong]").forEach(b=>b.onclick=()=>{const i=+b.dataset.fsong;if(i===FS.i&&!FA.paused)FA.pause();else fsPlay(i)});
   q("[data-fsat]").forEach(b=>b.onclick=e=>{if(e.target.closest("button,mark"))return;fsPlay(FS.i,Math.max(0,+b.dataset.fsat-.3))});
   const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
   on("fs-play",()=>FA.paused?fsPlay(FS.i):FA.pause());on("fs-back",()=>{FA.currentTime=Math.max(0,FA.currentTime-10)});on("fs-fwd",()=>{FA.currentTime=Math.min(FA.duration||1e9,FA.currentTime+10)});
