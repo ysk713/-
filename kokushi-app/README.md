@@ -52,6 +52,7 @@
 - `src/app.html` … 本体（claude.ai 版とそのまま共通）
 - `index.html` … Pages 版。`python3 kokushi-app/build.py` で `src/app.html` から作る（直接編集しない）
 - `voice/` … VOICEVOX で録音した人の声（MP3）と `clips.json`（どの行の声か、クレジット）。読み上げ40・ラップ60、すべて VOICEVOX:ずんだもん。声を公開・配布するときはクレジット表記が必要
+- `songs/` … 完成曲（2026-12-07〜）。ACE-Step 1.5（MIT。作った曲は商用にも使える）で作った歌つきの曲（1曲約1分半、必修・公衆衛生は10曲、ほかは3曲）と、歌詞・各行の歌い出しの秒の `songs.json`。曲の作り方は `tools/ace/ace_song.py`、アプリ用の書き出しは `python3 kokushi-app/tools/ace/export_app.py`。画面では作曲の欄の上の「完成曲を聞く」。iPhone 版では必修以外は購入後に聞ける。
 - `snd/` … 楽器の録音サンプル（MP3）と `meta.json`。作り方は `tools/snd/`（`build_real.py`・`build_rdrums.py`）。
   - ドラム（`rdrum_std`・`rdrum_power`・`rdrum_jazz`）：Virtuosity Drums（https://github.com/sfzinstruments/virtuosity_drums 、CC0）。本物のドラムセットの録音で、強弱3段階×交互打ち。マイクの混ぜ方を変えて3種類（ふつう・迫力・ジャズ）。
   - ピアノ：Salamander Grand Piano（Alexander Holm。https://github.com/sfzinstruments/SalamanderGrandPiano 、CC BY 3.0）。

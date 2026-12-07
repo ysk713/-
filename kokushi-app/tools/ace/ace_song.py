@@ -4,7 +4,9 @@
 漢字の読み間違いを防ぐ。医学用語を正しく歌えているかは、1曲ずつ聞いて確かめること。
 
 実行（ACE-Step の venv の python で。ほかに ACE-Step が動いていないときに）:
-  ~/AIworkplace/tools-ext/ACE-Step-1.5/.venv/bin/python kokushi-app/tools/ace/ace_song.py [分野 ...] [--groups 6] [--male] [--redo]
+  ~/AIworkplace/tools-ext/ACE-Step-1.5/.venv/bin/python kokushi-app/tools/ace/ace_song.py [分野 ...] [--groups 6] [--male] [--takes 3] [--redo] [--fix]
+  --fix は分野を直したあと、その分野に無い過去問が入った曲だけ作り直す（ジャンルと声はそのまま）
+  --takes 3 で1分野3曲（2曲目・3曲目はランダムなジャンルと声、歌詞は別の過去問）
 出力: kokushi-app/tools/ace/songs-raw/<id>.mp3、songs.json {分野:{file,bpm,dur,lines:[{text,yomi,qid}],marks,lrc}}、
       確認用の歌詞 songs-raw/<id>.txt（リポジトリには入れない）
 """
@@ -23,18 +25,53 @@ CAPTION = {
     "m": ("Japanese hip hop, boom bap beat, confident male rapper, clear articulate Japanese rap vocals, "
           "rhythmic flow, punchy drums, deep bass, vinyl texture, educational rap"),
 }
+# 1分野3曲（--takes 3）のときの2曲目・3曲目のジャンル。分野ごとにランダムに2つ選ぶ（分野名で決まるので、作り直しても同じ）。
+# rap=True はラップ、False はメロディで歌う。{v} に female / male が入る
+SONG_GENRES = {
+    "lofi":    (True,  "Japanese lofi hip hop, chill {v} rapper, relaxed laid back flow, dusty drums, warm rhodes piano, vinyl crackle, clear Japanese vocals"),
+    "trap":    (True,  "Japanese trap, heavy 808 bass, fast hi-hat rolls, dark synths, confident {v} rapper, clear Japanese rap vocals"),
+    "jazz":    (True,  "jazz hip hop, upright bass, smooth saxophone, swing drums, smooth {v} rapper, clear Japanese rap vocals"),
+    "wa":      (True,  "Japanese traditional fusion hip hop, koto, shamisen, taiko drums, {v} rapper, clear Japanese rap vocals"),
+    "jpop":    (False, "upbeat J-pop, bright synths, punchy drums, catchy melody, energetic {v} vocals singing in Japanese"),
+    "rock":    (False, "Japanese rock, energetic distorted electric guitars, driving drums, powerful {v} vocals singing in Japanese"),
+    "edm":     (False, "Japanese EDM pop, four on the floor kick, sidechain synths, energetic {v} vocals singing in Japanese"),
+    "reggae":  (False, "Japanese reggae, offbeat guitar skank, deep bass, laid back {v} vocals singing in Japanese"),
+    "funk":    (False, "funky Japanese pop, slap bass, clean guitar cutting, brass hits, groovy {v} vocals singing in Japanese"),
+    "citypop": (False, "Japanese city pop, 80s style, smooth electric piano, groovy bass, smooth {v} vocals singing in Japanese"),
+}
+
+
+SONGS_PER = {"公衆衛生": 10, "必修": 10}   # 1分野3曲のとき、この分野だけ曲を多くする（2026-12-07 利用者の希望。公衆衛生6→10、必修10）
+
+
+def plan(sub, takes):
+    """分野の曲の一覧 [(key, take, genre, voice)]。1曲目はこれまでのヒップホップ（女性）、2曲目からはランダムなジャンルと声"""
+    if takes > 1:
+        takes = max(takes, SONGS_PER.get(sub, 0))
+    rng = random.Random("genre-" + sub)
+    gs = rng.sample(sorted(SONG_GENRES), max(0, takes - 1))
+    out = [(sub, 1, "hiphop", "f")]
+    for t, g in enumerate(gs, 2):
+        out.append((f"{sub}#{t}", t, g, rng.choice("fm")))
+    return out[:takes]
+
+
 os.environ.setdefault("ACESTEP_LM_BACKEND", "mlx")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 
-def pick_lines(sub, n_groups):
-    """分野の2行の組から n_groups 組を選ぶ（分野名で決まる順。毎回同じ組になる）。1行を前半・後半の2行に分けて歌う"""
+def pick_lines(sub, n_groups, take=1, avoid=None):
+    """分野の2行の組から n_groups 組を選ぶ（分野名で決まる順。毎回同じ組になる）。1行を前半・後半の2行に分けて歌う。
+    take 曲目は、その順の次の n_groups 組（曲ごとに別の過去問になる）"""
     gen = json.load(open(os.path.join(APP, "data", "rapgen.json"), encoding="utf-8"))
     groups = [g for g in gen.get(sub, []) if len(g) == 2]
     rng = random.Random("ace-" + sub)
     rng.shuffle(groups)
     lines = []
-    for g in groups[:n_groups]:
+    if avoid is not None:   # 作り直し（--fix）：同じ分野のほかの曲で使っている過去問を避けて、先頭から選ぶ
+        groups = [g for g in groups if str(g[0][4]) not in avoid]
+        take = 1
+    for g in groups[n_groups * (take - 1):n_groups * take]:
         qid = g[0][4]
         for x in g:
             text = [t.strip() for t in x[0].split("／")]
@@ -46,13 +83,10 @@ def pick_lines(sub, n_groups):
     return lines
 
 
-def lyrics_for(lines):
-    out = ["[Intro]", ""]
-    for i in range(0, len(lines), 8):
-        out.append("[Verse %d - rap]" % (i // 8 + 1))
-        out += [l["yomi"] for l in lines[i:i + 8]]
-        out.append("")
-    out.append("[Outro]")
+def lyrics_for(lines, rap=True):
+    """前奏・間奏を短くするため（2026-12-07 利用者の希望）、[Intro] や区切りを付けず、全部の行を1つの歌の区切りにまとめる"""
+    out = ["[Verse - rap]" if rap else "[Verse]"]
+    out += [l["yomi"] for l in lines]
     return "\n".join(out)
 
 
@@ -103,11 +137,30 @@ def main():
     args = sys.argv[1:]
     n_groups = int(args[args.index("--groups") + 1]) if "--groups" in args else 6
     voice = "m" if "--male" in args else "f"
+    takes = int(args[args.index("--takes") + 1]) if "--takes" in args else 1
     names = [a for a in args if a in SUBJECTS] or SUBJECTS
     os.makedirs(OUT, exist_ok=True)
     mp = os.path.join(OUT, "songs.json")
     meta = json.load(open(mp, encoding="utf-8")) if os.path.exists(mp) else {}
-    todo = [s for s in names if "--redo" in args or s not in meta]
+    todo = [p for s in names for p in plan(s, takes) if "--redo" in args or p[0] not in meta]
+    avoid = {}
+    if "--fix" in args:
+        # 分野を直したあと（tools/lyrics/reclassify.py）：その分野にもう無い過去問が入っている曲だけ作り直す
+        gen = json.load(open(os.path.join(APP, "data", "rapgen.json"), encoding="utf-8"))
+        bad = []
+        for k, m in meta.items():
+            sub = k.split("#")[0]
+            ok = {str(g[0][4]) for g in gen.get(sub, [])}
+            if any(str(l["qid"]) not in ok for l in m["lines"]):
+                bad.append(k)
+        for k in bad:
+            sub = k.split("#")[0]
+            avoid[k] = {str(l["qid"]) for k2, m in meta.items() if k2.split("#")[0] == sub and k2 not in bad for l in m["lines"]}
+        # 同じ分野で2曲以上作り直すときに重ならないよう、順に使った過去問を足していく
+        todo = [p for s in names for p in plan(s, 3) if p[0] in bad]
+        print("作り直す曲:", bad, flush=True)
+    if takes == 1 and voice == "m":
+        todo = [(k, t, g, "m") for k, t, g, v in todo]
     print(f"作る曲 {len(todo)} 曲", flush=True)
     if not todo:
         return
@@ -120,23 +173,32 @@ def main():
     dit, llm = AceStepHandler(), LLMHandler()
     print(dit.initialize_service(project_root=ACE, config_path="acestep-v15-turbo", device="mps")[0][:200], flush=True)
     print(llm.initialize(checkpoint_dir=ck, lm_model_path="acestep-5Hz-lm-1.7B", backend="mlx", device="mps")[0][:200], flush=True)
-    for sub in todo:
-        lines = pick_lines(sub, n_groups)
+    for key, take, genre, voice in todo:
+        sub = key.split("#")[0]
+        rap, cap = (True, CAPTION[voice]) if genre == "hiphop" else (SONG_GENRES[genre][0], SONG_GENRES[genre][1].format(v="female" if voice == "f" else "male"))
+        if key in avoid:
+            lines = pick_lines(sub, n_groups, avoid=avoid[key])
+            for k2 in avoid:
+                if k2 != key and k2.split("#")[0] == sub:
+                    avoid[k2] |= {str(l["qid"]) for l in lines}
+        else:
+            lines = pick_lines(sub, n_groups, take)
         if not lines:
             print("✗", sub, "歌詞なし", flush=True); continue
-        ly = lyrics_for(lines)
-        dur = round(len(lines) * 8 * 60 / BPM + 14)
+        ly = lyrics_for(lines, rap)
+        # 曲の長さ：1行の歌はおよそ3.6秒。長さに余裕があると、前奏・間奏・後奏が長くなるので、ほぼ歌の分だけにする
+        dur = round(len(lines) * float(os.environ.get("LINE_SEC", "3.6")) + float(os.environ.get("PAD_SEC", "6")))
         t1 = time.time()
-        params = GenerationParams(task_type="text2music", caption=CAPTION[voice], lyrics=ly, vocal_language="ja",
+        params = GenerationParams(task_type="text2music", caption=cap, lyrics=ly, vocal_language="ja",
                                   bpm=BPM, keyscale="A major", duration=dur, thinking=True, use_cot_caption=False,
                                   use_cot_language=False, shift=3.0)
         cfg = GenerationConfig(batch_size=1, audio_format="mp3")
         try:
             r = generate_music(dit, llm, params, cfg, save_dir=os.path.join(OUT, "tmp"))
         except Exception as e:
-            print("✗", sub, e, flush=True); continue
+            print("✗", key, e, flush=True); continue
         if not r.success:
-            print("✗", sub, r.error, flush=True); continue
+            print("✗", key, r.error, flush=True); continue
         a, x, lrc = r.audios[0], r.extra_outputs, ""
         try:
             ts = dit.get_lyric_timestamp(pred_latent=x["pred_latents"][0:1], encoder_hidden_states=x["encoder_hidden_states"][0:1],
@@ -146,17 +208,17 @@ def main():
             lrc = ts.get("lrc_text", "") if ts.get("success") else ""
         except Exception as e:
             print("  LRC 失敗:", e, flush=True)
-        fid = "k" + hashlib.sha1(sub.encode()).hexdigest()[:10]
+        fid = "k" + hashlib.sha1(key.encode()).hexdigest()[:10]
         os.replace(a["path"], os.path.join(OUT, fid + ".mp3"))
         marks = marks_for([l["yomi"] for l in lines], lrc) if lrc else []
-        meta[sub] = {"file": fid + ".mp3", "bpm": BPM, "dur": dur, "voice": voice, "lines": lines, "marks": marks, "lrc": lrc}
+        meta[key] = {"sub": sub, "take": take, "genre": genre, "file": fid + ".mp3", "bpm": BPM, "dur": dur, "voice": voice, "lines": lines, "marks": marks, "lrc": lrc}
         json.dump(meta, open(mp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         with open(os.path.join(OUT, fid + ".txt"), "w", encoding="utf-8") as f:
-            f.write(f"{sub}（{fid}.mp3）\n\n")
+            f.write(f"{key}（{genre}・{'女性' if voice == 'f' else '男性'}、{fid}.mp3）\n\n")
             for i, l in enumerate(lines):
                 m = marks[i] if i < len(marks) and marks[i] is not None else None
                 f.write(f"{'%6.1f' % m if m is not None else '     -'}  {l['text']}　（{l['yomi']}）  [{l['qid']}]\n")
-        print(f"✓ {sub}  {time.time() - t1:.0f} 秒  marks {sum(m is not None for m in marks)}/{len(lines)}", flush=True)
+        print(f"✓ {key} {genre}/{voice}  {time.time() - t1:.0f} 秒  marks {sum(m is not None for m in marks)}/{len(lines)}", flush=True)
 
 
 if __name__ == "__main__":
