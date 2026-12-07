@@ -21,7 +21,7 @@
 | フォルダ | アプリ | 補足 |
 |---|---|---|
 | `sekai-check/` | 世界の医療事情 原稿チェッカー | 本体は `src/checker.html`。`python3 sekai-check/build.py` で `index.html`（Pages版）を作る。claude.ai 版：https://claude.ai/artifact/DUD5HnvRYf4v5jevpQHaQh |
-| `kousou/` | 購送書類 審査 | 審査した束に出てきた薬で、薬品マスタ（`python/kousou/drug_master.json`。アプリは診断書アプリの薬品リストとあわせて使う）に無いものは、そのつど一般名・商品名・規格・1日最大量・保険適応を添付文書の範囲で足す（利用者の方針、2026-12-02） |
+| `kousou/` | 購送書類 審査 | 実際の束を会話で審査するときは `kousou/docs/審査の手順.md` に従う。審査した束に出てきた薬で、薬品マスタ（`python/kousou/drug_master.json`。アプリは診断書アプリの薬品リストとあわせて使う）に無いものは、そのつど一般名・商品名・規格・1日最大量・保険適応を添付文書の範囲で足す（利用者の方針、2026-12-02） |
 | `shindansho/` | 購送書類アシスタント（診断書・指示書の作成） | ブラウザ版。Excel版とは別管理 |
 | `shindansho-excel/` | 購送書類アシスタント Excel版（診断書・指示書）【ベータ版】 | 2026-11-06 にブラウザ版から分離。仮の医師による使用テストで継続的に改良（記録は `docs/daily/`） |
 | `geppou/` `geppou-app/` | 医務官月報 取りまとめ | |
