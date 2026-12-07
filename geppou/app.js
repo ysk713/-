@@ -10157,7 +10157,7 @@ async function statsBlocks(m, span, items, noteIds = null) {
   return out;
 }
 // レポートの1ページ目の「要旨」：幹部が1ページで分かるように、受診者数と比較・提出・注意すべき流行・主な病名・出来事・確かめる事項・数字の確からしさ
-function keyPointBlocks(ms) {
+function keyPointBlocks(ms, ai = {}) {
   const { H, P, LI } = rp, out = [H("要旨", 1)];
   const m = ms[ms.length - 1], rep = ms.flatMap((mm) => reportsOf(mm)), tot = sum(rep, (r) => r.total);
   const pms = []; let x = ms[0]; for (let i = 0; i < ms.length; i++) { x = prevMonth(x); pms.unshift(x); }
@@ -10182,7 +10182,9 @@ function keyPointBlocks(ms) {
   const other = sum(dis.filter((d) => d.category === OTHER), (d) => d.count), real = sum(dis.filter((d) => d.category !== Z), (d) => d.count);
   const noKou = rep.filter((r) => r.total === null || r.total === undefined || r.total === "").length, noOtsu = rep.filter((r) => !(r.diseases || []).length).length;
   out.push(LI(`数字の確からしさ：乙表の病名のうち分類できなかったもの ${other}件（${real ? Math.round((100 * other) / real) : 0}%）、甲表の受診者数がない月報 ${noKou}件、乙表が空の月報 ${noOtsu}件。`));
-  out.push(P("※流行は丙表の記載から、病名は乙表から自動で数えたもの。AIの回答（参考）はこのレポートの後ろの章にあります。", "rp-note"));
+  // AIの回答は、概況（aisum）は第1章、AI分析の結果（ai）は後ろの章に載る。載せないときは触れない
+  const aiWhere = [ai.aisum && "「AIによる概況（参考・未検証）」は最初の章（第1章）", ai.ai && "「AI分析の結果（参考・未検証）」は後ろの章"].filter(Boolean);
+  out.push(P(`※この要旨は、流行は丙表の記載から、病名は乙表から、アプリが自動で数えたもの（AIは使っていません）。${aiWhere.length ? `AIの回答のうち、${aiWhere.join("、")}にあります。` : ""}`, "rp-note"));
   return out;
 }
 const REPORT_SECTIONS = [["aisum", "AIによる概況（参考・未検証）"], ["overview", "全体概況"], ["map", "世界地図（疾病分布）"], ["visits", "受診者数統計（甲表）"], ["diseases", "疾病分類統計（乙表）"], ["stats", "統計分析"], 
@@ -10316,7 +10318,7 @@ async function periodBlocks(m, span, sections, head) {
     <p class="rp-cn">本資料には在外公館職員・家族の健康情報が含まれます。<br>取扱いに注意し、関係者以外への開示・複製・転送をしないでください。</p>
     <p class="rp-cd">作成日：${fmtDate(Date.now())}</p>`));
   ch.push(BREAK);
-  keyPointBlocks(ms).forEach((b) => ch.push(b));
+  keyPointBlocks(ms, { aisum: on("aisum"), ai: on("ai") }).forEach((b) => ch.push(b));
   ch.push(BREAK);
   const secs = chosen.map(([k]) => titleOf[k]);
   ch.push(H("目次", 1));
@@ -10324,7 +10326,7 @@ async function periodBlocks(m, span, sections, head) {
   ch.push(BREAK);
 
   const tot = sum(repAll, (r) => r.total), ptot = sum(prevAll, (r) => r.total);
-  if (on("aisum")) { sec("aisum"); ch.push(P("※この章はAI（MOFA GaiXer／政府AI源内）の回答をそのまま載せた参考です。数字・事実はこのレポートの後の章（アプリの集計）で確かめてください。", "rp-note")); for (const nt of aiSumNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); ch.push(BREAK); }
+  if (on("aisum")) { sec("aisum"); ch.push(P("※この章はAI（MOFA GaiXer／政府AI源内）の回答をそのまま載せた参考です。数字・事実は、前の「要旨」と、この後の章（アプリの集計）で確かめてください。", "rp-note")); for (const nt of aiSumNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); ch.push(BREAK); }
   if (on("overview")) {
     sec("overview");
     const perMonth = ms.map((mm) => ({ mm, n: reportsOf(mm).length, t: sum(reportsOf(mm), (r) => r.total) }));
@@ -10529,14 +10531,14 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
     <p class="rp-cn">本資料には在外公館職員・家族の健康情報が含まれます。<br>取扱いに注意し、関係者以外への開示・複製・転送をしないでください。</p>
     <p class="rp-cd">作成日：${fmtDate(Date.now())}</p>`));
   ch.push(BREAK);
-  keyPointBlocks([m]).forEach((b) => ch.push(b));
+  keyPointBlocks([m], { aisum: on("aisum"), ai: on("ai") }).forEach((b) => ch.push(b));
   ch.push(BREAK);
   const secs = chosen.map(([k]) => titleOf[k]);
   ch.push(H("目次", 1));
   for (const s of secs) { const e = rp.el("div", "rp-toc", `<span>${esc(s)}</span><span class="dots"></span><span class="pg"></span>`); e.dataset.toc = s; ch.push(e); }
   ch.push(BREAK);
 
-  if (on("aisum")) { sec("aisum"); ch.push(P("※この章はAI（MOFA GaiXer／政府AI源内）の回答をそのまま載せた参考です。数字・事実はこのレポートの後の章（アプリの集計）で確かめてください。", "rp-note")); for (const nt of aiSumNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); ch.push(BREAK); }
+  if (on("aisum")) { sec("aisum"); ch.push(P("※この章はAI（MOFA GaiXer／政府AI源内）の回答をそのまま載せた参考です。数字・事実は、前の「要旨」と、この後の章（アプリの集計）で確かめてください。", "rp-note")); for (const nt of aiSumNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); ch.push(BREAK); }
   if (on("overview")) {
     sec("overview");
     overviewBullets(m).forEach((b) => ch.push(LI(b)));
