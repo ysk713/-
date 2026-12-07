@@ -56,13 +56,17 @@ Mac がなくても、GitHub の Mac（GitHub Actions）で組み立てて App S
 
 ### 5. 審査に出す（あなたの作業。文面は下にある）
 - App Store Connect のアプリのページで、説明文・キーワード・スクリーンショット（`store/screenshots/`）・サポート URL・プライバシーポリシー URL を入れる。
+  - スクリーンショットは「iPhone 6.9インチ」の欄に、英語（en-US）は `en-1`〜`en-5`、日本語（ja）は `ja-1`〜`ja-5` を番号順に入れる（1 地球儀 → 2 国の画面 → 3 空気の質とワクチン → 4 ツアー → 5 空港と路線）。6.9インチを入れれば、ほかの大きさは自動で使われる。
+  - 日本語の欄を作るときは、右上の言語メニューから「日本語」を追加し、下の日本語の名前・説明を入れる。
 - 「App のプライバシー」は「データを収集しない」を選ぶ。
 - 年齢区分の質問に答え、「審査用メモ」に下の文を貼り、ビルドを選んで「審査に提出」。
 
 ## App Store の文面（そのまま使える）
 
-**名前**: World Health News Map
-**サブタイトル**（30字まで）: Outbreak news on a 3D globe
+**名前**: World Health News Map（日本語の欄: 世界医療情報マップ）
+**サブタイトル**（30字まで）: Outbreak news on a 3D globe（日本語の欄: 地球儀で見る世界の感染症ニュース）
+**プロモーション用テキスト**（170字まで。審査なしで後から変えられる）: Today's health and outbreak news from every country, on a globe you can spin. Air quality, vaccine guides and flight tours included.
+（日本語: 世界中の医療・感染症ニュースを、回せる地球儀で。空気の質、ワクチンガイド、飛行機で巡るツアーも。）
 **カテゴリ**: ニュース（News）／ 2つ目: 医療（Medical）は審査が厳しくなるため、旅行（Travel）を推奨
 **プライバシーポリシー URL**: https://ysk713.github.io/-/world-health-map/privacy.html
 **サポート URL**: https://github.com/ysk713/-
@@ -72,9 +76,11 @@ Mac がなくても、GitHub の Mac（GitHub Actions）で組み立てて App S
 ```
 Spin the globe and tap any country to see the latest health and outbreak news, videos and official links – updated every morning.
 
-• Outbreak alerts: register where you are (or any country) and get a notification when new disease news appears there.
+• Outbreak alerts: register where you are (or any country or city) and get a notification when new disease news appears there. A test button lets you check that alerts reach your phone.
 • Disease map: pick a disease to see which countries it is being reported in.
-• Tours: fly around the world, a region or a single country to catch today's highlights.
+• Air quality: current AQI and PM2.5 for the main cities of each country.
+• Vaccine guide: a plain summary of the CDC and UK TravelHealthPro travel-vaccine advice for each country, with links to the original pages.
+• Tours: fly around the world, a region or a single country to catch today's highlights, with pause, skip and the national anthem if you like.
 • News types: health first, plus diplomacy, politics, economy, culture, society and sports.
 • Airports & routes: see airports worldwide and the great-circle distance and typical flight time between two of them.
 • Works offline with the news you already opened. English and Japanese.
@@ -86,9 +92,11 @@ News is collected automatically from media outlets and public-health agencies (W
 ```
 地球儀を回して国をタップすると、その国の最新の医療・感染症ニュース、動画、公的機関の情報が見られます。毎朝自動で更新します。
 
-・感染症ニュースの通知：今いる国や気になる国を登録すると、新しい感染症のニュースが出たときに通知します。
+・感染症ニュースの通知：今いる国や気になる国・都市を登録すると、新しい感染症のニュースが出たときに通知します。「通知のテスト」で届くか確かめられます。
 ・病気の分布：病名を選ぶと、どの国で報道されているかを地図で表示します。
-・ツアー：世界・地域・国内を巡りながら、今日のハイライトを紹介します。
+・空気の質：各国の主な都市の、いまの AQI と PM2.5 を表示します。
+・ワクチンガイド：米国 CDC と英国 TravelHealthPro の渡航ワクチンの勧めを国ごとにわかりやすくまとめ、元のページへのリンクを付けています。
+・ツアー：世界・地域・国内を飛行機で巡りながら、今日のハイライトを紹介します。一時停止・次の国へ・国歌の再生もできます。
 ・ニュースの種類：医療に加えて、外交・政治・経済・文化・社会・スポーツも選べます。
 ・空港・航空路線：世界の空港を地図に表示し、2つの空港の間の距離と飛行時間の目安を出します。
 ・一度開いたニュースは電波がなくても見られます。英語と日本語に対応。
@@ -101,6 +109,10 @@ News is collected automatically from media outlets and public-health agencies (W
 This app shows publicly available news headlines about health and disease outbreaks by country. Headlines are collected daily from public RSS feeds of news outlets and public-health agencies (WHO, CDC, ECDC) and from the YouTube Data API, and are only shown as headlines with links to the original sources. The app does not give medical advice, does not diagnose, and states clearly that it is unofficial and that users must check official sources.
 
 Native features: local notifications for new outbreak news in countries the user registers (checked with a background task, no server, no personal data), optional one-time location to find the user's country (never stored or sent), offline viewing of downloaded news, and the iOS share sheet.
+
+How to try the notifications: tap any country → "Register for alerts" and allow notifications. Then close the country (×) and scroll down below the globe to "News alerts for your places", and tap "Send a test alert". A test notification appears within a few seconds. Real alerts are checked in the background by iOS (Background App Refresh), so their timing depends on the system.
+
+Other content sources: air quality from Open-Meteo (Copernicus CAMS, CC BY 4.0); vaccine guide summarised from the public CDC Yellow Book / TravelHealthPro pages with links to them (general travel information, not individual advice); national anthem recordings streamed from Wikimedia Commons (public domain or free licences); airport data from OurAirports (public domain); map data from Natural Earth.
 
 No account or login is required. No data is collected.
 ```

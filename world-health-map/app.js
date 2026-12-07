@@ -1804,7 +1804,7 @@ async function initTranslation() {
   btn.textContent = L("見出しを日本語に訳す", "Translate Japanese headlines");
   // 使えない理由を画面に出す（何も表示されないと、壊れているのか分からないため）
   const note = (text) => { btn.hidden = false; btn.disabled = true; btn.textContent = text; btn.title = L(TRANSLATE_HELP, TRANSLATE_HELP_EN); };
-  if (!("Translator" in self)) return note(L("見出しの翻訳：このブラウザは未対応", "Translation: not supported in this browser"));
+  if (!("Translator" in self)) return NATIVE ? undefined : note(L("見出しの翻訳：このブラウザは未対応", "Translation: not supported in this browser"));
   const status = await Translator.availability({ sourceLanguage: trSource(), targetLanguage: state.lang }).catch(() => "unavailable");
   if (tr.lang !== state.lang) return; // 確認中に言語が切り替わった
   if (status === "unavailable") return note(L("見出しの翻訳：この端末では使えません", "Translation: not available on this device"));
