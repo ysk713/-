@@ -57,6 +57,33 @@ async function liveNews(name, lang) {
   }
 }
 
+// 通知を出す。@capacitor/background-runner 3 は scheduleAt（日時）が必須で、ないと例外になって通知が出ない。
+// 今か過去の日時だと部品の中で「0秒後」の通知になって失敗するので、少し先の日時にする
+function notify(n) {
+  CapacitorNotifications.schedule([{ ...n, scheduleAt: new Date(Date.now() + 3000) }]);
+}
+// 最後に確かめた結果を残す（画面の「通知のテスト」の欄に出す。バックグラウンドで動いたかの確認用）
+const record = (r) => { try { kvSet("alert-last", { at: new Date().toISOString(), ...r }); } catch (e) { /* 残せなくても続ける */ } };
+
+addEventListener("testNotify", (resolve, reject, args) => {
+  try {
+    const ja = args && args.lang === "ja";
+    notify({
+      id: 999,
+      title: ja ? "Health Map：通知のテスト" : "Health Map: test alert",
+      body: ja ? "通知はこのように届きます。登録した場所に新しいニュースが出たら知らせます。" : "Alerts will look like this. You will be told when there is new news for your places.",
+      threadIdentifier: "whm-test",
+    });
+    resolve({ ok: true });
+  } catch (e) {
+    reject(e);
+  }
+});
+
+addEventListener("alertStatus", (resolve) => {
+  resolve(kvGet("alert-last", {}));
+});
+
 addEventListener("saveAlert", (resolve, reject, args) => {
   try {
     // 以前の形（countries）も受け取る
@@ -72,7 +99,7 @@ addEventListener("checkNews", async (resolve, reject) => {
   try {
     const cfg = kvGet("alert", null);
     const entries = (cfg && (cfg.entries || (cfg.countries || []).map((c) => ({ a2: c.a2, name: c.name })))) || [];
-    if (!entries.length) return resolve({ checked: 0 });
+    if (!entries.length) { record({ checked: 0, sent: 0 }); return resolve({ checked: 0 }); }
     // 通知する時間帯の外では知らせない（既読にもしないので、時間帯に入ってから知らせる）
     const quiet = (() => {
       const h = cfg.hours;
@@ -114,7 +141,7 @@ addEventListener("checkNews", async (resolve, reject) => {
         other: got.filter((n) => !n.tags.length && n.cats.some((k) => types.has(k))),
       });
     };
-    let sent = 0;
+    let sent = 0, failed = "";
     for (const e of entries) {
       const key = e.city ? e.a2 + ":" + e.city.id : e.a2;
       const got = await newsOf(e.a2);
@@ -136,21 +163,29 @@ addEventListener("checkNews", async (resolve, reject) => {
         const head = fresh[0];
         const place = e.city ? (ja ? `${e.city.name}（${e.name}）` : `${e.city.name} (${e.name})`) : e.name;
         const more = fresh.length > 1 ? (ja ? `（ほか${fresh.length - 1}件）` : ` (+${fresh.length - 1} more)`) : "";
-        CapacitorNotifications.schedule([{
+        try {
+          notify({
           id: nextId++,
           title: tags.length ? (ja ? `${place}：${tags.join("・")}` : `${place}: ${tags.join(", ")}`) : (ja ? `${place}：新しいニュース` : `${place}: new news`),
           body: (ja && head.title_ja ? head.title_ja : head.title) + more,
           threadIdentifier: "whm-" + key,
           extra: { a2: e.a2 },
-        }]);
-        sent++;
+          });
+          sent++;
+        } catch (err) {
+          // 出せなかったときは既読にしない（次に確かめたときにもう一度知らせる）
+          failed = String(err && err.message || err);
+          continue;
+        }
       }
       seen[key] = [...news.map((n) => n.link), ...(seen[key] || [])].filter((v, i, a) => a.indexOf(v) === i).slice(0, SEEN_MAX);
     }
     kvSet("alert-seen", seen);
     kvSet("alert-id", nextId > 2000000000 ? 1000 : nextId);
+    record({ checked: entries.length, sent, error: failed || undefined });
     resolve({ checked: entries.length, sent });
   } catch (e) {
+    record({ error: String(e && e.message || e) });
     reject(e);
   }
 });

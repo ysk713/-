@@ -3006,7 +3006,37 @@ function alertBox() {
     list.length ? el("button", { type: "button", class: "chip alert-tour", onclick: () => startTour("mine") }, L("📌 登録した場所をめぐるツアー", "📌 Tour your places")) : null,
     list.length < MAX_ALERTS ? placePicker() : null,
     alertTypeChips(),
-    alertHoursPicker());
+    alertHoursPicker(),
+    alertTestRow());
+}
+
+// 通知のテスト: 押すと数秒後にテストの通知を出す。最後にニュースを確かめた時刻も出す（バックグラウンドで動いているかの確認用）
+function alertTestRow() {
+  const r = alertRunner();
+  if (!r) return null;
+  const status = el("p", { class: "muted small alert-status" });
+  const showStatus = async () => {
+    const st = await r.dispatchEvent({ label: RUNNER_LABEL, event: "alertStatus", details: {} }).catch(() => null);
+    if (!st?.at) { status.textContent = L("まだニュースを確かめていません。", "News has not been checked yet."); return; }
+    const when = new Date(st.at).toLocaleString(L("ja-JP", "en-US"), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    status.textContent = st.error
+      ? L(`最後に確かめた時刻：${when}（うまくいきませんでした：${st.error}）`, `Last checked: ${when} (failed: ${st.error})`)
+      : L(`最後に確かめた時刻：${when}（通知 ${st.sent || 0} 件）`, `Last checked: ${when} (${st.sent || 0} alert${st.sent === 1 ? "" : "s"})`);
+  };
+  showStatus();
+  const btn = el("button", { type: "button", class: "chip alert-test", onclick: async () => {
+    if (!(await alertPermission())) return;
+    try {
+      await r.dispatchEvent({ label: RUNNER_LABEL, event: "testNotify", details: { lang: state.lang } });
+      btn.textContent = L("✓ 数秒後にテストの通知が届きます", "✓ A test alert will arrive in a few seconds");
+    } catch (e) {
+      window.alert(L(`テストの通知を出せませんでした（${e?.message || e}）。iPhone の「設定」→「Health Map」→「通知」で許可されているか確かめてください。`,
+        `Could not send a test alert (${e?.message || e}). Check Settings > Health Map > Notifications.`));
+    }
+  } }, L("🔔 通知のテスト", "🔔 Send a test alert"));
+  return el("div", { class: "alert-test-row" }, btn, status,
+    el("p", { class: "muted small" }, L("ニュースを確かめる時刻は iPhone が決めます（数時間おきが目安）。「設定」→「一般」→「App のバックグラウンド更新」をオンにし、アプリを上にスワイプして終了しないでください。低電力モードの間は止まります。",
+      "iPhone decides when news is checked (roughly every few hours). Turn on Settings > General > Background App Refresh, don't swipe the app away, and note that Low Power Mode pauses checks.")));
 }
 
 // 通知を受け取る時間帯（夜中は鳴らさない、など）。時間外に見つけたニュースは、時間帯に入ってから知らせる

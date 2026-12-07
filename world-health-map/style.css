@@ -525,3 +525,4 @@ body.map-folded .layout { grid-template-columns: 1fr; grid-template-rows: auto; 
 .to-controls { display: flex; gap: 6px; margin: 6px 0 4px; }
 .to-btn { min-height: 38px; min-width: 44px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: calc(14px * var(--fs)); cursor: pointer; touch-action: manipulation; }
 .to-btn.next { margin-left: auto; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.alert-test-row { display: grid; gap: 4px; justify-items: start; }
