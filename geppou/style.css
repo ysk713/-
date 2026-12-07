@@ -1527,3 +1527,7 @@ main { max-width: min(1680px, 100%); }
   .topbar .tabs .tart svg { width: 16px; height: 16px; }
   .topbar .tabs .tlab { font-size: 12.5px; white-space: normal; line-height: 1.15; overflow: hidden; display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 }
+/* 世界地図の流行の病名・国名の文字：赤や青の国の上でも読めるように、背景の色のふちどりを付ける（12-07） */
+.js-plotly-plot g.trace.scattergeo text { paint-order: stroke fill; stroke: var(--surface, #fff); stroke-width: 3px; stroke-linejoin: round; }
+/* 作成ボタンの帯：選んだ章に報告がないときの知らせ（12-07） */
+.mknone { color: var(--warn, #b45309); font-size: 13px; font-weight: 600; }
