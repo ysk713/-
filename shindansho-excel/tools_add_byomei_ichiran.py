@@ -1,5 +1,8 @@
-"""病名一覧の試作品（約500の病名を▼で選べる版）を作る。本体（shindansho-shijisho.xlsx）から作り直す。
-    python3 shindansho-excel/tools_make_byomei_shisaku.py
+"""本体（shindansho-shijisho.xlsx）に「病名一覧」（慢性疾患 約500件。▼で選べる病名欄10個）を組み込む。
+2026-12-02 に試作版として作り、2026-12-07 に本体へ組み込んだ（利用者の判断：「病名欄は試作ではなく、こちらをくばる」）。
+すでに組み込み済みの本体には二重にかけない（病名一覧シートがあれば何もしない）。
+病名一覧を直すときは、組み込み前の本体（git の 2026-12-07 より前）にかけ直すか、病名一覧シートを直接直す。
+    python3 shindansho-excel/tools_add_byomei_ichiran.py   → そのあと python3 shindansho-excel/tools_build.py
 """
 import copy, openpyxl
 CATS = {
@@ -99,12 +102,14 @@ for k,v in CATS.items():
         if n not in NAMES: NAMES.append(n)
 from openpyxl.styles import Alignment, Font, PatternFill, Protection, Border, Side
 from openpyxl.worksheet.datavalidation import DataValidation
-SRC='/home/user/-/shindansho-excel/shindansho-shijisho.xlsx'
-DST='/home/user/-/shindansho-excel/shindansho-shijisho_byomei-shisaku.xlsx'
+SRC=str(__import__('pathlib').Path(__file__).resolve().parent / 'shindansho-shijisho.xlsx')
+DST=SRC
 wb=openpyxl.load_workbook(SRC); i=wb['入力']; m=wb['入力値']
+if '病名一覧' in wb.sheetnames:
+    raise SystemExit('すでに病名一覧が組み込まれています（何もしませんでした）')
 # 病名一覧シート
 ws=wb.create_sheet('病名一覧', index=wb.sheetnames.index('頻用薬'))
-ws['A1']='病名一覧（試作・500件）：入力シートの病名欄の▼の候補。登録済みの病名（灰色）はロックしてあり変更できません。黄色い欄に病名（とよみ）を書き足せます。'
+ws['A1']='病名一覧（500件）：入力シートの病名欄の▼の候補。登録済みの病名（灰色）はロックしてあり変更できません。黄色い欄に病名（とよみ）を書き足せます。'
 ws['A2']='病名'; ws['B2']='分類'; ws['C2']='よみ'
 r=3
 for k,v in CATS.items():
@@ -188,12 +193,9 @@ i['DS18']='='+'&'.join(cand(n,a) for n,a in enumerate(cells))
 i.column_dimensions['DS'].hidden=True
 i.column_dimensions['DR'].hidden=True
 i['A42']=i['A42'].value+'&IF(DR18="","","　ℹ 病名一覧にない病名："&DR18&"（そのままで可。書き間違いがないか確認）")&IF(DS18="","","　ℹ "&DS18&"は途中までの入力です。その欄の▼を押すと候補が出ます")'
-i['A1']=i['A1'].value.replace('"【ベータ版】入力シート','"【病名一覧の試作 第9版】入力シート') if isinstance(i['A1'].value,str) else i['A1'].value
 # 結合した欄の中のセルが1つでもロックされていると、保護されたシートでは欄ごと選べなくなる（第4版までの不具合）
 for b in blocks:
     for row in i[b]:
         for c in row: c.protection=Protection(locked=False)
 wb.save(DST); print('saved',last-2,'names')
-wb.template = True
-wb.save(DST.replace('.xlsx', '.xltx'))
-print('テンプレート形式（.xltx）も作りました')
+print('続けて tools_build.py で印刷用・見本・テンプレートを作り直してください')
