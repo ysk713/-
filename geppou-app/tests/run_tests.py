@@ -2307,11 +2307,17 @@ def t_cases_by_year(app):
         app.js("(casesAll = false, 0)")
 
 
-@test("レポートの読みやすさ（11-30 の辛口レビュー 2・3・5・6・8）：要旨・AIは後ろに参考として・分母のない受診率は省く・検定は文で・Word の目次にページ番号と章ごとの改ページ")
+@test("レポートの読みやすさ（11-30 の辛口レビュー 2・3・5・6・8）：要旨（AIの概況は最初の章と注記）・分母のない受診率は省く・検定は文で・Word の目次にページ番号と章ごとの改ページ")
 def t_report_readability(app):
     t = app.js("async () => (await reportBlocks('2026-08', new Set(['overview', 'stats', 'summary']), { label: reportLabel('2026-08'), scope: '全世界', stats: ['rate', 'watch'] })).map(e => e.textContent).join('\\n')")
     ok(t.index("要旨") < t.index("目次") and "受診者数：延べ" in t and "数字の確からしさ" in t, "要旨: " + t[:400])
     ok("受診率（在籍人数あたり）" not in t and "計算できません" not in t, "分母のない受診率が載る")
+    # 要旨の注記：AIによる概況は最初の章にある（後ろの章ではない）。AIを載せないレポートでは AI に触れない
+    ok("最初の章" not in t and "後ろの章" not in t and "AIは使っていません" in t, "AIなしの要旨の注記: " + t[:600])
+    kp = app.js("() => keyPointBlocks(['2026-08'], { aisum: true, ai: true }).map(e => e.textContent).join('\\n')")
+    ok("「AIによる概況（参考・未検証）」は最初の章（第1章）" in kp and "「AI分析の結果（参考・未検証）」は後ろの章" in kp, "AIありの要旨の注記: " + kp[-300:])
+    kp1 = app.js("() => keyPointBlocks(['2026-08'], { aisum: true }).map(e => e.textContent).join('\\n')")
+    ok("最初の章" in kp1 and "後ろの章" not in kp1, "概況だけのときの注記: " + kp1[-300:])
     r = app.js("""async () => { const keep = state.statNotes;
       state.statNotes = [{ id: 'X', at: new Date().toISOString(), month: '2026-08', kind: 'test', title: '件数の異常な増加（2026年8月・全世界）', text: ['903通り（公館×病名）を調べ、いつもより明らかに多いもの（今月3件以上で p<0.01）が2件ありました。'],
         head: ['公館', '病名', '今月', 'いつもの月平均', '比', 'p値', '判定'], rows: [['ケニア', 'インフルエンザ', '10', '0.8（12か月）', '12倍', 'p<0.001', '要注意'], ['タイ', 'デング熱', '5', '1.5（12か月）', '3.3倍', 'p=0.005', '']], notes: ['注'] }];
