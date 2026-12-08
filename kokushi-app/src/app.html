@@ -1131,7 +1131,8 @@ let A=null;
 // iPhone（Safari・アプリ）でマナーモードでも鳴るようにする：音の扱いを「再生」にし、無音の audio 要素を同時に流す
 function unlockAudio(){
   try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
-  if(window._silentEl)return;
+  // 完成曲（audio 要素）を流すと iPhone は無音の audio 要素を止めるので、止まっていたら流し直す（2026-12-08 かんたん作詞の曲が鳴らなくなっていた）
+  if(window._silentEl){if(window._silentEl.paused)window._silentEl.play().catch(()=>{});return}
   try{const sr=8000,n=sr/2,b=new ArrayBuffer(44+n*2),v=new DataView(b);const w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
     w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
     const el=document.createElement("audio");el.src=URL.createObjectURL(new Blob([b],{type:"audio/wav"}));el.loop=true;el.setAttribute("playsinline","");el.setAttribute("x-webkit-airplay","deny");
@@ -1147,6 +1148,8 @@ function audio(){
   // ホールの響き（人工的に作った残響）
   const len=Math.floor(ctx.sampleRate*2.6),ir=ctx.createBuffer(2,len,ctx.sampleRate);
   for(let c=0;c<2;c++){const x=ir.getChannelData(c);for(let i=0;i<len;i++){const t=i/ctx.sampleRate;x[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.2)*Math.exp(-t*1.6)*(t<.012?t/.012:1)}}
+  // 完成曲のあとなどに音の出口が止まった（suspended・interrupted）ままにならないよう、再生中なら起こし直す
+  ctx.onstatechange=()=>{if(ctx.state!=="running"&&typeof P!=="undefined"&&P.on)setTimeout(()=>ctx.resume().catch(()=>{}),150)};
   A={ctx,comp,noise:nb,ir};return A;
 }
 // 音声ファイル（mp3）を読む。iPhone アプリ（Capacitor）は音声ファイルを範囲指定つきで返し、普通に読むと失敗（HTTP 0）することがあるため、範囲指定つき→XHR の順に読み直す
@@ -1576,7 +1579,7 @@ function tick(){
 }
 function play(from){
   if(!SG.song)return;
-  if(!FA.paused)FA.pause();
+  if(!FA.paused){FA.pause();setTimeout(()=>{if(A&&A.ctx.state!=="running")A.ctx.resume().catch(()=>{});unlockAudio()},300)}
   if(useClips()&&!P._waited){const ids=SG.song.lines.flatMap(l=>{const sid=useSing()&&singId(l);return sid&&CLIP.man.clips[sid]?[sid]:l.clips||[]}).filter((id,i,x)=>CLIP.man.clips[id]&&!CLIP.buf[id]&&x.indexOf(id)===i);
     if(ids.length){unlockAudio();audio();A.ctx.resume();P._waited=true;Promise.race([Promise.all(ids.map(loadClip)),new Promise(r=>setTimeout(r,20000))]).then(()=>{play(from);P._waited=false});return}}unlockAudio();audio();A.ctx.resume();stopPlay(true);preload();preloadClips();P.paused=false;
   P.bus=makeBus();P.on=true;P.bar=Math.max(0,Math.min(totalBars()-1,from|0));P.next=A.ctx.currentTime+.15;P.t0=P.next;P.log=[];P.line=-2;P.end=0;
