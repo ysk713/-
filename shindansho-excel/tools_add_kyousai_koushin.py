@@ -3,7 +3,7 @@
 様式は利用者から受け取った「共済組合関係書類送付用（公信）」に合わせた。入れるのは
   ・「下記の通り＊　　関係書類を…」の＊の欄：個人用医薬品
   ・組合員氏名（1行目）：申込書の申込者氏名（本人なら患者氏名、家族なら職員氏名）
-だけで、号・日付・公館名・件数・備考は空欄（手書き）。印刷は他の書類と別（このタブを選んで印刷）。
+だけで、号・日付・公館名・件数・備考は空欄（件数・備考は入力もできる）。印刷は他の書類と別（このタブを選んで印刷）。
     python3 shindansho-excel/tools_add_kyousai_koushin.py   → そのあと python3 shindansho-excel/tools_build.py
 """
 from pathlib import Path
@@ -80,6 +80,12 @@ last = r - 1
 for row in ws.iter_rows(min_row=1, max_row=last, max_col=9):
     for c in row:
         c.protection = Protection(locked=True)
+# 件数・備考は書き込めるように（2026-12-08 利用者の希望）。結合した欄は中のセルもすべてロック解除
+for r in range(21, 28):
+    for col in "EFGH":
+        ws[f"{col}{r}"].protection = Protection(locked=False)
+    ws[f"E{r}"].font = F(12); ws[f"E{r}"].alignment = Alignment(horizontal="center", vertical="center")
+    ws[f"F{r}"].font = F(11); ws[f"F{r}"].alignment = Alignment(horizontal="left", vertical="center", wrap_text=True, shrink_to_fit=False)
 ws.sheet_view.showGridLines = False
 ws.print_area = f"A1:I{last}"
 ws.page_setup.paperSize = 9
