@@ -13,8 +13,7 @@ RAW = os.path.join(HERE, "songs-raw")
 OUT = os.path.join(APP, "songs")
 SUBJECTS = ["必修", "循環器", "呼吸器", "消化器", "腎・泌尿器", "内分泌・代謝", "血液", "神経", "感染症", "小児",
             "産婦人科", "精神", "公衆衛生", "整形外科", "眼科", "耳鼻咽喉科", "皮膚科"]
-GENRE_NAME = {"hiphop": "ヒップホップ", "lofi": "Lo-fi", "trap": "トラップ", "jazz": "ジャズ", "wa": "和風",
-              "jpop": "J-POP", "rock": "ロック", "edm": "EDM", "reggae": "レゲエ", "funk": "ファンク", "citypop": "シティポップ"}
+GENRE_NAME = {"hiphop": "hip hop", "lofi": "lo-fi hip hop", "trap": "trap", "jazz": "jazz hip hop", "wa": "Japanese fusion hip hop", "jpop": "J-pop", "rock": "rock", "edm": "EDM pop", "reggae": "reggae", "funk": "funk pop", "citypop": "city pop"}   # 画面のジャンル名は英語（2026-12-09 利用者の希望）
 
 
 def fill(marks, n, dur):
