@@ -628,6 +628,11 @@ def regression_cases():
             "B26": "アムロジピン錠（ノルバスク／アムロジン）", "D26": "朝食後", "E26": 1, "H26": 30,
             "B27": "ノルバスク錠（アムロジピン錠）", "C27": "5mg", "D27": "朝食後", "E27": 1, "H27": 30},
          "expect": {"入力!C24": "=10mg", "入力!C25": "=配合", "入力!C26": "=例：60mg", "入力!C27": "=5mg", "診断書!C15": "=10mg", "診断書!C18": "=5mg", "入力!AD26": "含有量"}},
+        {"title": "自費の避妊薬（マーベロン21・トリキュラー錠28・スリンダ錠28）は医薬品マスターに「追加」として載っていて、「見つからない」と出ない", "input": {**base,
+            **drug(24, "マーベロン21（デソゲストレル・エチニルエストラジオール錠）", "", "1日1回", 1, "錠", "", 63),
+            **drug(25, "トリキュラー錠28（レボノルゲストレル・エチニルエストラジオール錠（3相性））", "", "1日1回", 1, "錠", "", 84),
+            **drug(26, "スリンダ錠28（ドロスピレノン錠）", "4mg", "1日1回", 1, "錠", "", 84)},
+         "expect": {"入力!A42": "!見つからない", "入力!E39": "!倍数", "医薬品マスター!A14993": "=マーベロン21"}},
         {"title": "低用量ピル：フリウェル配合錠LD・ULDとルナベル配合錠ULDも候補にあり、含有量は「配合」と自動で出る（変な名前の候補「ULD錠」「フリウェル錠」は無い）", "input": {**base,
             "B24": "フリウェル配合錠LD（ノルエチステロン・エチニルエストラジオール錠）", "D24": "就寝前", "E24": 1, "H24": 63,
             "B25": "フリウェル配合錠ULD（ノルエチステロン・エチニルエストラジオール錠）", "D25": "就寝前", "E25": 1, "H25": 63,
@@ -892,6 +897,8 @@ def check_template():
                     if type(c).__name__ != "MergedCell" and str(c.fill.fgColor.rgb).upper().endswith("FFFF99") and not str(c.value or "").startswith("例：") and c.coordinate not in ("D3", "D7")]
     if blank_inputs:
         problems.append("薄い例（例：…）が入っていない入力欄：" + "、".join(blank_inputs[:8]))
+    if any(not ws[f"B{r}"].alignment.wrap_text or ws[f"B{r}"].alignment.shrink_to_fit or ws.row_dimensions[r].height is not None for r in range(24, 34)):
+        problems.append("服用薬の表の薬品名（B24〜B33）が折り返しになっていない、または行の高さが固定されている（長い名前で行が広がらない）")
     # 服用薬の表の例は6種類（降圧薬・糖尿病薬・頓服薬・睡眠薬・吸入薬・貼り薬）
     names = [str(ws[f"B{r}"].value or "") for r in range(24, 34)]
     if sum(n.startswith("例：") for n in names) != 6 or len(set(names[:6])) != 6:
