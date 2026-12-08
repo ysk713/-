@@ -526,3 +526,8 @@ body.map-folded .layout { grid-template-columns: 1fr; grid-template-rows: auto; 
 .to-btn { min-height: 38px; min-width: 44px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: calc(14px * var(--fs)); cursor: pointer; touch-action: manipulation; }
 .to-btn.next { margin-left: auto; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
 .alert-test-row { display: grid; gap: 4px; justify-items: start; }
+/* 通知をタップして開いたときのニュース（国の画面の先頭に出す） */
+.tap-news { margin: 10px 0 4px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); border-left: 4px solid var(--accent); display: grid; gap: 4px; scroll-margin-top: 12px; }
+.tap-news-head { font-weight: 700; font-size: calc(13px * var(--fs)); color: var(--accent); }
+.tap-news a { font-weight: 600; font-size: calc(15px * var(--fs)); line-height: 1.45; }
+#panel > .panel-head { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 8px); }

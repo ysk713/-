@@ -11,6 +11,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // 登録した国の感染症ニュースを、閉じている間にときどき確かめる（runners/news-alert.js）
         BackgroundRunnerPlugin.registerBackgroundTask()
         BackgroundRunnerPlugin.handleApplicationDidFinishLaunching(launchOptions: launchOptions)
+        // 閉じていたアプリを通知のタップで開いたときも、どのニュースかを受け取れるようにする（SceneDelegate.swift）
+        NotificationTap.shared.install()
         return true
     }
 

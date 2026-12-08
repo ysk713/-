@@ -448,6 +448,7 @@ async function init() {
   initTranslation();
   fillDiseaseSelect();
   bindSearch();
+  initNotificationTap();
   window.addEventListener("hashchange", () => {
     closeMissionCard();
     if (tour) endTour({ silent: true }); // ツアー中に国や地域を選んだらツアーを終えてそちらを表示する
@@ -2890,6 +2891,39 @@ async function saveAlerts(list) {
   await r.dispatchEvent({ label: RUNNER_LABEL, event: "checkNews", details: {} }).catch(() => {});
 }
 
+// 通知をタップしてアプリを開いたとき、そのニュースの国を開き、画面の先頭に「通知のニュース」を出す。
+// どのニュースかは iPhone 側（SceneDelegate.swift）が記録し、見張り役の takeTap で受け取る
+async function takeNotificationTap() {
+  const r = alertRunner();
+  if (!r) return;
+  let t = null;
+  try { t = await r.dispatchEvent({ label: RUNNER_LABEL, event: "takeTap", details: {} }); } catch { return; }
+  if (!t?.a2 || !state.byA2.has(t.a2) || !safeUrl(t.link)) return;
+  if (tour) endTour({ silent: true });
+  state.tapNews = t;
+  if (location.hash === "#" + t.a2) { zoomToCountry(t.a2); showCountry(t.a2); }
+  else location.hash = t.a2;
+}
+function initNotificationTap() {
+  const r = alertRunner();
+  if (!r) return;
+  // アプリが裏にあるときにタップした場合（部品が知らせてくれる）と、閉じていたアプリを開いた場合（起動時に確かめる）
+  try { r.addListener?.("backgroundRunnerNotificationReceived", () => takeNotificationTap()); } catch { /* 古い部品 */ }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) takeNotificationTap(); });
+  takeNotificationTap();
+}
+function tapNewsBox(a2) {
+  const t = state.tapNews;
+  if (t?.a2 !== a2) return null;
+  state.tapNews = null;
+  const a = el("a", { href: safeUrl(t.link), target: "_blank", rel: "noopener noreferrer" });
+  setHeadline(a, t);
+  return el("div", { class: "tap-news" },
+    el("div", { class: "tap-news-head" }, L("🔔 通知のニュース", "🔔 From your alert")),
+    a,
+    el("div", { class: "muted" }, `${t.source || ""}${t.date ? L("・", " · ") + fmtDate(t.date) : ""}`));
+}
+
 function refreshPanel() {
   if (tour || state.mode === "air") return;
   if (state.selected) showCountry(state.selected);
@@ -3208,12 +3242,14 @@ async function showCountry(a2) {
   fillCallout();
   const panel = $("#panel");
   const info = state.index?.countries?.[a2];
+  const tapBox = tapNewsBox(a2);   // 通知をタップして開いたときのニュース
   panel.replaceChildren(...[
     el("div", { class: "panel-head" },
       el("div", {},
         el("h2", {}, cname(c)),
         el("div", { class: "muted" }, L(`${c.en}・${rname(c.region)}`, rname(c.region)))),
       el("button", { class: "close", "aria-label": L("閉じる", "Close"), onclick: () => { location.hash = ""; } }, "×")),
+    tapBox,
     info?.tags?.length ? el("div", { class: "tags" }, info.tags.map((t) => el("span", { class: "tag" }, dname(t)))) : null,
     el("div", { class: "country-actions" },
       NO_DOMESTIC_TOUR.has(a2) ? null : el("button", { type: "button", class: "country-tour", onclick: () => startTour(a2) },
@@ -3226,6 +3262,8 @@ async function showCountry(a2) {
     el("p", { class: "muted" }, L("読み込み中…", "Loading…")),
   ].filter(Boolean));   // replaceChildren は null を「null」という文字にするので除く
   panel.scrollTop = 0;
+  // 国名から見えるように、画面の先頭（国名）までスクロールする
+  if (tapBox) requestAnimationFrame(() => panel.firstElementChild?.scrollIntoView({ block: "start", behavior: "smooth" }));
 
   let data = { news: [], videos: [] };
   try { data = await countryData(a2); } catch { /* 未収集 */ }
