@@ -755,10 +755,13 @@ def regression_cases():
         # 共済公信の表紙（2026-12-08）：「個人用医薬品」と組合員氏名だけ入れ、ほかは空欄
         {"title": "共済公信：本人なら組合員氏名は患者の氏名、＊は「個人用医薬品」、号・日付・件数・備考は空欄", "input": {**base, "E5": "共済", "H5": "一郎", "H8": "本人", "E9": "", "H9": "",
             **drug(24, "テストA錠", "5mg", "朝食後", 1, "錠", "", 30)},
-         "expect": {"共済公信!B21": "=共済　一郎", "共済公信!D15": "=個人用医薬品", "共済公信!B22": "=", "共済公信!E21": "=", "共済公信!F21": "=", "共済公信!E3": "=共　第　　　　　　　号", "共済公信!E4": "=令和　　　年　　　月　　　日", "共済公信!E9": "=在"}},
+         "expect": {"共済公信!B21": "=共済　一郎", "共済公信!D15": "=個人用医薬品", "共済公信!B22": "=", "共済公信!E21": "=", "共済公信!F21": "=", "共済公信!E3": "=共　第　　　　　　　号", "共済公信!E4": "=令和　　　年　　　月　　　日", "共済公信!D9": "=東南アジア諸国連合日本政府代表部"}},
         {"title": "共済公信：家族なら組合員氏名は職員（申込者）の氏名", "input": {**base, "E5": "共済", "H5": "花子", "H8": "配偶者", "E9": "共済", "H9": "太郎",
             **drug(24, "テストA錠", "5mg", "朝食後", 1, "錠", "", 30)},
          "expect": {"共済公信!B21": "=共済　太郎", "申込書!F9": "=共済　太郎"}},
+        {"title": "共済公信：公館名は患者の所属（総領事館も。代表部は「在」を付けない名前のまま）", "input": {**base, "D11": "606E",
+            **drug(24, "テストA錠", "5mg", "朝食後", 1, "錠", "", 30)},
+         "expect": {"共済公信!D9": "=在コルカタ総領事館"}},
         {"title": "共済公信：件数・備考は入力できる（ロック解除）", "input": {**base, "共済公信!E21": 1, "共済公信!F21": "診断書・指示書・申込書", **drug(24, "テストA錠", "5mg", "朝食後", 1, "錠", "", 30)},
          "expect": {"共済公信!E21": "=1", "共済公信!F21": "=診断書・指示書・申込書", "共済公信!B21": "=試験　太郎"}},
         # 病名一覧（2026-12-07 本体に組み込み）
@@ -864,12 +867,12 @@ def check_template():
         problems.append("「申込書」シートがない、または印刷の縮小が足りない（US Letter でも表が1枚に収まるよう54%以下）")
     if "委任状" not in wb.sheetnames or not wb["委任状"].protection.sheet:
         problems.append("「委任状」シートがない、または保護されていない")
-    if "共済公信" not in wb.sheetnames or not wb["共済公信"].protection.sheet:
-        problems.append("「共済公信」シートがない、または保護されていない")
+    if "共済公信" not in wb.sheetnames or wb["共済公信"].protection.sheet:
+        problems.append("「共済公信」シートがない、または保護されている（利用者の希望で全部自由記載）")
     elif wb["共済公信"]["B21"].value != "=申込書!F9" or not wb["共済公信"].sheet_properties.pageSetUpPr.fitToPage:
         problems.append("共済公信の組合員氏名（B21）が申込者氏名を指していない、または1枚に収める設定でない")
-    elif any(wb["共済公信"][f"{c}{r}"].protection.locked for r in range(21, 28) for c in "EFGH"):
-        problems.append("共済公信の件数・備考の欄がロックされている（入力できない）")
+    elif any(c.protection.locked for row in wb["共済公信"].iter_rows(min_row=1, max_row=31, max_col=9) for c in row) or "診断書!C8" not in str(wb["共済公信"]["D9"].value):
+        problems.append("共済公信にロックされたセルがある、または公館名（D9）が患者の所属を指していない")
     pr = wb["印刷用"] if "印刷用" in wb.sheetnames else None
     if not pr or not pr.row_breaks.brk or pr.page_setup.scale != 74 or pr["A2"].value != wb["診断書"]["A2"].value:
         problems.append("「印刷用」シート（診断書・指示書を縦に並べたもの）がない、または古い（tools_build.py で作り直す）")
