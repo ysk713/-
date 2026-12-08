@@ -899,6 +899,8 @@ def check_template():
         problems.append("薄い例（例：…）が入っていない入力欄：" + "、".join(blank_inputs[:8]))
     if any(not ws[f"B{r}"].alignment.wrap_text or ws[f"B{r}"].alignment.shrink_to_fit or ws.row_dimensions[r].height is not None for r in range(24, 34)):
         problems.append("服用薬の表の薬品名（B24〜B33）が折り返しになっていない、または行の高さが固定されている（長い名前で行が広がらない）")
+    if "薬品名の下に「【後発品変更不可】」と記載" not in str(wb["指示書"]["A32"].value or "") or "☑" in str(wb["指示書"]["A32"].value or ""):
+        problems.append("指示書の注意事項7が実際の印刷（薬品名の下に【後発品変更不可】）に合っていない")
     # 服用薬の表の例は6種類（降圧薬・糖尿病薬・頓服薬・睡眠薬・吸入薬・貼り薬）
     names = [str(ws[f"B{r}"].value or "") for r in range(24, 34)]
     if sum(n.startswith("例：") for n in names) != 6 or len(set(names[:6])) != 6:
