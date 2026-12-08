@@ -2089,9 +2089,10 @@ function fsHTML(){
   if(!FS.list){fsLoad();return `<section class="panel" aria-label="完成曲"><h2>完成曲を聞く</h2><p class="note">${FS.err?"完成曲を読み込めませんでした。":"読み込み中…"}</p></section>`}
   if(!FS.list.length)return "";
   const subs=SUBJECTS.filter(x=>FS.list.some(s=>s.sub===x)),s=fsCur();
-  return `<section class="panel" aria-label="完成曲"><div class="row"><h2>完成曲を聞く</h2><span class="note">歌手が歌う、できあがった曲です</span></div>
-    <div class="opts">${subs.map(x=>LOCKED()&&!FREE_SUBJ.includes(x)?`<button class="opt locked" data-fssub="${esc(x)}" aria-pressed="false" aria-label="${esc(x)}（購入すると使えます）">🔒 ${esc(x)}</button>`:`<button class="opt" data-fssub="${esc(x)}" aria-pressed="${x===FS.sub}">${esc(x)}</button>`).join("")}</div>
-    <ul class="fslist">${fsSongs().map(t=>{const i=FS.list.indexOf(t);return `<li><button class="fsitem${i===FS.i&&!FA.paused?" on":""}" data-fsong="${i}"><span class="num">${t.take}</span><span>${esc(t.genre)}<small>・${esc(t.voice)}の声</small></span><span class="num">${fmtT(t.dur)}</span></button></li>`}).join("")}</ul>
+  return `<section class="panel" aria-label="完成曲"><h2>完成曲を聞く</h2>
+    <details class="field fold" id="fold-fsub" ${FOLD.fsub!==false?"open":""}><summary><span class="label">分野</span><span class="cur">${esc(FS.sub)}</span><span class="hint"></span></summary><div class="opts">${subs.map(x=>LOCKED()&&!FREE_SUBJ.includes(x)?`<button class="opt locked" data-fssub="${esc(x)}" aria-pressed="false" aria-label="${esc(x)}（購入すると使えます）">🔒 ${esc(x)}</button>`:`<button class="opt" data-fssub="${esc(x)}" aria-pressed="${x===FS.sub}">${esc(x)}</button>`).join("")}</div></details>
+    <details class="field fold" id="fold-fgenre" ${FOLD.fgenre!==false?"open":""}><summary><span class="label">ジャンル</span><span class="cur">${s&&s.sub===FS.sub?esc(s.genre):fsSongs().length+" 曲"}</span><span class="hint"></span></summary>
+    <ul class="fslist">${fsSongs().map(t=>{const i=FS.list.indexOf(t);return `<li><button class="fsitem${i===FS.i&&!FA.paused?" on":""}" data-fsong="${i}"><span class="num">${t.take}</span><span>${esc(t.genre)}</span><span class="num">${fmtT(t.dur)}</span></button></li>`}).join("")}</ul></details>
     ${s&&s.sub===FS.sub?`<div class="transport"><button class="btn ghost" id="fs-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="fs-play">${FA.paused?"▶ 再生":"⏸ 一時停止"}</button><button class="btn ghost" id="fs-fwd" aria-label="10秒進む">10秒 ⏩</button><span class="num" id="fs-time">${fmtT(FA.currentTime)} / ${fmtT(s.dur)}</span></div>
     <div class="toggles"><button class="opt" id="fs-blank" aria-pressed="${!!SG.blank}">穴埋め</button></div>
     <div class="lyrics ${SG.blank?"blank":""}" id="fs-ly">${s.lines.map((l,i)=>`<div class="ly${i===FS.line?" cur":""}" data-fsat="${l[0]}"><span class="tx">${lyHTML(l[1])}${l[2]&&(i===0||s.lines[i-1][2]!==l[2])?`<button class="srcq" data-q="${esc(l[2])}" aria-label="この過去問を解く">第${esc(l[2].slice(0,3))}回 ${esc(l[2].slice(3,4))}-${esc(l[2].slice(4))} ▸解く</button>`:""}</span></div>`).join("")}</div>
@@ -2202,7 +2203,7 @@ function bindSong(){
   q("[data-subj]").forEach(b=>b.onclick=()=>{const k=b.dataset.subj;if(LOCKED()){if(!FREE_SUBJ.includes(k)){STORE.open=true;STORE.msg="";render();const el=document.getElementById("store");if(el)el.scrollIntoView({behavior:"smooth",block:"center"})}return}SG.subjs=SG.subjs.includes(k)?SG.subjs.filter(x=>x!==k):[...SG.subjs,k].slice(-3);render()});
   q("[data-level]").forEach(b=>b.onclick=async()=>{SG.level=b.dataset.level;SG.err="";const keep=SG.song&&SG.song.seed;newSong(autoLyrics());if(keep)SG.song.seed=keep;if(P.on)play();render()});
   q("[data-genre]").forEach(b=>b.onclick=()=>{setGenre(b.dataset.genre);render()});
-  ["subj","genre"].forEach(k=>{const d=document.getElementById("fold-"+k);if(d)d.ontoggle=()=>{FOLD[k]=d.open;saveFold()}});
+  ["subj","genre","fsub","fgenre"].forEach(k=>{const d=document.getElementById("fold-"+k);if(d)d.ontoggle=()=>{FOLD[k]=d.open;saveFold()}});
   q("[data-mood]").forEach(b=>b.onclick=()=>{SG.mood=b.dataset.mood;SG.bpm=null;melCache.clear();render()});
   q("[data-vocal]").forEach(b=>b.onclick=()=>{const was=SG.vocal;SG.vocal=b.dataset.vocal;SG.melody=SG.vocal!=="rap";applyAuto();preload();if(P.bus)P.bus.lead.gain.value=leadGain();if(SG.vocal!=="read"&&SG.vocal!=="rap")stopVoice();render()});
   q("[data-pick]").forEach(b=>b.onclick=()=>{SG.rowScroll={};q(".irow").forEach(r=>SG.rowScroll[r.dataset.row]=r.scrollLeft);SG.pick[b.dataset.pick]=b.dataset.v;applyAuto();preload();render()});

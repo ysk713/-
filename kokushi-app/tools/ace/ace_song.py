@@ -41,7 +41,7 @@ SONG_GENRES = {
 }
 
 
-SONGS_PER = {"公衆衛生": 10, "必修": 10}   # 1分野3曲のとき、この分野だけ曲を多くする（2026-12-07 利用者の希望。公衆衛生6→10、必修10）
+SONGS_PER = {s: 10 for s in SUBJECTS}   # 1分野3曲のときも、全分野10曲にする（2026-12-08 利用者の希望）
 
 
 def plan(sub, takes):
@@ -71,7 +71,12 @@ def pick_lines(sub, n_groups, take=1, avoid=None):
     if avoid is not None:   # 作り直し（--fix）：同じ分野のほかの曲で使っている過去問を避けて、先頭から選ぶ
         groups = [g for g in groups if str(g[0][4]) not in avoid]
         take = 1
-    for g in groups[n_groups * (take - 1):n_groups * take]:
+    # 過去問の組が足りない分野（10曲×6組＝60組に満たない）は、最初の組に戻って使う（別のジャンルでもう一度歌う）
+    if groups and n_groups * take > len(groups):
+        pick = [groups[(n_groups * (take - 1) + i) % len(groups)] for i in range(min(n_groups, len(groups)))]
+    else:
+        pick = groups[n_groups * (take - 1):n_groups * take]
+    for g in pick:
         qid = g[0][4]
         for x in g:
             text = [t.strip() for t in x[0].split("／")]
