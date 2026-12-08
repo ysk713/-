@@ -265,3 +265,10 @@ console.log("12/1b ok");
   assert.strictEqual(O.extract("診断書", base.replace("CODE", " (配偶者)"))["diag.code_relation"], "配偶者");
   assert.strictEqual(O.extract("診断書", base.replace("CODE", ""))["diag.code_relation"], undefined);
 }
+
+// 指示書の「4サイクル分処方」
+{
+  const t = "指 示 書\n令和8年11月24日\n健康管理医 架空 医師\n患者氏名 架空 周子\n（1）ヤーズ配合錠 1×朝食後 1T\n84 日分\n(21日間服用後7日間休薬／1サイクル\n4サイクル分処方)";
+  assert.strictEqual(O.extract("指示書", t)["inst.cycles"], "4");
+  assert.strictEqual(O.extract("指示書", t.replace("4サイクル分処方", ""))["inst.cycles"], undefined);
+}

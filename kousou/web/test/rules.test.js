@@ -105,3 +105,13 @@ console.log("12/1 rules ok");
   c.extraction.application.patient_relation = "配偶者";
   hasNot(c, f => f.item === "続柄", "申込書も配偶者なら出ない");
 }
+
+// 28日周期製剤：「4サイクル分」と書いてあるのに84日分（3サイクル）
+{
+  const c = kase("周子", "1", "在架空国大使館", "2026-11-27", "2026-11-24", "月経困難症", [drug("ヤーズ配合錠", null, "", 1, 84)]);
+  hasNot(c, f => f.item === "28日周期", "84日だけなら出ない");
+  c.extraction.instruction.cycles = "3";
+  hasNot(c, f => f.item === "28日周期", "3サイクル84日は合っている");
+  c.extraction.instruction.cycles = "4";
+  has(c, CHECK, "28日周期");
+}

@@ -233,7 +233,7 @@
              consent9_old_wording: false, old_form_features: "", written_by_other: "いいえ", proxy_letter_present: false, proxy_letter_signed: "", proxy_name: "" },
       diag: { issue_date: "", patient_name: "", staff_code: "", code_relation: "", name_code_swapped: false, disease: "", has_dosage: true, doctor_name: "", doctor_mission: "",
               signature: "", seal: "", original_sent_later: false },
-      inst: { issue_date: "", patient_name: "", doctor_name: "", doctor_mission: "", signature: "", seal: "", no_generic_checked: false },
+      inst: { issue_date: "", patient_name: "", cycles: "", doctor_name: "", doctor_mission: "", signature: "", seal: "", no_generic_checked: false },
       drugs: [], memo: "", checked: false,
     };
   }

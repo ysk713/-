@@ -1197,6 +1197,8 @@ window.POST_CODES = [
         if (isNew && days > 14) add(ERROR, "⑦日数制限", `${tag}：新薬（${until ? until + "まで" : "収載1年以内"}）は14日分までですが ${fmt(days)}日分です。`);
         if (!afterBan && m && m.old_limit && days > m.old_limit) add(ERROR, "⑦日数制限", `${tag}：${fmt(days)}日分は投薬期間上限 ${m.old_limit}日を超えています（9月までの旧運用）。`);
         const hormone = m ? !!m.hormone28 : !!d.is_female_hormone_cycle;
+        if (hormone && days && +ins.cycles > 0 && days !== +ins.cycles * 28)
+          add(CHECK, "28日周期", `${tag}：指示書に「${+ins.cycles}サイクル（周期）分」とありますが、日数は ${fmt(days)}日分です（${+ins.cycles}サイクルなら ${+ins.cycles * 28}日、${fmt(days)}日なら ${fmt(days / 28)}サイクル）。どちらが正しいか確認してください。`);
         if (hormone && days % 28 && !((m && m.ok_days) || []).includes(days)) add(CHECK, "28日周期", `${tag}：28日周期製剤ですが ${fmt(days)}日分です（28の倍数でない）。`);
       }
 
@@ -1698,6 +1700,8 @@ window.POST_CODES = [
     } else if (type === "指示書") {
       f["inst.issue_date"] = dateAfter(t, [/発行(?:年月)?日/, /指示(?:年月)?日/]) || lastDate;
       f["inst.patient_name"] = pageNames("指示書", t)[0];
+      // 「4サイクル分処方」「3周期分」のような周期数の書き添え（日数との食い違いを見る）
+      { const cm = clean(t).match(/(\d{1,2})\s*(?:サイクル|周期|シート)\s*分/); if (cm) f["inst.cycles"] = cm[1]; }
 
     }
     for (const k of Object.keys(f)) if (!f[k]) delete f[k];
@@ -2603,7 +2607,7 @@ window.POST_CODES = [
              consent9_old_wording: false, old_form_features: "", written_by_other: "いいえ", proxy_letter_present: false, proxy_letter_signed: "", proxy_name: "" },
       diag: { issue_date: "", patient_name: "", staff_code: "", code_relation: "", name_code_swapped: false, disease: "", has_dosage: true, doctor_name: "", doctor_mission: "",
               signature: "", seal: "", original_sent_later: false },
-      inst: { issue_date: "", patient_name: "", doctor_name: "", doctor_mission: "", signature: "", seal: "", no_generic_checked: false },
+      inst: { issue_date: "", patient_name: "", cycles: "", doctor_name: "", doctor_mission: "", signature: "", seal: "", no_generic_checked: false },
       drugs: [], memo: "", checked: false,
     };
   }

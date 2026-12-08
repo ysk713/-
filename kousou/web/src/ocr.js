@@ -244,6 +244,8 @@
     } else if (type === "指示書") {
       f["inst.issue_date"] = dateAfter(t, [/発行(?:年月)?日/, /指示(?:年月)?日/]) || lastDate;
       f["inst.patient_name"] = pageNames("指示書", t)[0];
+      // 「4サイクル分処方」「3周期分」のような周期数の書き添え（日数との食い違いを見る）
+      { const cm = clean(t).match(/(\d{1,2})\s*(?:サイクル|周期|シート)\s*分/); if (cm) f["inst.cycles"] = cm[1]; }
 
     }
     for (const k of Object.keys(f)) if (!f[k]) delete f[k];

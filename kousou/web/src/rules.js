@@ -309,6 +309,8 @@
         if (isNew && days > 14) add(ERROR, "⑦日数制限", `${tag}：新薬（${until ? until + "まで" : "収載1年以内"}）は14日分までですが ${fmt(days)}日分です。`);
         if (!afterBan && m && m.old_limit && days > m.old_limit) add(ERROR, "⑦日数制限", `${tag}：${fmt(days)}日分は投薬期間上限 ${m.old_limit}日を超えています（9月までの旧運用）。`);
         const hormone = m ? !!m.hormone28 : !!d.is_female_hormone_cycle;
+        if (hormone && days && +ins.cycles > 0 && days !== +ins.cycles * 28)
+          add(CHECK, "28日周期", `${tag}：指示書に「${+ins.cycles}サイクル（周期）分」とありますが、日数は ${fmt(days)}日分です（${+ins.cycles}サイクルなら ${+ins.cycles * 28}日、${fmt(days)}日なら ${fmt(days / 28)}サイクル）。どちらが正しいか確認してください。`);
         if (hormone && days % 28 && !((m && m.ok_days) || []).includes(days)) add(CHECK, "28日周期", `${tag}：28日周期製剤ですが ${fmt(days)}日分です（28の倍数でない）。`);
       }
 
