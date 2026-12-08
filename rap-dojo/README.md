@@ -11,6 +11,8 @@
 - プライバシーポリシー：https://ysk713.github.io/-/rap-dojo/privacy.html
 - サポート URL：https://github.com/ysk713/-/issues
 - 年齢制限：4+
+- 配信：中国本土を除く174の国と地域（中国本土は AIGC 申告が要るため外した）
+- スクリーンショット：store/screenshots（1320×2868）と、ASC が受け付けた store/screenshots-6.3（1206×2622）
 - App のプライバシー：データの収集なし
 
 ## 説明文
