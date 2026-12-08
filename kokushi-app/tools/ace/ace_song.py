@@ -42,6 +42,7 @@ SONG_GENRES = {
 
 
 SONGS_PER = {s: 10 for s in SUBJECTS}   # 1分野3曲のときも、全分野10曲にする（2026-12-08 利用者の希望）
+SONGS_PER.update({"必修": 20, "公衆衛生": 20})   # 必修と公衆衛生は20曲（2026-12-08 利用者の希望）
 
 
 def plan(sub, takes):
@@ -49,10 +50,17 @@ def plan(sub, takes):
     if takes > 1:
         takes = max(takes, SONGS_PER.get(sub, 0))
     rng = random.Random("genre-" + sub)
-    gs = rng.sample(sorted(SONG_GENRES), max(0, takes - 1))
+    gs = rng.sample(sorted(SONG_GENRES), min(len(SONG_GENRES) - 1, max(0, takes - 1)))
     out = [(sub, 1, "hiphop", "f")]
     for t, g in enumerate(gs, 2):
         out.append((f"{sub}#{t}", t, g, rng.choice("fm")))
+    # 11曲目からは、ヒップホップも入れた全ジャンルからもう一度選ぶ（10曲目までは前と同じ並びのまま）
+    rng2 = random.Random("genre2-" + sub)
+    t = len(out)
+    while t < takes:
+        for g in rng2.sample(["hiphop"] + sorted(SONG_GENRES), len(SONG_GENRES) + 1):
+            t += 1
+            out.append((f"{sub}#{t}", t, g, rng2.choice("fm")))
     return out[:takes]
 
 
@@ -86,6 +94,23 @@ def pick_lines(sub, n_groups, take=1, avoid=None):
             for t, y in zip(text, yomi):
                 lines.append({"text": t, "yomi": y, "qid": qid})
     return lines
+
+
+def new_yomi(sub, l):
+    """曲の1行（text, yomi, qid）の読みを、今の rapgen.json から取り直す（見つからなければ元のまま）"""
+    gen = json.load(open(os.path.join(APP, "data", "rapgen.json"), encoding="utf-8"))
+    for g in gen.get(sub, []):
+        if str(g[0][4]) != str(l["qid"]):
+            continue
+        for x in g:
+            text = [t.strip() for t in x[0].split("／")]
+            yomi = [t.strip() for t in x[1].split("／")]
+            if len(text) != 2 or len(yomi) != 2:
+                text, yomi = [x[0]], [x[1].replace("／", " ")]
+            for t, y in zip(text, yomi):
+                if t == l["text"]:
+                    return y
+    return l["yomi"]
 
 
 def lyrics_for(lines, rap=True):
@@ -164,6 +189,11 @@ def main():
         # 同じ分野で2曲以上作り直すときに重ならないよう、順に使った過去問を足していく
         todo = [p for s in names for p in plan(s, 3) if p[0] in bad]
         print("作り直す曲:", bad, flush=True)
+    relines = set()
+    if "--relines" in args:
+        # 読みを直したあと：指定した曲だけ、同じ過去問の行のまま、今の rapgen.json の読みで作り直す
+        relines = set(json.load(open(args[args.index("--relines") + 1], encoding="utf-8")))
+        todo = [p for s in names for p in plan(s, max(takes, 3)) if p[0] in relines]
     if takes == 1 and voice == "m":
         todo = [(k, t, g, "m") for k, t, g, v in todo]
     print(f"作る曲 {len(todo)} 曲", flush=True)
@@ -186,6 +216,8 @@ def main():
             for k2 in avoid:
                 if k2 != key and k2.split("#")[0] == sub:
                     avoid[k2] |= {str(l["qid"]) for l in lines}
+        elif key in relines and key in meta:
+            lines = [dict(l, yomi=new_yomi(sub, l)) for l in meta[key]["lines"]]
         else:
             lines = pick_lines(sub, n_groups, take)
         if not lines:
