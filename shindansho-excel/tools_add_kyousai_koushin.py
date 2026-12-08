@@ -42,8 +42,8 @@ put("E4:H4", "令和　　　年　　　月　　　日", 11, height=20)
 put("A7:F7", "外務省共済組合本部長殿", 15, height=30)
 put("D9:H9", '=IF(OR(診断書!C8="",診断書!C8="該当コードなし"),"在",診断書!C8)', 14, h="right", height=30)   # 患者所属の公館名（大使館・総領事館など）
 ws["D9"].alignment = Alignment(horizontal="right", vertical="center", shrink_to_fit=True)
-# 公館名の下は代表者の氏名の欄（大使・総領事・臨時代理大使など。2026-12-08 利用者の希望）。空欄で、公館名と同じ字・行の高さ
-put("D10:H10", None, 14, h="right", height=30)
+# 公館名の下は代表者の氏名の欄（大使・総領事・臨時代理大使など。2026-12-08 利用者の希望）。入力シート14行目から入る。公館名と同じ字・行の高さ
+put("D10:H10", "=入力値!D14", 14, h="right", height=30)   # 入力シートの「公館の代表者」
 ws["D10"].alignment = Alignment(horizontal="right", vertical="center", shrink_to_fit=True)
 put("B12:G12", "　共済組合関係書類提出", 15, height=34)
 put("A15:C15", "下記の通り　＊", 14, height=30)

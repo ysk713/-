@@ -762,6 +762,9 @@ def regression_cases():
         {"title": "共済公信：公館名は患者の所属（総領事館も。代表部は「在」を付けない名前のまま）", "input": {**base, "D11": "606E",
             **drug(24, "テストA錠", "5mg", "朝食後", 1, "錠", "", 30)},
          "expect": {"共済公信!D9": "=在コルカタ総領事館", "共済公信!D10": "="}},
+        {"title": "共済公信：入力シートの「公館の代表者」が公館名の下に入る（臨時代理大使も）", "input": {**base, "D14": "臨時代理大使　試験　次郎",
+            **drug(24, "テストA錠", "5mg", "朝食後", 1, "錠", "", 30)},
+         "expect": {"共済公信!D10": "=臨時代理大使　試験　次郎", "入力!A1": "✅"}},
         {"title": "共済公信：件数・備考は入力できる（ロック解除）", "input": {**base, "共済公信!E21": 1, "共済公信!F21": "診断書・指示書・申込書", **drug(24, "テストA錠", "5mg", "朝食後", 1, "錠", "", 30)},
          "expect": {"共済公信!E21": "=1", "共済公信!F21": "=診断書・指示書・申込書", "共済公信!B21": "=試験　太郎"}},
         # 病名一覧（2026-12-07 本体に組み込み）
@@ -867,6 +870,8 @@ def check_template():
         problems.append("「申込書」シートがない、または印刷の縮小が足りない（US Letter でも表が1枚に収まるよう54%以下）")
     if "委任状" not in wb.sheetnames or not wb["委任状"].protection.sheet:
         problems.append("「委任状」シートがない、または保護されていない")
+    if ws["A14"].value is None or "代表者" not in str(ws["A14"].value) or ws["D14"].protection.locked or "D14:I14" not in [str(m) for m in ws.merged_cells.ranges] or any(ws[f"{c}14"].protection.locked for c in "DEFGHI") or ws.row_dimensions[14].hidden or wb["共済公信"]["D10"].value != "=入力値!D14":
+        problems.append("入力シートに「公館の代表者」の欄（D14）がない・入力できない、または共済公信の代表者名（D10）がその欄を指していない")
     if "共済公信" not in wb.sheetnames or wb["共済公信"].protection.sheet:
         problems.append("「共済公信」シートがない、または保護されている（利用者の希望で全部自由記載）")
     elif wb["共済公信"]["B21"].value != "=申込書!F9" or not wb["共済公信"].sheet_properties.pageSetUpPr.fitToPage:
