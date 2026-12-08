@@ -95,3 +95,13 @@ console.log("rules.test.js OK");
   assert.ok(x[a.id].some(f => f.item === "重複申込み") && x[b.id].some(f => f.item === "重複申込み"), JSON.stringify(x));
 }
 console.log("12/1 rules ok");
+
+// 申込書の続柄は「本人」なのに、診断書の職員コードに「（妻）」
+{
+  const c = kase("花子", "A012345", "在架空国大使館", "2026-11-27", "2026-11-27", "高血圧症", [drug("アムロジピン錠5mg", 5, "mg", 1, 30)]);
+  hasNot(c, f => f.item === "続柄", "続柄の指摘は出ない");
+  c.extraction.diagnosis.code_relation = "妻";
+  has(c, CHECK, "続柄");
+  c.extraction.application.patient_relation = "配偶者";
+  hasNot(c, f => f.item === "続柄", "申込書も配偶者なら出ない");
+}

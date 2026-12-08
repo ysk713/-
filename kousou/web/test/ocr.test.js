@@ -257,3 +257,11 @@ assert.ok(/ミニリンメルトOD錠60μg/.test(O.clean("ミニリンメルトO
 assert.strictEqual(O.diseases("1. 病名 (慢性疾患) : 1中枢性尿崩症、電2韻病\n2. 服用薬"), "中枢性尿崩症、てんかん");
 assert.ok(/2500mg/.test(O.clean("レベチラセタム錠。250Ome/ 錠")));
 console.log("12/1b ok");
+
+// 診断書の職員コードの後ろの続柄（「A012345（妻）」）。様式の説明書き「例：xxxx（妻）」は拾わない
+{
+  const base = "診 断 書\n氏　名　　：架空 花子\n職員コード：A012345CODE\n（館員家族の場合は館員コードに続柄を記入、例：xxxx（妻））\n生年月日　　：1985年1月1日\n１．病名（慢性疾患）：月経困難症\n令和8年11月27日　在カクウ日本国大使館\n医師氏名：架空 医師";
+  assert.strictEqual(O.extract("診断書", base.replace("CODE", "（妻）"))["diag.code_relation"], "妻");
+  assert.strictEqual(O.extract("診断書", base.replace("CODE", " (配偶者)"))["diag.code_relation"], "配偶者");
+  assert.strictEqual(O.extract("診断書", base.replace("CODE", ""))["diag.code_relation"], undefined);
+}

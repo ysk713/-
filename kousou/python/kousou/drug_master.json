@@ -75,6 +75,12 @@
     {"names": ["ブデソニド・ホルモテロール（ブデホル）", "ブデホル"], "unit": "吸入", "strengths": [30, 60], "max_daily": 8, "psych": false, "old_limit": 0, "indications": ["気管支喘息", "喘息", "慢性閉塞性肺疾患", "COPD"]},
     {"names": ["ツロブテロール", "ホクナリン"], "unit": "mg", "strengths": [0.5, 1, 2], "max_daily": 2, "psych": false, "old_limit": 0, "indications": ["気管支喘息", "喘息", "急性気管支炎", "慢性気管支炎", "肺気腫"]},
     {"names": ["サルメテロール・フルチカゾン", "アドエア"], "unit": "吸入", "strengths": [28, 60], "max_daily": 2, "psych": false, "old_limit": 0, "indications": ["気管支喘息", "喘息", "慢性閉塞性肺疾患", "COPD"]},
-    {"names": ["イルソグラジン", "ガスロン"], "unit": "mg", "strengths": [2, 4], "max_daily": 4, "psych": false, "old_limit": 0, "indications": ["胃潰瘍", "急性胃炎", "慢性胃炎"]}
+    {"names": ["イルソグラジン", "ガスロン"], "unit": "mg", "strengths": [2, 4], "max_daily": 4, "psych": false, "old_limit": 0, "indications": ["胃潰瘍", "急性胃炎", "慢性胃炎"]},
+    {"names": ["テノホビルジソプロキシル", "テノホビル ジソプロキシル", "テノゼット"], "unit": "mg", "strengths": [300], "max_daily": 300, "psych": false, "old_limit": 0, "indications": ["B型慢性肝炎", "B型肝炎", "B型慢性肝疾患", "B型肝硬変"]},
+    {"names": ["ビランテロール・フルチカゾンフランカルボン酸エステル", "レルベア"], "unit": "吸入", "strengths": [100, 200], "max_daily": 1, "psych": false, "old_limit": 0, "indications": ["気管支喘息", "喘息", "慢性閉塞性肺疾患", "COPD"]},
+    {"names": ["グリチルリチン・グリシン・DL-メチオニン配合", "グリチロン配合", "グリチロン", "ネオファーゲンC配合"], "unit": "錠", "strengths": [], "max_daily": 9, "psych": false, "old_limit": 0, "indications": ["慢性肝疾患", "肝機能", "慢性肝炎", "湿疹", "皮膚炎", "ストロフルス", "円形脱毛症", "口内炎"]},
+    {"names": ["セフロキシム アキセチル", "セフロキシムアキセチル", "オラセフ"], "unit": "mg", "strengths": [250], "max_daily": 1500, "psych": false, "old_limit": 0, "indications": ["ざ瘡", "痤瘡", "にきび", "毛嚢炎", "毛包炎", "皮膚感染症", "リンパ管", "リンパ節炎", "膿皮症", "乳腺炎", "肛門周囲膿瘍", "咽頭炎", "喉頭炎", "扁桃炎", "気管支炎", "肺炎", "膀胱炎", "腎盂腎炎", "尿道炎", "中耳炎", "副鼻腔炎", "歯周組織炎", "歯冠周囲炎", "顎炎", "麦粒腫", "瞼板腺炎", "涙嚢炎"]},
+    {"names": ["グアンファシン", "インチュニブ"], "unit": "mg", "strengths": [1, 3], "max_daily": 6, "psych": false, "old_limit": 0, "indications": ["注意欠陥", "注意欠如", "多動", "ADHD", "AD/HD"]},
+    {"names": ["シロドシン", "ユリーフ"], "unit": "mg", "strengths": [2, 4], "max_daily": 8, "psych": false, "old_limit": 0, "indications": ["前立腺肥大", "排尿障害"]}
   ]
 }

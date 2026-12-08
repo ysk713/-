@@ -151,6 +151,10 @@
       if (doctor && norm(app.applicant_name) === norm(doctor) && (!rel || rel.includes("本人")))
         add(CHECK, "申込者", `申込者が発行医（${doctor}）本人で、療養者も本人です。`);
 
+      // 診断書の職員コードに続柄（「A12345（妻）」）があるのに、申込書の続柄が「本人」
+      if (app.present && dg.present && dg.code_relation && (!rel || rel.includes("本人")))
+        add(CHECK, "続柄", `申込書の続柄は「本人」ですが、診断書の職員コードに「（${dg.code_relation}）」と書かれています。療養者が職員本人か家族か（申込者氏名・職員番号が職員のものか）を確認してください。`);
+
       // 氏名の一致（別の人の書類が混ざっていないか）。療養者＝申込書の療養者（本人なら申込者）・診断書・指示書の患者
       const nm = [["申込書", app.patient_name || ((!app.patient_relation || app.patient_relation === "本人") ? app.applicant_name : "")],
         ["診断書", dg.present && dg.patient_name], ["指示書", ins.present && ins.patient_name]].filter(([, n]) => n);

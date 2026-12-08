@@ -231,6 +231,10 @@
     } else if (type === "診断書") {
       f["diag.issue_date"] = dateAfter(t, [/発行(?:年月)?日/, /診断(?:年月)?日/]) || lastDate;
       f["diag.staff_code"] = staffCode(t);
+      // 職員コードの後ろの続柄「A12345（妻）」。様式の説明書き「例：xxxx（妻）」は別の行なので、コードの行だけを見る
+      { const ct = clean(t), ci = ct.search(STAFF);
+        const rm = ci < 0 ? null : ct.slice(ci, ci + 60).split("\n")[0].match(/\d\s*[（(]\s*(配偶者|妻|夫|長男|長女|[次二三]男|[次二三]女|子|父|母)\s*[）)]/);
+        if (rm) f["diag.code_relation"] = rm[1]; }
       f["diag.patient_name"] = pageNames("診断書", t)[0];
       // 氏名欄と職員コード欄の取り違え：氏名欄に数字、職員コード欄に人名
       const nameLine = valueAfter(t, [/^[\s|.・]*氏\s*名\s*[:：]?/m], 40, DOCTOR), codeLine = valueAfter(t, [STAFF], 40);
