@@ -915,8 +915,8 @@ def check_template():
         problems.append("指示書の注意事項7が実際の印刷（薬品名の下に【後発品変更不可】）に合っていない")
     if any(wb[sh][f"B{r}"].font.sz > 10 for sh, rr in (("診断書", range(15, 25)), ("指示書", range(13, 23))) for r in rr):
         problems.append("診断書・指示書の薬品名の字が大きい（長い薬品名が印刷で切れる。10ポイント以下に）")
-    if not any(str(dv.sqref) == "B24:B33" and "ダブルクリック" in str(dv.promptTitle or "") for dv in ws.data_validations.dataValidation):
-        problems.append("薬品名の吹き出しに「直すときはダブルクリック」がない")
+    if not any(str(dv.sqref) == "B24:B33" and "数式バー" in str(dv.promptTitle or "") for dv in ws.data_validations.dataValidation):
+        problems.append("薬品名の吹き出しに「直すときは上の数式バーかF2で」がない")
     # 服用薬の表の例は6種類（降圧薬・糖尿病薬・頓服薬・睡眠薬・吸入薬・貼り薬）
     names = [str(ws[f"B{r}"].value or "") for r in range(24, 34)]
     if sum(n.startswith("例：") for n in names) != 6 or len(set(names[:6])) != 6:
