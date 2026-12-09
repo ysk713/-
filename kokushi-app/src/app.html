@@ -118,6 +118,8 @@ canvas#viz{width:100%;height:56px;display:block}
 .ly .sec{font-size:.68rem;font-weight:700;color:var(--muted);padding-top:.35em;letter-spacing:.04em}
 .ly .tx{font-size:1rem}
 .ly{cursor:pointer}
+.srcgo{font:inherit;background:none;border:0;padding:0 0 0 .5em;color:var(--accent);text-decoration:underline;cursor:pointer}
+.src a,.srclist a{color:var(--accent);text-decoration:underline;word-break:break-all}.srclist ul{margin:6px 0 10px;padding-left:1.2em;font-size:.85rem;line-height:1.6}
 .fsitem .num{opacity:.6;font-size:.85em}
 .fsitem.on{background:var(--accent-soft);border-color:var(--accent);font-weight:700}
 .ly.cur{background:var(--accent-soft)}
@@ -404,6 +406,7 @@ async function importPast(file){
 }
 function startPast(f,name,n,ordered){let l=PAST.filter(q=>pastUsable(q)&&f(q));if(!ordered)l=shuffle(l);if(n)l=l.slice(0,n);start(l,name)}
 
+document.addEventListener("click",e=>{if(!e.target.closest("[data-gosrc]"))return;const d=document.getElementById("srclist");if(d){d.open=true;d.scrollIntoView({behavior:"smooth",block:"start"})}});
 function render(){
   const el=$("#view");
   if(typeof updateMini==="function")updateMini();
@@ -427,6 +430,7 @@ function homeHTML(){
     </div>
     <p class="note">試験日は初期値です。厚生労働省の公式発表に合わせて変更してください。</p>
     <p class="note">このアプリは医師国家試験の学習用です。実際の診療や医学的な判断には使わないでください。問題・解説・歌詞の内容は、教科書や公式の資料で確認してください。</p>
+    ${srcListHTML()}
     <p class="note">クレジット：音声 VOICEVOX:あいえるたん（歌）、VOICEVOX:青山龍星（メッセージ）、VOICEVOX:ずんだもん、VOICEVOX:波音リツ（歌い方）（VOICEVOX を使用）／楽器の音 GeneralUser GS（S. Christian Collins）・tonejs-instruments（CC BY 3.0）・ドラム Virtuosity Drums（CC0）・ピアノ Salamander Grand Piano（Alexander Holm, CC BY 3.0）・エレピ jRhodes3d（Jeff Learman, CC BY）・弦・管・ハープ・マリンバ VSCO 2 Community Edition（CC0）・ウッドベース Karoryfer Meatbass（CC0）・そのほかの楽器 FluidR3 GM（Frank Wen、CC BY 3.0）／過去問 厚生労働省ホームページ（加工して作成）</p>
   </section>
   <section class="modes" aria-label="演習モード">
@@ -460,6 +464,18 @@ function pickHTML(){
 const corrOf=q=>Array.isArray(q.a)?q.a:[q.a];
 const isOk=(q,ans)=>q.num!=null?String(ans).replace(/\s/g,"")===String(q.num):(()=>{const c=corrOf(q);return ans.length===c.length&&c.every(x=>ans.includes(x))})();
 const MHLW_URL="https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp250428-01.html";
+/* 出典（App Store 審査 1.4.1：医学の情報には出典のリンクを付ける。2026-12-09） */
+const MHLW_Y={"120": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp260424-01.html", "119": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp250428-01.html", "118": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp240424-01.html", "117": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp230502-01.html", "116": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp220421-01.html", "115": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp210416-01.html", "114": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp200421-01.html", "113": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp190415-01.html", "112": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp180511-01.html", "111": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp170425-01.html", "110": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp160411-01.html", "109": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp150511-01.html", "108": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp140512-01.html", "107": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp130723-01.html", "106": "https://www.mhlw.go.jp/topics/2012/04/tp0420-01.html"};
+const srcA=(u,t)=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`;
+const pastSrc=(n,b,k)=>`<p class="note src">出典：${srcA(MHLW_Y[n]||MHLW_URL,`厚生労働省「第${n}回医師国家試験問題および正答について」`)}（${esc(b)}問題 ${+k}）</p>`;
+const Q_SRC={"1":{t:"MSDマニュアル プロフェッショナル版「成人における心肺蘇生（CPR）」",u:"https://www.msdmanuals.com/ja-jp/professional/21-救命医療/心停止と心肺蘇生-cpr/成人における心肺蘇生-cpr"},"2":{t:"厚生労働省「入院時意識障害がある場合のJCS」（DPC調査 記載要領）",u:"https://www.mhlw.go.jp/topics/2009/05/dl/tp0521-1a_0017.pdf"},"3":{t:"MSDマニュアル プロフェッショナル版「急性心筋梗塞」",u:"https://www.msdmanuals.com/ja-jp/professional/04-心血管疾患/冠動脈疾患/急性心筋梗塞"},"4":{t:"MSDマニュアル プロフェッショナル版「急性冠症候群の合併症」",u:"https://www.msdmanuals.com/ja-jp/professional/04-心血管疾患/冠動脈疾患/急性冠症候群の合併症"},"5":{t:"MSDマニュアル プロフェッショナル版「大動脈弁狭窄症」",u:"https://www.msdmanuals.com/ja-jp/professional/04-心血管疾患/弁膜症/大動脈弁狭窄症"},"6":{t:"MSDマニュアル プロフェッショナル版「気胸」",u:"https://www.msdmanuals.com/ja-jp/professional/05-肺疾患/縦隔および胸膜の疾患/気胸"},"7":{t:"MSDマニュアル プロフェッショナル版「慢性閉塞性肺疾患（COPD）」",u:"https://www.msdmanuals.com/ja-jp/professional/05-肺疾患/慢性閉塞性肺疾患および関連疾患/慢性閉塞性肺疾患-copd"},"8":{t:"MSDマニュアル プロフェッショナル版「サルコイドーシス」",u:"https://www.msdmanuals.com/ja-jp/professional/05-肺疾患/サルコイドーシス/サルコイドーシス"},"9":{t:"日本ヘリコバクター学会「ガイドラインQ&A」",u:"https://www.jshr.jp/medical/guideline/question.html"},"10":{t:"Cancer Research UK「What is Courvoisier syndrome?」",u:"https://www.cancerresearchuk.org/about-cancer/other-conditions/what-is-courvoisier-syndrome"},"11":{t:"MSDマニュアル プロフェッショナル版「潰瘍性大腸炎」",u:"https://www.msdmanuals.com/ja-jp/professional/01-消化管疾患/炎症性腸疾患-ibd/潰瘍性大腸炎"},"12":{t:"難病情報センター「一次性ネフローゼ症候群（指定難病222）」",u:"https://www.nanbyou.or.jp/entry/4517"},"13":{t:"MSDマニュアル プロフェッショナル版「高カリウム血症」",u:"https://www.msdmanuals.com/ja-jp/professional/10-内分泌疾患と代謝性疾患/電解質障害/高カリウム血症"},"14":{t:"MSDマニュアル プロフェッショナル版「甲状腺機能亢進症」",u:"https://www.msdmanuals.com/ja-jp/professional/10-内分泌疾患と代謝性疾患/甲状腺疾患/甲状腺機能亢進症"},"15":{t:"MSDマニュアル プロフェッショナル版「原発性アルドステロン症」",u:"https://www.msdmanuals.com/ja-jp/professional/10-内分泌疾患と代謝性疾患/副腎疾患/原発性アルドステロン症"},"16":{t:"MSDマニュアル プロフェッショナル版「糖尿病性ケトアシドーシス（DKA）」",u:"https://www.msdmanuals.com/ja-jp/professional/10-内分泌疾患と代謝性疾患/糖尿病と糖代謝異常症/糖尿病性ケトアシドーシス-dka"},"17":{t:"MSDマニュアル プロフェッショナル版「鉄欠乏性貧血」",u:"https://www.msdmanuals.com/ja-jp/professional/11-血液学および腫瘍学/赤血球産生低下による貧血/鉄欠乏性貧血"},"18":{t:"MSDマニュアル プロフェッショナル版「播種性血管内凝固症候群（DIC）」",u:"https://www.msdmanuals.com/ja-jp/professional/11-血液学および腫瘍学/凝固障害/播種性血管内凝固症候群-dic"},"19":{t:"MSDマニュアル プロフェッショナル版「パーキンソン病」",u:"https://www.msdmanuals.com/ja-jp/professional/07-神経疾患/運動障害疾患および小脳疾患/パーキンソン病"},"20":{t:"MSDマニュアル プロフェッショナル版「くも膜下出血（SAH）」",u:"https://www.msdmanuals.com/ja-jp/professional/07-神経疾患/脳卒中/くも膜下出血-sah"},"21":{t:"MSDマニュアル プロフェッショナル版「腰椎穿刺」",u:"https://www.msdmanuals.com/ja-jp/professional/07-神経疾患/神経系の検査および手技/腰椎穿刺"},"22":{t:"MSDマニュアル プロフェッショナル版「結核」",u:"https://www.msdmanuals.com/ja-jp/professional/13-感染性疾患/抗酸菌/結核"},"23":{t:"MSDマニュアル プロフェッショナル版「川崎病」",u:"https://www.msdmanuals.com/ja-jp/professional/19-小児科/小児におけるリウマチ性疾患/川崎病"},"24":{t:"MSDマニュアル プロフェッショナル版「肥厚性幽門狭窄症」",u:"https://www.msdmanuals.com/ja-jp/professional/19-小児科/新生児および乳児における消化管疾患/肥厚性幽門狭窄症"},"25":{t:"MSDマニュアル プロフェッショナル版「妊娠中の高血圧」",u:"https://www.msdmanuals.com/ja-jp/professional/18-婦人科および産科/妊娠中の合併疾患/妊娠中の高血圧"},"26":{t:"J UOEH 47巻1号（2025）「Recurrent Ectopic Pregnancy in the Ipsilateral Fallopian Tube Remnant After Salpingectomy」（J-STAGE）",u:"https://www.jstage.jst.go.jp/article/juoeh/47/1/47_15/_html/-char/en"},"27":{t:"MSDマニュアル プロフェッショナル版「統合失調症」",u:"https://www.msdmanuals.com/ja-jp/professional/08-精神疾患/統合失調症および関連症群/統合失調症"},"28":{t:"e-Gov法令検索「感染症の予防及び感染症の患者に対する医療に関する法律」第6条",u:"https://laws.e-gov.go.jp/law/410AC0000000114"},"29":{t:"e-Gov法令検索「医師法」第21条",u:"https://laws.e-gov.go.jp/law/323AC0000000201"},"30":{t:"日本医師会「患者の権利に関する世界医師会リスボン宣言」",u:"https://www.med.or.jp/doctor/international/wma/lisbon.html"}};
+const qSrc=q=>q.blk?pastSrc(String(q.id).slice(0,3),q.blk,q.n):Q_SRC[q.id]?`<p class="note src">出典：${srcA(Q_SRC[q.id].u,Q_SRC[q.id].t)}</p>`:"";
+function srcListHTML(){return `<details class="field fold srclist" id="srclist"><summary><span class="label">出典・参考文献</span><span class="cur">リンク</span><span class="hint"></span></summary>
+  <p class="note">過去問（問題文・選択肢・正答）と、歌詞のもとにした過去問の出典です。歌詞の各行の「▸解く」や、問題の画面の「出典」からも開けます。</p>
+  <ul>${Object.keys(MHLW_Y).sort((a,b)=>b-a).map(n=>`<li>${srcA(MHLW_Y[n],`厚生労働省「第${n}回医師国家試験問題および正答について」`)}</li>`).join("")}</ul>
+  <p class="note">練習問題の解説の出典です。</p>
+  <ul>${Q.map(q=>Q_SRC[q.id]?`<li>${esc(q.s)}：${esc(q.q.length>28?q.q.slice(0,28)+"…":q.q)}<br>${srcA(Q_SRC[q.id].u,Q_SRC[q.id].t)}</li>`:"").join("")}</ul>
+  <p class="note">このアプリは学習用です。診療や医学的な判断には使わず、上の資料や教科書で確認してください。このアプリは厚生労働省が作成したものではありません。</p></details>`}
 function quizHTML(){
   const s=session,q=s.list[s.i],ans=s.picked,done=ans!==null,corr=corrOf(q),need=q.num!=null?0:corr.length,sel=s.sel||[];
   const ok=done&&isOk(q,ans);
@@ -470,6 +486,7 @@ function quizHTML(){
     <div class="progress"><i style="width:${(s.i/s.list.length)*100}%"></i></div>
     ${q.case?`<p class="stem case">${esc(q.case)}</p>`:""}
     <p class="stem">${esc(q.q)}</p>
+    ${qSrc(q)}
     ${q.img?`<div class="alert" style="color:var(--warn);border-color:var(--warn);background:none">この問題は別冊の画像${q.bessatsu?`（No.${esc(q.bessatsu.join("・"))}）`:""}を見て解く問題です。厚生労働省の「${q.blk}問題 別冊」PDFで確認してください。</div>`:""}
     ${q.th?`<p class="note">表の列：${esc(q.th)}</p>`:""}
     ${q.num!=null?`<div class="row" style="justify-content:flex-start"><input type="text" id="numans" inputmode="numeric" ${done?"disabled":""} value="${done?esc(ans):""}" aria-label="答えの数値" style="width:8em"> <span>${esc(q.unit||"")}</span>${done?"":'<button class="btn" id="numgo">答える</button>'}</div>`:
@@ -2091,7 +2108,7 @@ function fsHTML(){
     ${s&&s.sub===FS.sub?`<div class="transport"><button class="btn ghost" id="fs-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="fs-play">${FA.paused?"▶ 再生":"⏸ 一時停止"}</button><button class="btn ghost" id="fs-fwd" aria-label="10秒進む">10秒 ⏩</button><span class="num" id="fs-time">${fmtT(FA.currentTime)} / ${fmtT(s.dur)}</span></div>
     <div class="toggles"><button class="opt" id="fs-blank" aria-pressed="${!!SG.blank}">穴埋め</button></div>
     <div class="lyrics ${SG.blank?"blank":""}" id="fs-ly">${s.lines.map((l,i)=>`<div class="ly${i===FS.line?" cur":""}" data-fsat="${l[0]}"><span class="tx">${lyHTML(l[1])}${l[2]&&(i===0||s.lines[i-1][2]!==l[2])?`<button class="srcq" data-q="${esc(l[2])}" aria-label="この過去問を解く">第${esc(l[2].slice(0,3))}回 ${esc(l[2].slice(3,4))}-${esc(l[2].slice(4))} ▸解く</button>`:""}</span></div>`).join("")}</div>
-    <p class="note">歌詞は過去問から自動で作り、曲は AI（ACE-Step）で作っています。歌い方が歌詞とずれるところがあります。</p>`:`<p class="note">曲を選ぶと流れます。1曲が終わると、同じ分野の次の曲が流れます。</p>`}
+    <p class="note">歌詞は過去問から自動で作り、曲は AI（ACE-Step）で作っています。歌い方が歌詞とずれるところがあります。<button class="srcgo" data-gosrc>出典・参考文献</button></p>`:`<p class="note">曲を選ぶと流れます。1曲が終わると、同じ分野の次の曲が流れます。<button class="srcgo" data-gosrc>出典・参考文献</button></p>`}
   </section>`}
 function bindFS(){const q=s=>document.querySelectorAll(s);
   q("[data-fssub]").forEach(b=>b.onclick=()=>{const k=b.dataset.fssub;if(LOCKED()&&!FREE_SUBJ.includes(k)){STORE.open=true;STORE.msg="";FOLD.subj=true;render();const el=document.getElementById("store");if(el)el.scrollIntoView({behavior:"smooth",block:"center"});return}FS.sub=k;render()});
@@ -2162,6 +2179,7 @@ function songHTML(){
   <section class="panel" aria-label="このアプリについて">
     <p class="note">このアプリは医師国家試験の学習用です。実際の診療や医学的な判断には使わないでください。歌詞の内容は、教科書や公式の資料で確認してください。歌詞の一部は過去問から自動で作っているため、言い回しがぎこちない行があります。</p>
     <p class="note">過去問の出典：厚生労働省ホームページ 各回「医師国家試験問題および正答について」（第106〜120回）を加工して作成（問題文・選択肢の文字起こしと正答の付記。別冊の画像は含まない）。このアプリは厚生労働省が作成したものではありません。</p>
+    ${srcListHTML()}
     <p class="note">クレジット：音声 VOICEVOX:あいえるたん（歌）、VOICEVOX:青山龍星（メッセージ）、VOICEVOX:ずんだもん、VOICEVOX:波音リツ（歌い方）（VOICEVOX を使用）／楽器の音 GeneralUser GS（S. Christian Collins）・tonejs-instruments（CC BY 3.0）・ドラム Virtuosity Drums（CC0）・ピアノ Salamander Grand Piano（Alexander Holm, CC BY 3.0）・エレピ jRhodes3d（Jeff Learman, CC BY）・弦・管・ハープ・マリンバ VSCO 2 Community Edition（CC0）・ウッドベース Karoryfer Meatbass（CC0）・そのほかの楽器 FluidR3 GM（Frank Wen、CC BY 3.0）</p>
   </section></div>`;
 }
@@ -2179,7 +2197,7 @@ function qmHTML(){const q=QM.q;if(!q)return `<div class="box"><p>${QM.src?"問�
     ${q.num!=null?`<div class="row" style="justify-content:flex-start"><input type="text" id="qm-num" inputmode="numeric" style="width:8em" ${QM.done?"disabled":""} value="${esc(QM.ans)}"> ${esc(q.unit||"")}</div>`:
       q.c.map((c,i)=>`<button class="ch ${QM.done?(corr.includes(i)?"ok":QM.sel.includes(i)?"ng":""):QM.sel.includes(i)?"sel":""}" data-ch="${i}" ${QM.done?"disabled":""}>${"abcdefghijk"[i]}　${esc(c)}</button>`).join("")}
     ${QM.done?`<p class="qm-res"><b style="color:var(${ok?"--ok":"--ng"})">${ok?"正解":"不正解"}</b>　正答：${q.num!=null?esc(q.num)+" "+esc(q.unit||""):corr.map(i=>"abcdefghijk"[i]).join("、")}</p>`:`<div class="row"><span class="note">${need>1?need+"つ選びます":""}</span><button class="btn" id="qm-go">答える</button></div>`}
-    <p class="note">出典：厚生労働省「医師国家試験問題および正答について」を加工して作成</p></div>`}
+    ${pastSrc(QM.src.slice(0,3),QM.src.slice(3,4),QM.src.slice(4))}</div>`}
 function qmRender(){let el=document.getElementById("qmodal");if(!QM.open){if(el)el.remove();return}
   if(!el){el=document.createElement("div");el.id="qmodal";el.className="qmodal";document.body.appendChild(el);el.addEventListener("click",e=>{if(e.target===el){QM.open=false;qmRender()}})}
   const ob=el.querySelector(".box"),st=ob&&ob.dataset.src===QM.src?ob.scrollTop:0;  // 選択肢・答えるを押しても、窓の中のスクロール位置を保つ
