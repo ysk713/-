@@ -9,6 +9,8 @@ from copy import copy
 from pathlib import Path
 import openpyxl
 from openpyxl.styles import Alignment, Protection
+from openpyxl.formatting.rule import Rule
+from openpyxl.worksheet.datavalidation import DataValidation
 
 DST = Path(__file__).resolve().parent / "shindansho-shijisho.xlsx"
 wb = openpyxl.load_workbook(DST)
@@ -38,7 +40,18 @@ for r in range(24, 34):
 for i, r in enumerate(range(24, 34), 1):
     old = iv[f"B{r}"].value
     assert old.startswith("=") and "入力!$DG" not in old
-    k = f'SUBSTITUTE(SUBSTITUTE(TRIM(SUBSTITUTE(INDEX(入力!$DG$24:$DG$33,{i})&"","　"," ")),"「",""),"」","")'
+    iv[f"DG{r}"] = f'=IF(LEFT(入力!DG{r}&"",2)="例：","",入力!DG{r}&"")'   # 「例：サワイ」は空欄あつかい
+    k = f'SUBSTITUTE(SUBSTITUTE(TRIM(SUBSTITUTE(DG{r},"　"," ")),"「",""),"」","")'
     iv[f"B{r}"] = f'=IF(OR({k}="",TRIM(({old[1:]})&"")=""),{old[1:]},({old[1:]})&"「"&{k}&"」")'
+# 2026-12-09 利用者の希望：吹き出し「製薬会社を指定する場合だけ記入」と、薄い字の記入例
+ws["DG24"] = "例：サワイ"
+for cf in ws.conditional_formatting:
+    if str(cf.sqref) == "E15":
+        ws.conditional_formatting.add("DG24:DG33", Rule(type="expression", dxf=copy(cf.rules[0].dxf), formula=['LEFT(DG24&"",2)="例："']))
+        break
+dv = DataValidation(type="custom", formula1="TRUE", allow_blank=True, showErrorMessage=False, showInputMessage=True,
+                    promptTitle="会社名（空欄可）", prompt="製薬会社を指定する場合だけ記入（例：サワイ）")
+dv.add("DG24:DG33")
+ws.add_data_validation(dv)
 wb.save(DST)
 print("会社名の列を作りました。続けて tools_build.py を実行してください")

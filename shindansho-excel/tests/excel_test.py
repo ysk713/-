@@ -647,6 +647,9 @@ def regression_cases():
             **drug(25, "ノルエチステロン・エチニルエストラジオール錠（ルナベル配合錠LD・ULD／フリウェル配合錠LD・ULD）", "LD", "就寝前", 1, "錠", "", 63), "DG25": "「あすか」", "I25": "✓",
             **drug(26, "ノルバスク錠", "5mg", "朝食後", 1, "錠", "", 30), "DG28": "トーワ"},
          "expect": {"診断書!B15": "アムロジピン錠「サワイ」", "診断書!B16": "ノルエチステロン・エチニルエストラジオール錠「あすか」", "指示書!B14": "会社変更不可", "指示書!B14": "!「「", "診断書!B18": "="}},
+        {"title": "会社名の列に書いても、薬品名の候補さがし（▼の一覧・②の候補）は会社名なしの名前で行う（「アムロジピン」＋アスカで候補が出る）", "input": {**base,
+            "B24": "アムロジピン", "D24": "朝食後", "E24": 1, "H24": 30, "DG24": "アスカ"},
+         "expect": {"入力!BE24": "アムロジピン → アムロジピン", "入力!AY24": "=アムロジピン", "診断書!B15": "アムロジピン「アスカ」"}},
         {"title": "低用量ピル：フリウェル配合錠LD・ULDとルナベル配合錠ULDも候補にあり、含有量は「配合」と自動で出る（変な名前の候補「ULD錠」「フリウェル錠」は無い）", "input": {**base,
             "B24": "フリウェル配合錠LD（ノルエチステロン・エチニルエストラジオール錠）", "D24": "就寝前", "E24": 1, "H24": 63,
             "B25": "フリウェル配合錠ULD（ノルエチステロン・エチニルエストラジオール錠）", "D25": "就寝前", "E25": 1, "H25": 63,
@@ -931,7 +934,7 @@ def check_template():
         problems.append("薬品名の吹き出しに「直すときは上の数式バーかF2で」がない")
     if any((wb["診断書"].row_dimensions[r].height or 0) < 46 for r in range(15, 25)) or any((wb["指示書"].row_dimensions[r].height or 0) < 48 for r in range(13, 23)):
         problems.append("診断書・指示書の薬品名の行が低い（3行の薬品名が入らない）")
-    if ws["DG22"].value is None or "会社名" not in str(ws["DG22"].value) or ws.column_dimensions["DG"].hidden or any(ws[f"DG{r}"].protection.locked for r in range(24, 34)) or "入力!$DG$24:$DG$33" not in str(wb["入力値"]["B24"].value):
+    if ws["DG22"].value is None or "会社名" not in str(ws["DG22"].value) or ws.column_dimensions["DG"].hidden or any(ws[f"DG{r}"].protection.locked for r in range(24, 34)) or "DG24" not in str(wb["入力値"]["B24"].value) or "入力!DG24" not in str(wb["入力値"]["DG24"].value) or "入力値!DH24" not in str(ws["AY24"].value) or not any("DG24" in str(d.sqref) and "製薬会社" in str(d.prompt or "") for d in ws.data_validations.dataValidation):
         problems.append("服用薬の表に会社名の列（DG、空欄可）がない・入力できない、または薬品名につながっていない")
     # 服用薬の表の例は6種類（降圧薬・糖尿病薬・頓服薬・睡眠薬・吸入薬・貼り薬）
     names = [str(ws[f"B{r}"].value or "") for r in range(24, 34)]
