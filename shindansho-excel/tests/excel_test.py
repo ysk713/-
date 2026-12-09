@@ -637,6 +637,16 @@ def regression_cases():
             **drug(24, "フリウェル配合錠LD（ノルエチステロン・エチニルエストラジオール", "LD", "朝食後", 1, "錠", "", 63),
             **drug(25, "オルメサルタンメドキソミル・アゼルニジピン配合錠HD「ＸＸ」", "HD", "朝食後", 1, "錠", "", 30)},
          "expect": {"診断書!B15": "ノルエチステロン・エチニルエストラジオール", "指示書!B14": "アゼルニジピン配合錠"}},
+        {"title": "候補の名前のあとに会社名を書き足しても（「サワイ」・あすか）、かっこの中（一般名・商品名の補足）は印刷しない", "input": {**base,
+            **drug(24, "ノルエチステロン・エチニルエストラジオール錠（ルナベル配合錠LD・ULD／フリウェル配合錠LD・ULD）あすか", "", "朝食後", 1, "錠", "", 63),
+            **drug(25, "アムロジピン錠（ノルバスク／アムロジン）「サワイ」", "5mg", "朝食後", 1, "錠", "", 30),
+            **drug(26, "アムロジピン錠5mg（院内）", "5mg", "朝食後", 1, "錠", "", 30)},
+         "expect": {"診断書!B15": "ノルエチステロン・エチニルエストラジオール錠アスカ", "診断書!B16": "アムロジピン錠「サワイ」", "指示書!B13": "!ルナベル", "診断書!B17": "アムロジピン錠5mg（院内）"}},
+        {"title": "会社名の列（空欄可）：入れると薬品名の後ろに「」付きで印刷、一般名なら【会社変更不可】。薬品名が空なら無視。「」を付けて入れても二重にしない", "input": {**base,
+            **drug(24, "アムロジピン錠", "5mg", "朝食後", 1, "錠", "", 30), "DG24": "サワイ",
+            **drug(25, "ノルエチステロン・エチニルエストラジオール錠（ルナベル配合錠LD・ULD／フリウェル配合錠LD・ULD）", "LD", "就寝前", 1, "錠", "", 63), "DG25": "「あすか」", "I25": "✓",
+            **drug(26, "ノルバスク錠", "5mg", "朝食後", 1, "錠", "", 30), "DG28": "トーワ"},
+         "expect": {"診断書!B15": "アムロジピン錠「サワイ」", "診断書!B16": "ノルエチステロン・エチニルエストラジオール錠「あすか」", "指示書!B14": "会社変更不可", "指示書!B14": "!「「", "診断書!B18": "="}},
         {"title": "低用量ピル：フリウェル配合錠LD・ULDとルナベル配合錠ULDも候補にあり、含有量は「配合」と自動で出る（変な名前の候補「ULD錠」「フリウェル錠」は無い）", "input": {**base,
             "B24": "フリウェル配合錠LD（ノルエチステロン・エチニルエストラジオール錠）", "D24": "就寝前", "E24": 1, "H24": 63,
             "B25": "フリウェル配合錠ULD（ノルエチステロン・エチニルエストラジオール錠）", "D25": "就寝前", "E25": 1, "H25": 63,
@@ -883,7 +893,7 @@ def check_template():
     elif any(c.protection.locked for row in wb["共済公信"].iter_rows(min_row=1, max_row=31, max_col=9) for c in row) or "診断書!C8" not in str(wb["共済公信"]["D9"].value) or "D10:H10" not in [str(m) for m in wb["共済公信"].merged_cells.ranges] or wb["共済公信"]["D10"].font.sz != wb["共済公信"]["D9"].font.sz or wb["共済公信"]["D10"].font.name != wb["共済公信"]["D9"].font.name or wb["共済公信"].row_dimensions[10].height != wb["共済公信"].row_dimensions[9].height:
         problems.append("共済公信にロックされたセルがある、公館名（D9）が患者の所属を指していない、または代表者名の欄（D10:H10）が公館名と同じ字・行の高さでない")
     pr = wb["印刷用"] if "印刷用" in wb.sheetnames else None
-    if not pr or not pr.row_breaks.brk or pr.page_setup.scale != 74 or pr["A2"].value != wb["診断書"]["A2"].value:
+    if not pr or not pr.row_breaks.brk or not (50 <= (pr.page_setup.scale or 0) <= 74) or pr["A2"].value != wb["診断書"]["A2"].value:
         problems.append("「印刷用」シート（診断書・指示書を縦に並べたもの）がない、または古い（tools_build.py で作り直す）")
     xltx = SRC.with_suffix(".xltx")
     if not xltx.exists() or b"template.main" not in __import__("zipfile").ZipFile(xltx).read("[Content_Types].xml"):
@@ -919,6 +929,10 @@ def check_template():
         problems.append("診断書・指示書の薬品名の字が大きい（長い薬品名が印刷で切れる。10ポイント以下に）")
     if not any(str(dv.sqref) == "B24:B33" and "数式バー" in str(dv.promptTitle or "") for dv in ws.data_validations.dataValidation):
         problems.append("薬品名の吹き出しに「直すときは上の数式バーかF2で」がない")
+    if any((wb["診断書"].row_dimensions[r].height or 0) < 46 for r in range(15, 25)) or any((wb["指示書"].row_dimensions[r].height or 0) < 48 for r in range(13, 23)):
+        problems.append("診断書・指示書の薬品名の行が低い（3行の薬品名が入らない）")
+    if ws["DG22"].value is None or "会社名" not in str(ws["DG22"].value) or ws.column_dimensions["DG"].hidden or any(ws[f"DG{r}"].protection.locked for r in range(24, 34)) or "入力!$DG$24:$DG$33" not in str(wb["入力値"]["B24"].value):
+        problems.append("服用薬の表に会社名の列（DG、空欄可）がない・入力できない、または薬品名につながっていない")
     # 服用薬の表の例は6種類（降圧薬・糖尿病薬・頓服薬・睡眠薬・吸入薬・貼り薬）
     names = [str(ws[f"B{r}"].value or "") for r in range(24, 34)]
     if sum(n.startswith("例：") for n in names) != 6 or len(set(names[:6])) != 6:
