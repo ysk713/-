@@ -3278,6 +3278,31 @@ def t_daily_fix_1207(app):
     app.tab("dashboard")
 
 
+@test("12-08・12-09 の日替わりチェックの指摘：気分変調症・痤瘡・腰下肢痛の分類、原因の書かれていないけいれんは症状・徴候、目的のカードの見出しが1024でそろう、報告なしの知らせから全世界に広げる")
+def t_daily_fix_1209(app):
+    want = {"気分変調症": "精神", "気分変調性障害": "精神", "気分循環症": "精神", "尋常性痤瘡": "皮膚", "痤瘡": "皮膚", "面皰": "皮膚", "尋常性ざ瘡": "皮膚",
+            "腰下肢痛": "筋骨格", "腰殿部痛": "筋骨格", "下肢痛": "筋骨格", "慢性腰痛": "筋骨格", "痙攣発作": "症状", "けいれん": "症状", "こむら返り": "症状", "熱性けいれん": "症状",
+            "てんかん": "神経", "てんかん発作": "神経", "眼瞼痙攣": "神経", "顔面けいれん": "神経", "ジストニア": "神経"}
+    got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, classify(n)]))", list(want))
+    eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+    # 1024×768：ほかの目的のカードの見出しが1行に収まる（高さがそろう）
+    app.page.set_viewport_size({"width": 1024, "height": 768}); app.tab("dashboard"); app.tab("report")
+    hs = app.js("(() => { document.querySelectorAll('details.purmore').forEach((d) => (d.open = true)); return [...document.querySelectorAll('.purcard .purt')].map((e) => [e.textContent, Math.round(e.getBoundingClientRect().height)]); })()")
+    lines = {h for _, h in hs}
+    ok(len(hs) >= 10 and len(lines) == 1, f"目的のカードの見出しの高さがそろわない: {hs}")
+    app.page.set_viewport_size({"width": 1366, "height": 768})
+    # 報告のない範囲 → 「全世界に広げる」で全世界に戻り、知らせが消える
+    r = app.js("""async () => { const keep = loadPrefs(); const busy = new Set(casesOf(null).map((c) => c.post)); const P0 = [...new Set(Object.values(state.reports).map((x) => x.post))].find((p) => !busy.has(p));
+      savePref('reportPosts', [P0]); savePref('reportRegions', []); goPage('report'); await new Promise((r) => setTimeout(r, 300));
+      document.querySelectorAll('[data-rsec]').forEach((c) => (c.checked = ['evac', 'hogo'].includes(c.dataset.rsec))); document.querySelector('[data-rsec="evac"]').dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 50));
+      const b = document.querySelector('#mkWorld'), had = !!b; if (b) b.click(); await new Promise((r) => setTimeout(r, 50));
+      const out = [had, document.querySelector('#mkWhat').textContent, document.querySelector('#mkNone').hidden || !document.querySelector('#mkWorld'), loadPrefs().reportPosts];
+      savePref('reportPosts', keep.reportPosts); savePref('reportRegions', keep.reportRegions); return out; }""")
+    ok(r[0] and "全世界" in r[1] and r[2] and not r[3], f"全世界に広げる: {r}")   # 全世界にも報告がなければ知らせは残るが、ボタンは消える
+    app.tab("dashboard")
+
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")
