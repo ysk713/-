@@ -8898,14 +8898,14 @@ const REPORT_PURPOSES = [
   { k: "trend", t: "📈 時系列の傾向を知る", d: "月ごとの推移・増減の傾向・前年同月との比較・いつもより多い病名・感染症の推移（期間は1年以上にします）", secs: ["overview", "visits", "diseases", "stats"], stats: ["trend", "yoy", "excess", "infect", "heatdis", "change"], minSpan: 12 },
   { k: "infect", t: "🦠 感染症の流行を監視する", d: "世界地図・いつもより多い病名・主な感染症の推移・病名×月・前年同月", secs: ["overview", "map", "diseases", "stats"], stats: ["excess", "infect", "watch", "spread", "heatdis", "yoy"] },
   { k: "region", t: "🌏 地域を比べる", d: "地図・受診者数と疾病分類の地域別・ばらつき・構成比・疾病分類×地域", secs: ["map", "visits", "diseases", "stats"], stats: ["desc", "box", "share", "heatcat"] },
-  { k: "workload", t: "🏥 業務量・体制を見る（配置の検討）", d: "公館別の受診者数（医務官1人あたり）・ばらつき・増えた減った公館・巡回健診と異動・提出状況", secs: ["visits", "stats", "junkai", "submit"], stats: ["posts", "desc", "box", "change"] },
+  { k: "workload", t: "🏥 業務量・体制", d: "公館別の受診者数（医務官1人あたり）・ばらつき・増えた減った公館・巡回健診と異動・提出状況", secs: ["visits", "stats", "junkai", "submit"], stats: ["posts", "desc", "box", "change"] },
   { k: "hogo", t: "🚑 緊急移送・邦人対応", d: "全体概況・緊急移送の症例（館員・邦人）・邦人援護の事例", secs: ["overview", "evac", "hogo"], stats: [] },
   { k: "quality", t: "📮 月報の提出・記載状況", d: "提出率・未提出の公館・記載の足りない月報", secs: ["submit"], stats: [] },
   { k: "epi", t: "🧫 疫学・公衆衛生", d: "注目する疾患群の推移・感染症の地理的な広がり・いつもより多い病名・前年同月・受診率（在籍人数を入れたとき）", secs: ["overview", "map", "diseases", "stats"], stats: ["watch", "spread", "excess", "infect", "yoy", "rate", "heatdis"], minSpan: 12 },
-  { k: "occ", t: "👷 産業保健（職員の健康管理）", d: "職員の受診・生活習慣病・こころの不調（地域別のみ）・外傷・健診と予防接種・受診率", secs: ["overview", "visits", "stats"], stats: ["occ", "rate", "watch", "zcat", "trend"] },
+  { k: "occ", t: "👷 産業保健", d: "職員の受診・生活習慣病・こころの不調（地域別のみ）・外傷・健診と予防接種・受診率", secs: ["overview", "visits", "stats"], stats: ["occ", "rate", "watch", "zcat", "trend"] },
   { k: "special", t: "🩺 専門科の視点（内訳）", d: "皮膚・外傷・感染症・呼吸器・こころの内訳、予防接種・健診の内訳", secs: ["diseases", "stats"], stats: ["subcat", "zcat"] },
   { k: "stats", t: "📊 統計を詳しく", d: "統計分析のすべての項目と、保存した検定・推定の結果", secs: ["stats"], stats: null },
-  { k: "ai", t: "🤖 AI分析の結果をまとめる", d: "全体概況と、保存したAIの回答", secs: ["overview", "ai"], stats: [] },
+  { k: "ai", t: "🤖 AI分析のまとめ", d: "全体概況と、保存したAIの回答", secs: ["overview", "ai"], stats: [] },
 ];
 function pageReport() {
   if (needData()) return;
@@ -9011,7 +9011,10 @@ function pageReport() {
     const inR = inReportScope(regs, rposts), mmList = spanMonths(m, span), ch = [...document.querySelectorAll("[data-rsec]")].filter((c) => c.checked).map((c) => c.dataset.rsec);
     const none = [["evac", "緊急移送"], ["hogo", "邦人援護"]].filter(([k]) => ch.includes(k) && !mmList.some((mm) => casesOf(mm, k).some((c) => inR(c.post)))).map(([, t]) => t);
     el.hidden = !none.length;
-    el.textContent = none.length ? `この範囲には${none.join("・")}の報告がありません（その章は入りません）` : "";
+    // 地域・国を絞っているときは、全世界に広げるボタンも出す（押し直しを1回で済ませる）
+    el.innerHTML = none.length ? `この範囲には${none.join("・")}の報告がありません（その章は入りません）${regs.length || rposts.length ? ` <button class="linklike" id="mkWorld">全世界に広げる</button>` : ""}` : "";
+    const wb = $("#mkWorld");
+    if (wb) wb.onclick = () => { regs = []; rposts = []; savePref("reportRegions", regs); savePref("reportPosts", rposts); periodChanged(); };
   };
   main.addEventListener("change", (e) => { if (e.target.matches && e.target.matches("[data-rsec], [data-rpur]")) setTimeout(mkNoneNote, 0); });
   main.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-rpur], #secAll, #secNone")) setTimeout(mkNoneNote, 0); });
