@@ -531,3 +531,10 @@ body.map-folded .layout { grid-template-columns: 1fr; grid-template-rows: auto; 
 .tap-news-head { font-weight: 700; font-size: calc(13px * var(--fs)); color: var(--accent); }
 .tap-news a { font-weight: 600; font-size: calc(15px * var(--fs)); line-height: 1.45; }
 #panel > .panel-head { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 8px); }
+
+/* よく使う空港（自分で登録） */
+.chip.fav-air { display: inline-flex; align-items: center; gap: 6px; }
+.chip.fav-air .linkish { color: inherit; }
+.chip.fav-air.on { border-color: var(--accent); }
+.chip.fav-air .fav-del { color: var(--muted); padding: 0 2px; font-size: 1.1em; line-height: 1; }
+.chip.fav-air .fav-del:hover { color: var(--accent); }

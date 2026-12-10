@@ -62,6 +62,8 @@
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Used only to find which country you are in, so you can get outbreak alerts for it. Your location is not saved or sent anywhere. / 通知を受け取る国（今いる国）を調べるためだけに使います。位置は保存も送信もしません。</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Used only to find which country you are in, so you can get outbreak alerts for it. Your location is not saved or sent anywhere. / 通知を受け取る国（今いる国）を調べるためだけに使います。位置は保存も送信もしません。</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>CFBundleLocalizations</key>

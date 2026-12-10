@@ -1293,11 +1293,44 @@ function showAirPanel() {
     list,
     el("div", { class: "air-form" }, box("air-from", L("出発", "From"), air.from), box("air-to", L("到着", "To"), air.to), dateRow()),
     route ? result : el("p", { class: "muted" }, air.from ? L("次に到着の空港を選んでください。", "Now pick the arrival airport.") : L("まず出発の空港を選んでください。", "Pick the departure airport first.")),
-    el("h3", {}, L("よく使う出発地", "Popular departures")),
+    favAirportBlock(),
+    el("h3", {}, L("日本の主な出発地", "Popular departures from Japan")),
     el("div", { class: "chips" }, ["NRT", "HND", "KIX", "NGO", "FUK", "CTS", "OKA"].map((c) => air.byIata.get(c)).filter(Boolean)
       .map((a) => el("button", { type: "button", class: "chip", onclick: () => { air.from = a; air.to = null; updateAirHash(); } }, `${a.iata} ${airportName(a)}`))),
     el("p", { class: "muted small" }, L("空港のデータ: OurAirports（パブリックドメイン）。", "Airport data: OurAirports (public domain).")),
   );
+}
+
+// よく使う空港（利用者が自分で登録する。端末の中だけに保存）
+const FAV_AIR_KEY = "whm-fav-airports", FAV_AIR_MAX = 12;
+function favAirports() {
+  try { const v = JSON.parse(stored(FAV_AIR_KEY) || "[]"); return Array.isArray(v) ? v.filter((c) => air.byIata.has(c)) : []; } catch { return []; }
+}
+function setFavAirports(codes) { store(FAV_AIR_KEY, codes.length ? JSON.stringify(codes) : null); showAirPanel(); }
+
+function favAirportBlock() {
+  const favs = favAirports();
+  // 選んでいる空港のうち、まだ登録していないものに「登録」ボタンを出す
+  const addable = [air.from, air.to].filter((a, i, arr) => a && arr.indexOf(a) === i && !favs.includes(a.iata));
+  const full = favs.length >= FAV_AIR_MAX;
+  return el("div", { class: "air-favs" },
+    el("h3", {}, L("⭐ よく使う空港", "⭐ My airports")),
+    favs.length
+      ? el("div", { class: "chips" }, favs.map((c) => {
+          const a = air.byIata.get(c);
+          return el("span", { class: "chip fav-air" + (a === air.from || a === air.to ? " on" : "") },
+            el("button", { type: "button", class: "linkish", title: L("押すと出発（または到着）に入ります", "Tap to use as departure (or arrival)"),
+              onclick: () => pickAirport(a) }, `${a.iata} ${airportName(a)}`),
+            el("button", { type: "button", class: "linkish fav-del", "aria-label": L(`${airportName(a)}を登録から外す`, `Remove ${airportName(a)}`),
+              onclick: () => setFavAirports(favAirports().filter((x) => x !== c)) }, "×"));
+        }))
+      : el("p", { class: "muted small" }, L("よく使う空港を登録しておくと、ここから押すだけで選べます。出発か到着に空港を選ぶと、登録のボタンが出ます。",
+          "Save the airports you use often and pick them here with one tap. Choose an airport above to see the save button.")),
+    addable.length ? el("div", { class: "tour-controls" }, addable.map((a) =>
+      el("button", { type: "button", class: "chip quiet", disabled: full ? "" : null,
+        onclick: () => setFavAirports([...favAirports(), a.iata].slice(0, FAV_AIR_MAX)) },
+        L(`☆ ${a.iata} ${airportName(a)}を登録`, `☆ Save ${a.iata} ${airportName(a)}`)))) : null,
+    full ? el("p", { class: "muted small" }, L(`登録は${FAV_AIR_MAX}か所までです。× で外してから登録してください。`, `Up to ${FAV_AIR_MAX} airports. Remove one with × first.`)) : null);
 }
 
 /* ---------- 画面の広さの調整（地図とニュースフィードの境目・動画の大きさ） ---------- */
@@ -2649,11 +2682,13 @@ function tourOverlay() {
   }
   // 地図の上でも、前の国・一時停止・次の国へ進めるボタン（スマホではパネルが地図の下にあるため）
   const ctl = (label, aria, fn, cls = "") => el("button", { type: "button", class: "to-btn " + cls, "aria-label": aria, onclick: (ev) => { ev.stopPropagation(); fn(); } }, label);
+  // 国内ツアーと登録した場所のツアーは町（州）から町へ回るので「国」と言わない
+  const unit = tour.domestic || tour.kind === "mine" ? "場所" : "国";
   const controls = stop.end ? null : el("div", { class: "to-controls" }, ...[
-    tour.i > 1 ? ctl("◀", L("前の国へ", "Previous stop"), () => flyTo(tour.i - 1)) : null,
+    tour.i > 1 ? ctl("◀", L(`前の${unit}へ`, "Previous stop"), () => flyTo(tour.i - 1)) : null,
     ctl(tour.paused ? "▶" : "⏸", tour.paused ? L("再開", "Resume") : L("一時停止", "Pause"), () => togglePause()),
-    ctl(stop.home ? L("最初の国へ ▶", "First stop ▶") : tour.i + 1 >= tour.stops.length - 1 ? L("ゴールへ ▶", "Finish ▶") : L("次の国へ ▶", "Next stop ▶"),
-      L("次の国へ", "Next stop"), () => flyTo(tour.i + 1), "next"),
+    ctl(stop.home ? L(`最初の${unit}へ ▶`, "First stop ▶") : tour.i + 1 >= tour.stops.length - 1 ? L("ゴールへ ▶", "Finish ▶") : L(`次の${unit}へ ▶`, "Next stop ▶"),
+      L(`次の${unit}へ`, "Next stop"), () => flyTo(tour.i + 1), "next"),
   ].filter(Boolean));
   if (stop.home || stop.end || !stop.fresh?.length) {
     box.replaceChildren(...[el("div", { class: "to-head" }, stop.end ? L("ツアーはここまでです", "End of the tour") : stop.home ? tourIntro()[0] : stopName(stop)), controls].filter(Boolean));
