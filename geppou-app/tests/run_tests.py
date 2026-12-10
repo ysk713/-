@@ -3303,6 +3303,21 @@ def t_daily_fix_1209(app):
     app.tab("dashboard")
 
 
+@test("12-10 の日替わりチェックの指摘：中黒・空白の書き方の違いを読み直す、「〜ブロック」の処置は Z（心臓のブロックは循環器）、生活習慣・環境の要因・皮下腫瘤・新しい精神科の病名・シンスプリント・熱帯性潰瘍")
+def t_daily_fix_1210(app):
+    want = {"飲酒習慣": "Z", "PM2.5ばく露": "Z", "大気汚染": "Z", "感染症対策": "Z", "喫煙者": "Z",
+            "硬膜外ブロック": "Z", "仙骨ブロック": "Z", "腰神経叢ブロック": "Z", "トリガーポイント": "Z", "房室ブロック": "循環器", "右脚ブロック": "循環器",
+            "皮下腫瘤": "症状", "乳房腫瘤": "腎尿路", "脂肪腫": "新生物", "適応反応症": "精神", "ネット依存": "精神", "不登校": "精神", "適応障害": "精神",
+            "ド・ケルバン病": "筋骨格", "ド ケルバン病": "筋骨格", "シンスプリント": "筋骨格", "熱帯性潰瘍": "皮膚", "悪性腫瘍": "新生物"}
+    got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, classify(n)]))", list(want))
+    eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+    # Python（icd.py）も同じ
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")

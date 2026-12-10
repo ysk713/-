@@ -159,9 +159,20 @@ function classify(name, hint) {
   const ck = name + "\u0000" + (hint || "");
   const hit = CLASS_CACHE.get(ck);
   if (hit) return hit;
-  const res = classifyRaw(name, hint);
+  let res = classifyRaw(name, hint);
+  if (res === OTHER) res = classifyLoose(name, hint);
   CLASS_CACHE.set(ck, res);
   return res;
+}
+// 分類できなかった病名の言い直し（icd.py の _classify_loose と同じ）：
+// 中黒・空白を取って読み直す（「ド・ケルバン病」→「ドケルバン病」）。名前が「ブロック」で終わる処置（硬膜外ブロック など）は Z
+// （房室ブロック・脚ブロックなどの心臓の伝導障害は辞書で循環器に入るので、ここには来ない）
+const BLOCK_HEART_RE = /房室|脚|洞房|心|伝導/;
+function classifyLoose(name, hint) {
+  const n2 = String(name || "").replace(/[・･\s　]/g, "");
+  if (n2 && n2 !== name) { const r = classifyRaw(n2, hint); if (r !== OTHER) return r; }
+  if (/ブロック$/.test(n2) && !BLOCK_HEART_RE.test(n2)) return Z;
+  return OTHER;
 }
 // ワクチン・予防接種は、病名の語（「A型肝炎ワクチン」の「A型肝炎」など）より先に Z・「予防接種」にする（曝露後の予防は除く）
 const VACCINE_RE = /ワクチン|予防接種|接種|トキソイド/, EXPOSURE_RE = /曝露|暴露|咬/;

@@ -173,7 +173,7 @@ def _pre_classify(name: str):
     return None
 
 
-def classify(name: str) -> str:
+def _classify_one(name: str) -> str:
     if name in OVERRIDES:
         return OVERRIDES[name]
     pre = _pre_classify(name)
@@ -198,6 +198,27 @@ def classify(name: str) -> str:
             if len(kw) > length and (kw in name or (kw.isascii() and kw.islower() and kw in low)):
                 best, length = cat, len(kw)
     return best
+
+
+_BLOCK_HEART_RE = _re.compile(r'房室|脚|洞房|心|伝導')
+
+
+def _classify_loose(name: str) -> str:
+    """分類できなかった病名の言い直し（app.js の classifyLoose と同じ）：中黒・空白を取って読み直す。
+    名前が「ブロック」で終わる処置（硬膜外ブロック など）は Z（心臓の伝導障害は辞書で循環器に入る）"""
+    n2 = _re.sub(r'[・･\s　]', '', name or '')
+    if n2 and n2 != name:
+        r = _classify_one(n2)
+        if r != OTHER:
+            return r
+    if n2.endswith('ブロック') and not _BLOCK_HEART_RE.search(n2):
+        return Z_CATEGORY
+    return OTHER
+
+
+def classify(name: str) -> str:
+    r = _classify_one(name)
+    return _classify_loose(name) if r == OTHER else r
 
 
 CATEGORIES = [c for c, _ in CLASSIFICATION_RULES] + [OTHER]
@@ -446,6 +467,14 @@ EXTRA_KEYWORDS['皮膚及び皮下組織の疾患'] += ['痤瘡', '尋常性痤�
 EXTRA_KEYWORDS['筋骨格系及び結合組織の疾患'] += ['腰下肢痛', '腰殿部痛', '腰臀部痛', '下肢痛', '上肢痛', '四肢痛']
 EXTRA_KEYWORDS['症状・徴候等（他に分類されないもの）'] += ['けいれん', '痙攣', '痙攣発作', 'けいれん発作', 'ひきつけ', 'こむら返り', '筋けいれん']
 EXTRA_KEYWORDS['神経系の疾患'] += ['てんかん発作', '顔面けいれん', '顔面痙攣', '片側顔面痙攣', '眼瞼けいれん', 'ジストニア', '書痙', '痙縮']
+
+# ---- 12-10 の日替わりチェックの指摘：生活習慣・環境の要因、麻酔の処置、皮下腫瘤、新しい精神科の病名、シンスプリント、熱帯性潰瘍
+EXTRA_KEYWORDS['健康状態に影響を及ぼす要因及び保健サービスの利用（Z）'] += ['飲酒習慣', '多量飲酒', '過量飲酒', 'PM2.5', '大気汚染', '環境ばく露', '環境曝露', '感染症対策', 'トリガーポイント', '硬膜外ブロック']
+EXTRA_KEYWORDS['症状・徴候等（他に分類されないもの）'] += ['皮下腫瘤', '腫瘤', 'しこり', '頸部腫瘤', '頚部腫瘤', '腋窩腫瘤']
+EXTRA_KEYWORDS['腎尿路生殖器系の疾患'] += ['乳房腫瘤', '乳腺腫瘤', '乳房のしこり']
+EXTRA_KEYWORDS['精神及び行動の障害'] += ['適応反応症', 'ネット依存', 'スマホ依存', 'ゲーム障害', 'ゲーム依存', '不登校']
+EXTRA_KEYWORDS['筋骨格系及び結合組織の疾患'] += ['シンスプリント', '脛骨過労性骨膜炎']
+EXTRA_KEYWORDS['皮膚及び皮下組織の疾患'] += ['熱帯性潰瘍', '皮膚潰瘍', '下腿潰瘍']
 
 for _cat, _kws in EXTRA_KEYWORDS.items():
     _rule = next((r for r in CLASSIFICATION_RULES if r[0] == _cat), None)
