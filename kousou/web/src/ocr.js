@@ -215,6 +215,10 @@
       else if (/申込者\s*氏\s*名[\s|｜:：]*$/m.test(t) && /申込者\s*氏\s*名[\s|｜:：]*\n[\s|｜\[「]*(ふりがな|ふりかな|療養者|氏\s*名)/.test(t)) f["app.applicant_blank"] = true;   // 「申込者氏名」の欄が空（すぐ次の行が「ふりがな」）
       if (looksName(pn)) f["app.patient_name"] = pn;
       f["app.staff_code"] = staffCode(t);
+      // 申込日の年が今年・去年でないのに、はっきり「2028年」のように読めたとき（日付は今年に直して読むが、記入ミスかもしれないので知らせる）。
+      // 「2926年」のような離れた数字はOCRの読み違いとして知らせない
+      { const ym = clean(t).match(/申込日付?[\s|:：]*(20\d{2})\s*年\s*\d{1,2}\s*月/), now = new Date().getFullYear();
+        if (ym && +ym[1] !== now && +ym[1] !== now - 1 && Math.abs(+ym[1] - now) <= 3) f["app.apply_year_read"] = ym[1]; }
       f["app.mission_name"] = missionName(t);
       let mc = codeByMission(missionCode(t), missionName(t));
       if (!mc && missionName(t) && VOCAB.posts.length) {   // コードが読めず、公館名が読めた：公館名からコードを引く（公館名はコードから自動入力される欄）

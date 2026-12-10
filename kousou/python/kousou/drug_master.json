@@ -81,6 +81,10 @@
     {"names": ["グリチルリチン・グリシン・DL-メチオニン配合", "グリチロン配合", "グリチロン", "ネオファーゲンC配合"], "unit": "錠", "strengths": [], "max_daily": 9, "psych": false, "old_limit": 0, "indications": ["慢性肝疾患", "肝機能", "慢性肝炎", "湿疹", "皮膚炎", "ストロフルス", "円形脱毛症", "口内炎"]},
     {"names": ["セフロキシム アキセチル", "セフロキシムアキセチル", "オラセフ"], "unit": "mg", "strengths": [250], "max_daily": 1500, "psych": false, "old_limit": 0, "indications": ["ざ瘡", "痤瘡", "にきび", "毛嚢炎", "毛包炎", "皮膚感染症", "リンパ管", "リンパ節炎", "膿皮症", "乳腺炎", "肛門周囲膿瘍", "咽頭炎", "喉頭炎", "扁桃炎", "気管支炎", "肺炎", "膀胱炎", "腎盂腎炎", "尿道炎", "中耳炎", "副鼻腔炎", "歯周組織炎", "歯冠周囲炎", "顎炎", "麦粒腫", "瞼板腺炎", "涙嚢炎"]},
     {"names": ["グアンファシン", "インチュニブ"], "unit": "mg", "strengths": [1, 3], "max_daily": 6, "psych": false, "old_limit": 0, "indications": ["注意欠陥", "注意欠如", "多動", "ADHD", "AD/HD"]},
-    {"names": ["シロドシン", "ユリーフ"], "unit": "mg", "strengths": [2, 4], "max_daily": 8, "psych": false, "old_limit": 0, "indications": ["前立腺肥大", "排尿障害"]}
+    {"names": ["シロドシン", "ユリーフ"], "unit": "mg", "strengths": [2, 4], "max_daily": 8, "psych": false, "old_limit": 0, "indications": ["前立腺肥大", "排尿障害"]},
+    {"names": ["ロサルタン・ヒドロクロロチアジド", "プレミネント配合", "プレミネント", "ロサルヒド配合"], "unit": "錠", "strengths": [], "max_daily": 1, "psych": false, "old_limit": 0, "indications": ["高血圧"]},
+    {"names": ["プラスグレル", "エフィエント"], "unit": "mg", "strengths": [2.5, 3.75, 5, 20], "max_daily": 3.75, "psych": false, "old_limit": 0, "indications": ["狭心症", "心筋梗塞", "急性冠症候群", "冠動脈", "ステント", "PCI", "経皮的冠動脈形成", "脳梗塞", "虚血性脳血管"]},
+    {"names": ["サラゾスルファピリジン", "サラゾピリン"], "unit": "mg", "strengths": [500], "max_daily": 8000, "psych": false, "old_limit": 0, "indications": ["潰瘍性大腸炎", "限局性腸炎", "クローン病", "非特異性大腸炎"]},
+    {"names": ["ポラプレジンク", "プロマックD", "プロマック"], "unit": "mg", "strengths": [75], "max_daily": 150, "psych": false, "old_limit": 0, "indications": ["胃潰瘍"]}
   ]
 }

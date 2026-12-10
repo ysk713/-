@@ -272,3 +272,11 @@ console.log("12/1b ok");
   assert.strictEqual(O.extract("指示書", t)["inst.cycles"], "4");
   assert.strictEqual(O.extract("指示書", t.replace("4サイクル分処方", ""))["inst.cycles"], undefined);
 }
+
+// 申込日の年：はっきり「2028年」と読めたら知らせる。離れた数字（2926年）はOCRの読み違いとして知らせない
+{
+  const y = new Date().getFullYear(), t = y2 => `個人用医薬品購送申込書\n申込日付${y2}年12月1日\n公館コード 612A 所属公館名 在カクウ大使館\n職員番号 12345 申込者氏名 架空 一郎`;
+  assert.strictEqual(O.extract("申込書", t(y + 2))["app.apply_year_read"], String(y + 2));
+  assert.strictEqual(O.extract("申込書", t(y))["app.apply_year_read"], undefined);
+  assert.strictEqual(O.extract("申込書", t(2926))["app.apply_year_read"], undefined);
+}

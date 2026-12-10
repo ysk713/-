@@ -115,3 +115,15 @@ console.log("12/1 rules ok");
   c.extraction.instruction.cycles = "4";
   has(c, CHECK, "28日周期");
 }
+
+// ARBの重複（単剤＋配合剤）
+{
+  const c = kase("重郎", "1", "在架空国大使館", "2026-11-27", "2026-11-26", "高血圧症", [drug("ブロプレス錠4mg", 4, "mg", 1, 100), drug("プレミネント配合錠LD", null, "", 1, 100), drug("アムロジピン錠5mg", 5, "mg", 1, 100)]);
+  has(c, CHECK, "同効薬の重複");
+  hasNot(kase("単郎", "1", "在架空国大使館", "2026-11-27", "2026-11-26", "高血圧症", [drug("テルミサルタン錠40mg", 40, "mg", 1, 100), drug("アムロジピン錠5mg", 5, "mg", 1, 100)]), f => f.item === "同効薬の重複", "ARB1剤＋Ca拮抗薬は出ない");
+}
+// 申込日の年が「2028年」と読めた
+{
+  const c = kase("年郎", "1", "在架空国大使館", "2026-12-01", "2026-11-30", "高血圧症", [drug("アムロジピン錠5mg", 5, "mg", 1, 100)], { app: { apply_year_read: "2028" } });
+  assert.ok(rv.review(c).some(f => f.item === "①日付" && /2028年/.test(f.msg || f.message || JSON.stringify(f))), "年の読み替えの知らせが無い");
+}

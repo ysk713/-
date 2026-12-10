@@ -89,6 +89,8 @@
 
       // ① 日付
       const unread = v => `「${v}」を日付として読めません（例：2026/10/20、R8.10.20）`;
+      if (app.present && app.apply_year_read && ad && ad.slice(0, 4) !== String(app.apply_year_read))
+        add(CHECK, "①日付", `申込日の年が「${app.apply_year_read}年」と読めます（${ad.slice(0, 4)}年として扱っています）。年の書き間違いでないか原本で確認してください。`);
       if (app.present && !ad) add(CHECK, "①日付", app.apply_date ? `申込日${unread(app.apply_date)}。` : "申込日が未入力です。");
       // 申込日の年月だけOCRで読めたとき：発行日の月より前なら、テンプレートの初期値が残っている可能性
       if (app.present && !ad && app.apply_month) {
@@ -182,6 +184,18 @@
       const drugs = x.drugs || [];
       if (!drugs.length && (dg.present || ins.present)) add(CHECK, "薬剤", "処方薬剤が未入力です。");
       drugs.forEach((d, i) => this.drug(i + 1, d, c, ad, dd, idt, ins, dg, add));
+
+      // 同効薬の重複：ARB（〜サルタン。配合剤を含む）が2剤以上
+      {
+        const ARB_COMBO = /プレミネント|ロサルヒド|ユニシア|カムシア|レザルタス|ザクラス|ジルムロ|ミカムロ|テラムロ|ミコンビ|テルチア|ミカトリオ|エックスフォージ|アムバロ|コディオ|バルヒディオ|アテディオ|アイミクス|イルアミクス|エカード|カデチア|エンレスト/;
+        const arbs = drugs.map(d => {
+          const m = this.m.find(d.corrected_name, d.name_as_written, d.generic_name);
+          const all = [d.corrected_name, d.name_as_written, d.generic_name, ...(m ? m.names : [])].filter(Boolean).join("／");
+          return (/サルタン/.test(all) || ARB_COMBO.test(all)) ? (d.name_as_written || d.corrected_name) : null;
+        }).filter(Boolean);
+        if (new Set(arbs.map(norm)).size >= 2)
+          add(CHECK, "同効薬の重複", `ARB（アンジオテンシンⅡ受容体拮抗薬）を含む薬が${arbs.length}剤あります（${arbs.join("・")}）。同じ系統の重複なので、医師の意図を確認してください。`);
+      }
       // 同じ薬が複数の行（指示書が2枚など）に分かれているとき、日数の合計で連続投与の上限を見る（例：ヤーズフレックス84日＋56日＝140日＞120日）
       const byDrug = new Map();
       drugs.forEach(d => { const m = this.m.find(d.corrected_name, d.name_as_written, d.generic_name); if (m && m.max_days && num(d.days)) byDrug.set(m, (byDrug.get(m) || 0) + num(d.days)); });
