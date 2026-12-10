@@ -116,8 +116,25 @@ def new_yomi(sub, l):
 def lyrics_for(lines, rap=True):
     """前奏・間奏を短くするため（2026-12-07 利用者の希望）、[Intro] や区切りを付けず、全部の行を1つの歌の区切りにまとめる"""
     out = ["[Verse - rap]" if rap else "[Verse]"]
-    out += [l["yomi"] for l in lines]
+    out += [sing_text(l["yomi"]) for l in lines]
     return "\n".join(out)
+
+
+H2K = str.maketrans({chr(c): chr(c + 0x60) for c in range(0x3041, 0x3097)})
+K2H = str.maketrans({chr(c + 0x60): chr(c) for c in range(0x3041, 0x3097)})
+
+
+def sing_text(y):
+    """ACE に渡す歌詞。助詞の「は」は読みで「わ」にしてあるので、残る「は」は語の中の「は」（肺炎・背部など）。
+    ひらがなの「は」だと ACE が「わ」と歌うことがあるので、カタカナの「ハ」で渡す（2026-12-09）"""
+    # 「ください」は ACE が「くさい」と「だ」を飛ばすので、「くだ さい」と区切って渡す（2026-12-09）
+    y = y.replace("ください", "くだ さい").replace("は", "ハ")
+    # 「ふぁ」「てぃ」など小さい ぁぃぅぇぉ の入った外来語は、ひらがなだと「ふあ」と分けて歌うので、その語をカタカナで渡す（2026-12-09 セファゾリン）
+    y = " ".join(w.translate(H2K) if re.search(r"[ぁぃぅぇぉ]", w) else w for w in y.split(" "))
+    # 5音以下の短い行（「ぽりお」など答えだけの行）は、頭の音を飛ばしやすいので、全部カタカナで渡す（2026-12-09）
+    if len(re.sub(r"[\sゃゅょぁぃぅぇぉャュョァィゥェォ]", "", y)) <= 5:
+        y = y.translate(H2K)
+    return y
 
 
 def parse_lrc(lrc):
@@ -130,7 +147,22 @@ def parse_lrc(lrc):
 
 
 def norm(s):
-    return re.sub(r"[\s、。「」]", "", s)
+    return re.sub(r"[\s、。「」]", "", s).translate(K2H)
+
+
+def cram(lines, marks):
+    """歌い飛ばしの目安：歌い出しの間隔に対して字数が多すぎる行（1秒8音超え）の、超えた分の合計。0なら詰め込みなし。歌い出しが取れないときは大きな値"""
+    if not marks or sum(m is not None for m in marks) < len(lines) * .7:
+        return 99.0
+    sc = 0.0
+    for i, l in enumerate(lines):
+        nx = next((marks[j] for j in range(i + 1, len(marks)) if marks[j] is not None), None)
+        if marks[i] is None or nx is None:
+            continue
+        n = len(re.sub(r"[\s／【】、。・]", "", l["yomi"] or l["text"]))
+        if n >= 6:
+            sc += max(0.0, n / max(nx - marks[i], .2) - 8)
+    return sc
 
 
 def marks_for(lines, lrc):
@@ -224,30 +256,52 @@ def main():
             print("✗", sub, "歌詞なし", flush=True); continue
         ly = lyrics_for(lines, rap)
         # 曲の長さ：1行の歌はおよそ3.6秒。長さに余裕があると、前奏・間奏・後奏が長くなるので、ほぼ歌の分だけにする
-        dur = round(len(lines) * float(os.environ.get("LINE_SEC", "3.6")) + float(os.environ.get("PAD_SEC", "6")))
+        # ただし字数の多い歌詞は詰め込まれて歌い飛ばされるので、1秒あたり5.2音に収まる長さは取る（2026-12-09）
+        mora = sum(len(re.sub(r"[\s／【】、。・]", "", l["yomi"] or l["text"])) for l in lines)
+        dur = round(max(len(lines) * float(os.environ.get("LINE_SEC", "3.6")), mora / 5.2) + float(os.environ.get("PAD_SEC", "6")))
+        # 1つの処理で何十曲も作ると Mac の GPU メモリが少しずつ埋まって作れなくなるので、1曲ごとに片づける（2026-12-10）
+        try:
+            import gc, torch
+            gc.collect(); torch.mps.empty_cache()
+        except Exception:
+            pass
         t1 = time.time()
-        params = GenerationParams(task_type="text2music", caption=cap, lyrics=ly, vocal_language="ja",
-                                  bpm=BPM, keyscale="A major", duration=dur, thinking=True, use_cot_caption=False,
-                                  use_cot_language=False, shift=3.0)
-        cfg = GenerationConfig(batch_size=1, audio_format="mp3")
-        try:
-            r = generate_music(dit, llm, params, cfg, save_dir=os.path.join(OUT, "tmp"))
-        except Exception as e:
-            print("✗", key, e, flush=True); continue
-        if not r.success:
-            print("✗", key, r.error, flush=True); continue
-        a, x, lrc = r.audios[0], r.extra_outputs, ""
-        try:
-            ts = dit.get_lyric_timestamp(pred_latent=x["pred_latents"][0:1], encoder_hidden_states=x["encoder_hidden_states"][0:1],
-                                         encoder_attention_mask=x["encoder_attention_mask"][0:1], context_latents=x["context_latents"][0:1],
-                                         lyric_token_ids=x["lyric_token_idss"][0:1], total_duration_seconds=float(dur),
-                                         vocal_language="ja", inference_steps=8, seed=42)
-            lrc = ts.get("lrc_text", "") if ts.get("success") else ""
-        except Exception as e:
-            print("  LRC 失敗:", e, flush=True)
+        best = None
+        for tr in range(int(os.environ.get("TRIES", "4"))):
+            params = GenerationParams(task_type="text2music", caption=cap, lyrics=ly, vocal_language="ja",
+                                      bpm=BPM, keyscale="A major", duration=dur, thinking=True, use_cot_caption=False,
+                                      use_cot_language=False, shift=3.0)
+            cfg = GenerationConfig(batch_size=1, audio_format="mp3")
+            try:
+                r = generate_music(dit, llm, params, cfg, save_dir=os.path.join(OUT, "tmp"))
+            except Exception as e:
+                print("✗", key, e, flush=True); continue
+            if not r.success:
+                print("✗", key, r.error, flush=True); continue
+            a, x, lrc = r.audios[0], r.extra_outputs, ""
+            try:
+                ts = dit.get_lyric_timestamp(pred_latent=x["pred_latents"][0:1], encoder_hidden_states=x["encoder_hidden_states"][0:1],
+                                             encoder_attention_mask=x["encoder_attention_mask"][0:1], context_latents=x["context_latents"][0:1],
+                                             lyric_token_ids=x["lyric_token_idss"][0:1], total_duration_seconds=float(dur),
+                                             vocal_language="ja", inference_steps=8, seed=42)
+                lrc = ts.get("lrc_text", "") if ts.get("success") else ""
+            except Exception as e:
+                print("  LRC 失敗:", e, flush=True)
+            mk = marks_for([l["yomi"] for l in lines], lrc) if lrc else []
+            sc = cram(lines, mk)
+            print(f"  {key} {tr + 1} 回目  詰め込み {sc:.1f}", flush=True)
+            if best is None or sc < best[0]:
+                if best: os.remove(best[1]["path"])
+                best = (sc, a, lrc, mk)
+            else:
+                os.remove(a["path"])
+            if sc == 0:
+                break
+        if best is None:
+            continue
+        _, a, lrc, marks = best
         fid = "k" + hashlib.sha1(key.encode()).hexdigest()[:10]
         os.replace(a["path"], os.path.join(OUT, fid + ".mp3"))
-        marks = marks_for([l["yomi"] for l in lines], lrc) if lrc else []
         meta[key] = {"sub": sub, "take": take, "genre": genre, "file": fid + ".mp3", "bpm": BPM, "dur": dur, "voice": voice, "lines": lines, "marks": marks, "lrc": lrc}
         json.dump(meta, open(mp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         with open(os.path.join(OUT, fid + ".txt"), "w", encoding="utf-8") as f:
