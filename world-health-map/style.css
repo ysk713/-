@@ -538,3 +538,8 @@ body.map-folded .layout { grid-template-columns: 1fr; grid-template-rows: auto; 
 .chip.fav-air.on { border-color: var(--accent); }
 .chip.fav-air .fav-del { color: var(--muted); padding: 0 2px; font-size: 1.1em; line-height: 1; }
 .chip.fav-air .fav-del:hover { color: var(--accent); }
+
+/* 空気の質：都市ごとの点 */
+.aqi-city { stroke: rgba(255, 255, 255, 0.85); stroke-width: 0.8; cursor: pointer; }
+.aqi-city.home { stroke: #1d2a33; stroke-width: 1.2; }
+.aqi-city:hover { stroke: #1d2a33; stroke-width: 2; }

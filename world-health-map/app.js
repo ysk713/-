@@ -606,6 +606,7 @@ function render() {
   graticule.attr("d", path);
   paths.attr("d", path);
   if (tour) drawTour();
+  placeAqiCities();
   drawMissions();
   drawMyPlaces();
   if (air.layer) {
@@ -835,14 +836,20 @@ function drawMap(world) {
 
 // 色の段階は記事数の分位で決める（データ量に合わせて自動調整）。病気の表示中は別の色で塗る
 function recolor() {
-  if (state.mode === "air") { paths.attr("fill", "var(--land-empty)"); return; }
+  if (state.mode === "air") { paths.attr("fill", "var(--land-empty)").attr("fill-opacity", null); drawAqiCities(); return; }
   if (state.aqiMode) {
-    paths.attr("fill", (f) => { const v = aqiOf(countryOf(f)); return v ? aqiLevel(v.aqi).color : "var(--land-empty)"; });
-    $("#legend-title").textContent = L("首都の空気の質（米国AQI）", "Air quality in the capital (US AQI)");
+    const med = aqiMedians();
+    paths.attr("fill", (f) => { const c = countryOf(f); const v = med?.get(c?.a2) ?? aqiOf(c)?.aqi; return v != null ? aqiLevel(v).color : "var(--land-empty)"; })
+      .attr("fill-opacity", med ? 0.55 : null);
+    drawAqiCities();
+    $("#legend-title").textContent = med ? L("主な都市の空気の質（米国AQI）", "Air quality in major cities (US AQI)")
+      : L("首都の空気の質（米国AQI）", "Air quality in the capital (US AQI)");
     $("#legend-scale").replaceChildren(...AQI_LEVELS.map((l) => el("span", { style: `background:${l.color}`, title: L(l.ja, l.en) })));
     legendEnds(L("良い", "Good"), L("危険", "Hazardous"));
     return;
   }
+  paths.attr("fill-opacity", null);
+  drawAqiCities();
   legendEnds(L("少", "Fewer"), L("多", "More"));
   const scale = state.disease ? DZ : HEAT;
   const counts = state.countries.map(countOf).filter((n) => n > 0).sort(d3.ascending);
@@ -1717,6 +1724,52 @@ const AQI_LEVELS = [
 const AQI_API = "https://air-quality-api.open-meteo.com/v1/air-quality";
 const aqiLevel = (v) => AQI_LEVELS.find((l) => v <= l.max);
 const aqiOf = (c) => (c && state.aqiData?.countries?.[c.a2]) || null;
+
+/* 都市ごとの空気の質（毎朝の data/news/aqi.json の cities）。地図に色の点で描き、国はその国の都市の中央値で薄く塗る */
+const aqiCities = () => {
+  const d = state.aqiData;
+  if (!d?.cities?.length) return null;
+  return (d._cities ??= d.cities.map(([a2, lat, lon, aqi, pm25, en, ja, home]) => ({ a2, aqi, pm25, en, ja: ja || en, home: !!home, center: [lon, lat] })));
+};
+function aqiMedians() {
+  const list = aqiCities();
+  if (!list) return null;
+  const d = state.aqiData;
+  return (d._medians ??= new Map(d3.rollups(list, (v) => d3.median(v, (x) => x.aqi), (x) => x.a2)));
+}
+let aqiLayer = null;
+function drawAqiCities() {
+  const list = state.aqiMode && state.mode !== "air" ? aqiCities() : null;
+  if (!list) { aqiLayer?.attr("display", "none"); return; }
+  if (!aqiLayer) {
+    aqiLayer = svg.insert("g", ".mission-layer").attr("class", "aqi-layer");
+    if (!svg.select(".mission-layer").node()) aqiLayer.raise();
+  }
+  aqiLayer.attr("display", null);
+  aqiLayer.selectAll("circle").data(list, (c) => c.a2 + c.en).join((enter) => enter.append("circle")
+    .on("pointerenter", (ev, c) => {
+      const tip = $("#tooltip");
+      tip.replaceChildren(el("strong", {}, L(c.ja, c.en)), " ", aqiBadge(c.aqi),
+        el("div", { class: "muted" }, [cname(state.byA2.get(c.a2)), c.pm25 != null ? `PM2.5 ${c.pm25} µg/m³` : ""].filter(Boolean).join(" · ")));
+      const box = svg.node().parentNode.getBoundingClientRect();
+      tip.style.left = Math.min(ev.clientX - box.left + 14, box.width - 200) + "px";
+      tip.style.top = ev.clientY - box.top + 14 + "px";
+      tip.hidden = false;
+    })
+    .on("pointerleave", () => { $("#tooltip").hidden = true; })
+    .on("click", (ev, c) => { ev.stopPropagation(); $("#tooltip").hidden = true; location.hash = c.a2; }))
+    .attr("class", (c) => "aqi-city" + (c.home ? " home" : ""))
+    .attr("fill", (c) => aqiLevel(c.aqi).color);
+  placeAqiCities();
+}
+function placeAqiCities() {
+  if (!aqiLayer || aqiLayer.attr("display") === "none") return;
+  const r = Math.max(2.2, Math.min(7, 2.2 * Math.sqrt(zoomK)));
+  aqiLayer.selectAll("circle")
+    .attr("r", (c) => (c.home ? r * 1.25 : r))
+    .attr("display", (c) => (onFront(c.center, 0.02) ? null : "none"))
+    .attr("transform", (c) => { const [x, y] = projection(c.center); return `translate(${x},${y})`; });
+}
 // 毎朝の首都の値（data/news/aqi.json）。まだないとき・読めないときは、各国の玄関口の空港の位置で、その場で取る
 const ensureAqi = async () => (state.aqiData ??= (await loadJSON("data/news/aqi.json").catch(() => null)) || (await liveCapitalAqi()));
 async function liveCapitalAqi() {
@@ -1803,10 +1856,18 @@ function showAqiOverview() {
   const item = ({ c, v }) => el("li", {},
     el("button", { onclick: () => { location.hash = c.a2; } }, cname(c)),
     el("span", { class: "aqi-rank-val" }, aqiBadge(v.aqi), v.city ? el("span", { class: "muted" }, " " + L(v.city_ja || v.city, v.city)) : null));
+  const cities = aqiCities();
+  const cityRows = cities ? [...cities].sort((a, b) => b.aqi - a.aqi) : null;
+  const cityItem = (x) => el("li", {},
+    el("button", { onclick: () => { location.hash = x.a2; } }, L(x.ja, x.en)),
+    el("span", { class: "aqi-rank-val" }, aqiBadge(x.aqi), el("span", { class: "muted" }, " " + cname(state.byA2.get(x.a2)))));
+  const med = aqiMedians();
+  const medRows = med ? [...med].map(([a2, v]) => ({ c: state.byA2.get(a2), v })).filter((x) => x.c).sort((a, b) => b.v - a.v) : [];
   panel.replaceChildren(
     el("div", { class: "panel-head" },
       el("div", {}, el("h2", {}, L("🌫 空気の質（AQI）", "🌫 Air quality (AQI)")),
         el("div", { class: "muted" }, d?.live ? L(`各国の首都付近のいまの値・${fmtDateTime(d.generated_at)} に取得`, `Near each capital · fetched ${fmtDateTime(d.generated_at)}`)
+          : d?.cities ? L(`主な都市の値・${fmtDateTime(d.generated_at)} 時点（毎朝更新）`, `Major cities · as of ${fmtDateTime(d.generated_at)} (updated daily)`)
           : d ? L(`各国の首都の値・${fmtDateTime(d.generated_at)} 時点（毎朝更新）`, `Capital cities · as of ${fmtDateTime(d.generated_at)} (updated daily)`)
           : L("データがまだありません（次の毎朝の収集から）", "No data yet (from the next daily update)"))),
       el("button", { class: "close", "aria-label": L("閉じる", "Close"), onclick: () => { location.hash = ""; } }, "×")),
@@ -1814,10 +1875,23 @@ function showAqiOverview() {
     el("ul", { class: "aqi-legend" }, AQI_LEVELS.map((l, i) => el("li", {},
       el("span", { class: "aqi-badge", style: `background:${l.color};color:${l.ink}` }, `${i ? AQI_LEVELS[i - 1].max + 1 : 0}${l.max === Infinity ? "+" : "–" + l.max}`),
       el("span", {}, el("b", {}, L(l.ja, l.en)), L(`：${l.note[0]}`, `: ${l.note[1]}`))))),
-    rows.length ? el("h3", {}, L("空気の悪い首都", "Worst air (capitals)")) : null,
-    rows.length ? el("ol", { class: "rank" }, rows.slice(0, 15).map(item)) : null,
-    rows.length ? el("h3", {}, L("空気のきれいな首都", "Cleanest air (capitals)")) : null,
-    rows.length ? el("ol", { class: "rank" }, rows.slice(-10).reverse().map(item)) : null,
+    ...(cityRows ? [
+      el("p", { class: "muted" }, L(`地図の点は主な都市 ${cityRows.length.toLocaleString()} か所の値です（日本・米国・中国などは都道府県・州・省ごと）。点にマウスを重ねると都市名と値が出ます。国の色は、その国の都市の中央値です。`,
+        `Dots show ${cityRows.length.toLocaleString()} major cities (by prefecture, state or province in Japan, the US, China and others). Hover a dot for its value. Countries are shaded by the median of their cities.`)),
+      el("h3", {}, L("空気の悪い都市", "Worst air (cities)")),
+      el("ol", { class: "rank" }, cityRows.slice(0, 15).map(cityItem)),
+      el("h3", {}, L("空気の悪い国（都市の中央値）", "Worst air (countries, median of cities)")),
+      el("ol", { class: "rank" }, medRows.slice(0, 10).map(({ c, v }) => el("li", {},
+        el("button", { onclick: () => { location.hash = c.a2; } }, cname(c)), el("span", { class: "aqi-rank-val" }, aqiBadge(v))))),
+      el("h3", {}, L("空気のきれいな国（都市の中央値）", "Cleanest air (countries, median of cities)")),
+      el("ol", { class: "rank" }, medRows.slice(-10).reverse().map(({ c, v }) => el("li", {},
+        el("button", { onclick: () => { location.hash = c.a2; } }, cname(c)), el("span", { class: "aqi-rank-val" }, aqiBadge(v))))),
+    ] : [
+      rows.length ? el("h3", {}, L("空気の悪い首都", "Worst air (capitals)")) : null,
+      rows.length ? el("ol", { class: "rank" }, rows.slice(0, 15).map(item)) : null,
+      rows.length ? el("h3", {}, L("空気のきれいな首都", "Cleanest air (capitals)")) : null,
+      rows.length ? el("ol", { class: "rank" }, rows.slice(-10).reverse().map(item)) : null,
+    ]),
     el("p", { class: "muted small" }, L("米国 EPA の AQI（PM2.5・PM10・オゾンなどから計算）。データ: Open-Meteo Air Quality API（Copernicus CAMS の予測値、CC BY 4.0）。観測所の実測値とは違うことがあります。",
       "US EPA AQI (from PM2.5, PM10, ozone, etc.). Data: Open-Meteo Air Quality API (Copernicus CAMS forecast, CC BY 4.0); may differ from station measurements.")),
     disclaimer());
