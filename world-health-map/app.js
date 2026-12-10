@@ -2907,15 +2907,20 @@ async function takeNotificationTap() {
 function initNotificationTap() {
   const r = alertRunner();
   if (!r) return;
-  // アプリが裏にあるときにタップした場合（部品が知らせてくれる）と、閉じていたアプリを開いた場合（起動時に確かめる）
-  try { r.addListener?.("backgroundRunnerNotificationReceived", () => takeNotificationTap()); } catch { /* 古い部品 */ }
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) takeNotificationTap(); });
-  takeNotificationTap();
+  // タップの記録が少し遅れて書かれることがあるので、少し間をおいてもう一度見る
+  const soon = () => { takeNotificationTap(); setTimeout(takeNotificationTap, 800); setTimeout(takeNotificationTap, 2500); };
+  // アプリを開いているとき・裏にあるときにタップした場合（iPhone 側の SceneDelegate.swift が直接呼ぶ。部品の知らせも受ける）と、
+  // 閉じていたアプリを開いた場合（起動時に確かめる）
+  window.whmNotificationTap = soon;
+  try { r.addListener?.("backgroundRunnerNotificationReceived", soon); } catch { /* 古い部品 */ }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) soon(); });
+  soon();
 }
 function tapNewsBox(a2) {
+  // 画面は空気の質などが届くたびに描き直されるので、別の国を開くまで出し続ける
   const t = state.tapNews;
-  if (t?.a2 !== a2) return null;
-  state.tapNews = null;
+  if (!t) return null;
+  if (t.a2 !== a2) { state.tapNews = null; return null; }
   const a = el("a", { href: safeUrl(t.link), target: "_blank", rel: "noopener noreferrer" });
   setHeadline(a, t);
   return el("div", { class: "tap-news" },
@@ -3263,7 +3268,11 @@ async function showCountry(a2) {
   ].filter(Boolean));   // replaceChildren は null を「null」という文字にするので除く
   panel.scrollTop = 0;
   // 国名から見えるように、画面の先頭（国名）までスクロールする
-  if (tapBox) requestAnimationFrame(() => panel.firstElementChild?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  // 先頭へ動かすのは、通知から開いた最初の1回だけ
+  if (tapBox && !state.tapNews.scrolled) {
+    state.tapNews.scrolled = true;
+    requestAnimationFrame(() => panel.firstElementChild?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  }
 
   let data = { news: [], videos: [] };
   try { data = await countryData(a2); } catch { /* 未収集 */ }
@@ -3322,6 +3331,7 @@ async function showCountry(a2) {
 }
 
 function showOverview() {
+  state.tapNews = null;   // 国の画面を閉じたら「通知のニュース」も終わり
   const panel = $("#panel");
   const idx = state.index;
   const inRegion = (c) => state.region === "all" || c.region === state.region;

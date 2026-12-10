@@ -1,6 +1,7 @@
 import UIKit
 import Capacitor
 import UserNotifications
+import WebKit
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
@@ -29,6 +30,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 class MainViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
+        NotificationTap.shared.webView = webView
         NotificationTap.shared.install()
     }
 }
@@ -39,6 +41,8 @@ class MainViewController: CAPBridgeViewController {
 final class NotificationTap: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationTap()
     private weak var next: UNUserNotificationCenterDelegate?
+    // 画面（アプリを開いているときにタップされたら、すぐ画面に知らせる）
+    weak var webView: WKWebView?
 
     func install() {
         let center = UNUserNotificationCenter.current()
@@ -55,6 +59,11 @@ final class NotificationTap: NSObject, UNUserNotificationCenterDelegate {
            let data = try? JSONSerialization.data(withJSONObject: extra),
            let json = String(data: data, encoding: .utf8) {
             UserDefaults.standard.set(json, forKey: "alert-tapped")
+            // アプリが開いている・裏にあるときは、画面に直接「タップされた」と知らせる（app.js の whmNotificationTap）。
+            // 閉じていたときは画面がまだないので、画面が起動時に "alert-tapped" を見に行く
+            DispatchQueue.main.async { [weak self] in
+                self?.webView?.evaluateJavaScript("window.whmNotificationTap && window.whmNotificationTap()", completionHandler: nil)
+            }
         }
         if let next = next, next.responds(to: #selector(UNUserNotificationCenterDelegate.userNotificationCenter(_:didReceive:withCompletionHandler:))) {
             next.userNotificationCenter?(center, didReceive: response, withCompletionHandler: completionHandler)
