@@ -57,6 +57,8 @@ MANUAL = {
     "UA": "Ukrainian National Anthem played by U.S. Navy Band.mp3",
     "WS": "Samoa Tulaʻi.ogg",                                           # The Banner of Freedom
     "SN": "National Anthem of Senegal.ogg",                             # Le Lion rouge（Wikidata の録音は文化協定の朗読だった）
+    "GB": "U.S. Navy Band - God Save the King.oga",                     # Wikidata の録音は 1907〜11 年ごろのレコードで雑音が多い（2026-12-13）
+    "BD": "Amar Sonar Bangla instrumental by US Navy Band.oga",          # Wikidata の録音は歌入り。演奏だけのものにする（2026-12-13）
 }
 
 
