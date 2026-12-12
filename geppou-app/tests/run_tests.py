@@ -3318,6 +3318,31 @@ def t_daily_fix_1210(app):
     eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
 
 
+
+@test("12-11・12-12 の日替わりチェックの指摘：深在性真菌症・睡眠病・穿孔・気道異物・咽後膿瘍・神経根ブロック・術後痛・高ストレス・ツベルクリン反応・小児・精神・整形・眼・飲酒、ホームカードの最新月、邦人援護の要約、統計タブの分類不能")
+def t_daily_fix_1212(app):
+    want = {"咽後膿瘍": "呼吸器", "扁桃周囲膿瘍": "呼吸器", "気道異物": "外傷", "気管異物": "外傷", "コクシジオイデス症": "感染症", "ヒストプラズマ症": "感染症",
+            "皮膚爬行症": "感染症", "高ストレス": "Z", "高ストレス者": "Z", "ツベルクリン反応": "Z", "IGRA": "Z", "神経根ブロック": "Z", "房室ブロック": "循環器",
+            "慢性術後痛": "症状", "術後疼痛": "症状", "消化管穿孔": "消化器", "胃穿孔": "消化器", "鼓膜穿孔": "耳", "皮膚縫合": "Z",
+            "臍炎": "皮膚", "新生児黄疸": "症状", "体重増加不良": "症状", "広場恐怖症": "精神", "転換性障害": "精神", "睡眠病": "感染症",
+            "鵞足炎": "筋骨格", "モートン病": "神経", "睫毛乱生": "眼", "飲酒": "Z", "飲酒習慣": "Z", "飲酒問題": "精神"}
+    got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+    eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    # ホームカード：今月の月報がないとき、いちばん新しい月を添える
+    t = app.js("""(() => { const m = curMonth(); const r = reportsOf().find((x) => x.month < m); return r ? homeLatest(m, r.post) : '最新（なし）'; })()""")
+    ok("最新" in t, f"ホームカードに最新月がない：{t}")
+    # 邦人援護の要約の一文
+    t = app.js("hogoBreakdownText([{post: '架空国', kind: '事故'}, {post: '架空国', kind: '事故'}, {post: '別の国', kind: 'その他'}])")
+    ok("2公館" in t and "事故 2" in t and "架空国 2件" in t, f"邦人援護の要約：{t}")
+    # 統計タブの分類不能の一覧と「分類を選ぶ」
+    t = app.js("statsOtherNote([{name: '架空の病気', category: OTHER, count: 3}, {name: 'かぜ', category: '呼吸器系の疾患', count: 5}])")
+    ok("架空の病気 3" in t and "statsGoCls" in t and "かぜ" not in t, f"統計タブの分類不能：{t[:120]}")
+    eq(app.js("statsOtherNote([])"), "", "分類不能がないときは出さない")
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")
