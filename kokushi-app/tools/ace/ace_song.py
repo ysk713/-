@@ -289,7 +289,24 @@ def main():
                 print("  LRC 失敗:", e, flush=True)
             mk = marks_for([l["yomi"] for l in lines], lrc) if lrc else []
             sc = cram(lines, mk)
-            print(f"  {key} {tr + 1} 回目  詰め込み {sc:.1f}", flush=True)
+            note = ""
+            # ASR=1 のとき：できた曲を Whisper で6秒ずつ聞き取って歌詞と突き合わせ、半分も聞き取れない行（歌い飛ばしの疑い）1行につき1点（Whisper は歌の聞き取りの誤りが多いので軽く）、
+            # 最後の行が曲の終わり4秒以内に始まる（歌い切れない）なら5点を足して、いちばん点の低いものを選ぶ（2026-12-13）
+            if os.environ.get("ASR"):
+                try:
+                    import subprocess, tempfile
+                    wf = tempfile.mktemp(suffix=".json")
+                    heard = json.loads(subprocess.run([os.path.expanduser("~/AIworkplace/tools-ext/whisper-env/bin/python"), os.path.join(HERE, "asr_take.py"), a["path"]],
+                                                      capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1])
+                    json.dump({"yomi": [l["yomi"] or l["text"] for l in lines], "heard": heard}, open(wf, "w"), ensure_ascii=False)
+                    rr = json.loads(subprocess.run(["/opt/anaconda3/bin/python3", os.path.join(HERE, "asr_score.py"), wf], capture_output=True, text=True, check=True).stdout)
+                    bad = [i for i, r in enumerate(rr) if r is not None and r < .5]
+                    late = bool(mk) and mk[-1] is not None and mk[-1] > float(dur) - 4
+                    sc += len(bad) + (5 if late else 0)
+                    note = f"  聞き取れない行 {len(bad)} {[lines[i]['text'][:12] for i in bad]}" + ("  最後の行が終わりぎりぎり" if late else "")
+                except Exception as e:
+                    note = f"  聞き取り失敗 {e}"
+            print(f"  {key} {tr + 1} 回目  点 {sc:.1f}{note}", flush=True)
             if best is None or sc < best[0]:
                 if best: os.remove(best[1]["path"])
                 best = (sc, a, lrc, mk)
