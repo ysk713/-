@@ -558,3 +558,5 @@ body.map-folded .layout { grid-template-columns: 1fr; grid-template-rows: auto; 
 .callout.side.no-tail::after { display: none; }
 .callout.city-card.side { width: min(250px, 56vw); min-width: 0; max-width: none; }
 @media (max-width: 600px) { .callout.city-card.side { padding: 8px 10px 10px; } }
+.callout.mission-card.side:not(.city-card) { min-width: 0; width: min(280px, 62vw); max-width: none; }
+.callout.side:not(.mission-card) { max-width: min(calc(260px * var(--fs)), 62vw); }

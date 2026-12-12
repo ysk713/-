@@ -657,19 +657,10 @@ function placeCallout() {
   if (!calloutCenter.has(a2)) calloutCenter.set(a2, mainCenter(a2));
   const center = calloutCenter.get(a2);
   if (!center || !onFront(center, 0.1)) { box.hidden = true; return; }
-  const [x, y] = projection(center);
-  const wrap = box.parentNode.getBoundingClientRect();
+  // 公館や都市のカードを開いているあいだは国のカードを隠す（同じ右端に重なるため）
+  if (mis.open || aqiOpen) { box.hidden = true; return; }
   box.hidden = false;
-  // 国の上に出す。上に収まらないときは下に出す
-  const below = y - box.offsetHeight - 16 < 4;
-  box.classList.toggle("below", below);
-  const half = box.offsetWidth / 2;
-  const left = Math.max(half + 6, Math.min(wrap.width - half - 6, x));
-  box.style.left = left + "px";
-  // 地図の枠からはみ出さないよう、上下の位置をおさめる
-  const top = below ? y + 14 : y - box.offsetHeight - 14;
-  box.style.top = Math.max(4, Math.min(wrap.height - box.offsetHeight - 4, top)) + "px";
-  box.style.setProperty("--tail", `${x - left + half}px`);
+  placeSideCard(box, center);
 }
 
 // 地図の形: 地球儀（正射図法）か横長（Natural Earth 図法）。横長でも rotate() は地球儀と同じ [-経度, -緯度] で扱えるようにし、
@@ -1590,17 +1581,21 @@ function openMissionCard(m) {
     el("p", { class: "muted small mc-note" }, L("「世界の医療事情」は外務省のサイト内をその国名で検索した結果を開きます。", "The MOFA link searches the ministry's site for this country.")),
   ].filter(Boolean));
   card.hidden = false;
+  $("#callout").hidden = true;   // 国のカードと重ならないように
   placeMissionCard();
+  makeRoomForCard(card, m.center);
 }
 
 function closeMissionCard() {
+  const was = mis.open;
   mis.open = null;
   const card = $("#mission-card");
   if (card) card.hidden = true;
+  if (was) placeCallout();   // 隠していた国のカードを戻す
 }
 
 function placeMissionCard() {
-  placeCard($("#mission-card"), mis.open?.center);
+  placeSideCard($("#mission-card"), mis.open?.center);
 }
 
 // 地図の上の点から出るカードを、その点の上（入らなければ下）に置く
@@ -1799,13 +1794,14 @@ function placeSideCard(card, center) {
   const w = card.offsetWidth, h = card.offsetHeight, gap = 16;
   const roomR = wrap.width - (x + gap) - 6, roomL = x - gap - 6;
   const right = roomR >= w || roomR >= roomL;
-  let left = right ? x + gap : x - gap - w;
+  // 右に出すときは地図の右端に寄せる（点のすぐ横だと地図の真ん中をふさぐため）
+  let left = right ? wrap.width - w - 8 : x - gap - w;
   left = Math.max(6, Math.min(wrap.width - w - 6, left));
   const top = Math.max(6, Math.min(wrap.height - h - 6, y - h / 2));
   card.classList.add("side");
   card.classList.toggle("side-left", !right);
   // 点とカードが重なるとき（狭い画面）は、矢印を出さない
-  card.classList.toggle("no-tail", right ? left <= x : left + w >= x);
+  card.classList.toggle("no-tail", right ? left <= x || left - x > 60 : left + w >= x);
   card.style.left = left + "px";
   card.style.top = top + "px";
   card.style.setProperty("--tail-y", `${Math.max(14, Math.min(h - 14, y - top))}px`);
@@ -1833,11 +1829,16 @@ function openCityCard(c) {
       L(`📰 ${cname(country)}のいまの値とニュース`, `📰 ${cname(country)}: live values and news`)) : null,
   ].filter(Boolean));
   card.hidden = false;
+  $("#callout").hidden = true;
   placeAqiCities();
   fillCityAirports(card, c);
-  // 狭い画面で点の右にカードが入らないときは、地図を回して点を左のほうへ寄せる
+  makeRoomForCard(card, c.center);
+}
+
+// 狭い画面で点の横にカードが入らないときは、地図を回して点を左のほうへ寄せる
+function makeRoomForCard(card, center) {
   const wrap = card.parentNode.getBoundingClientRect();
-  const [x, y] = projection(c.center);
+  const [x, y] = projection(center);
   if (x + 16 + card.offsetWidth > wrap.width - 6 && x - 16 - card.offsetWidth < 6) {
     const want = Math.max(24, wrap.width - card.offsetWidth - 28);   // 点を置きたい横の位置
     const target = projection.invert([x + (wrap.width / 2 - want), wrap.height / 2 + (y - wrap.height / 2) * 0.3]);
@@ -1866,10 +1867,12 @@ async function fillCityAirports(card, c) {
   placeSideCard(card, c.center);
 }
 function closeCityCard() {
+  const was = aqiOpen;
   aqiOpen = null;
   const card = $("#city-card");
   if (card) card.hidden = true;
   aqiLayer?.selectAll("g.aqi-pt").classed("open", false);
+  if (was) placeCallout();
 }
 // 毎朝の首都の値（data/news/aqi.json）。まだないとき・読めないときは、各国の玄関口の空港の位置で、その場で取る
 const ensureAqi = async () => (state.aqiData ??= (await loadJSON("data/news/aqi.json").catch(() => null)) || (await liveCapitalAqi()));
