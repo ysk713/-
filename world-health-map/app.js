@@ -641,6 +641,7 @@ function fillCallout() {
       `${per(countOf(c), "", "article", "articles").trim()} · ${per(info?.videos || 0, "", "video", "videos").trim()}`)),
     NO_DOMESTIC_TOUR.has(c.a2) ? null : el("button", { type: "button", class: "callout-tour", onclick: () => startTour(c.a2) },
       L("🧭 国内ツアーを始める", "🧭 Start a tour of this country")),
+    el("button", { type: "button", class: "callout-tour quiet", onclick: () => goToCountryAirport(c.a2) }, L("✈ ここへ行く", "✈ Go here")),
     anthemButton(c.a2, { compact: true }),
     // アプリ版: このカードから通知の登録（国・都市）ができる
     alertButton(c.a2, { compact: true }),
@@ -765,7 +766,10 @@ function drawMap(world) {
     .on("mouseleave", () => (tip.hidden = true))
     .on("click", (ev, f) => {
       const c = countryOf(f);
-      if (c && state.mode !== "air") location.hash = c.a2;
+      if (!c || state.mode === "air") return;
+      // 同じ国をもう一度押したとき（公館や都市のカードを開いていた後など）は、URL が変わらないので自分でカードを出し直す
+      if (location.hash.slice(1) === c.a2) { closeMissionCard(); closeCityCard(); calloutDismissed = false; placeCallout(); return; }
+      location.hash = c.a2;
     });
   recolor();
   render();
@@ -1578,6 +1582,7 @@ function openMissionCard(m) {
       c ? link(medi, L(`🩺 世界の医療事情（${c.ja}）↗`, `🩺 MOFA medical info: ${c.en} (Japanese) ↗`)) : null,
       link(MEDI_INDEX, L("世界の医療事情・国の一覧 ↗", "MOFA medical info index ↗"))),
     c ? el("button", { type: "button", class: "callout-tour", onclick: () => { closeMissionCard(); location.hash = m.a2; } }, L(`📰 ${cname(c)}のニュースを見る`, `📰 ${cname(c)} news`)) : null,
+    el("button", { type: "button", class: "callout-tour quiet", onclick: () => { closeMissionCard(); goToNearestAirport(m.center); } }, L("✈ ここへ行く", "✈ Go here")),
     el("p", { class: "muted small mc-note" }, L("「世界の医療事情」は外務省のサイト内をその国名で検索した結果を開きます。", "The MOFA link searches the ministry's site for this country.")),
   ].filter(Boolean));
   card.hidden = false;
@@ -1833,6 +1838,32 @@ function openCityCard(c) {
   placeAqiCities();
   fillCityAirports(card, c);
   makeRoomForCard(card, c.center);
+}
+
+// 国のカードの「ここへ行く」: その国の玄関口の空港（なければ首都にいちばん近い空港）を到着にして空港・路線タブを開く
+async function goToCountryAirport(a2) {
+  await Promise.all([loadAirports(), loadAirList()]).catch(() => null);
+  let a = air.byIata.get(airports?.[a2]?.iata);
+  if (!a && air.list) {
+    const center = mainCenter(a2);
+    const inCountry = air.list.filter((x) => x.a2 === a2);
+    const pool = inCountry.length ? inCountry : air.list;
+    if (center) a = d3.least(pool, (x) => d3.geoDistance(center, x.center));
+    else a = inCountry.find((x) => x.size === 2) || inCountry[0];
+  }
+  if (!a) return;
+  location.hash = `air-${air.from && air.from !== a ? air.from.iata : ""}-${a.iata}`;
+}
+
+// 公館のカードの「ここへ行く」: 公館の近くの空港を到着にして空港・路線タブを開く。
+// 100 km 以内に大きな空港があればそこ（首都の小さな空港より国際線の多い空港を選ぶため）、なければいちばん近い空港
+async function goToNearestAirport(center) {
+  await loadAirList().catch(() => null);
+  if (!air.list) return;
+  const km = (x) => d3.geoDistance(center, x.center) * 6371;
+  const big = air.list.filter((x) => x.size === 2 && km(x) <= 100);
+  const a = d3.least(big.length ? big : air.list, km);
+  if (a) location.hash = `air-${air.from && air.from !== a ? air.from.iata : ""}-${a.iata}`;
 }
 
 // 狭い画面で点の横にカードが入らないときは、地図を回して点を左のほうへ寄せる
