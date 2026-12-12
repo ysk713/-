@@ -1284,7 +1284,7 @@ function showAirPanel() {
         : L("直行便があるかどうかはこのアプリでは分かりません。乗り継ぎになると、待ち時間のぶん上の時間より長くなります。",
           "This app can't tell whether nonstop flights exist; with a connection the trip takes longer."),
         " ", L("実際の便・経由地・時刻・運賃は、下の検索サイトで確かめてください。", "Check the sites below for actual flights, connections, times and fares.")),
-      travelBlock({ from: f, to: t, city: air.to.city || air.to.en, dep: air.dep, ret: air.ret }),
+      travelBlock({ from: f, to: t, city: air.to.city || air.to.en, a2: air.to.a2, dep: air.dep, ret: air.ret }, { map: true }),
       el("div", { class: "tour-controls" },
         el("button", { type: "button", class: "chip", onclick: () => { [air.from, air.to] = [air.to, air.from]; updateAirHash(); } }, L("⇄ 出発と到着を入れ替える", "⇄ Swap")),
         el("button", { type: "button", class: "chip quiet", onclick: () => { air.from = air.to = null; updateAirHash(); } }, L("選び直す", "Clear"))));
@@ -1641,7 +1641,7 @@ function googleFlightsUrl(from, to, dep, ret) {
 
 // momondo は日本から開けないことがあるため入れない（同じ会社の KAYAK で同じ検索ができる）
 const FLIGHT_SITES = ["google", "skyscanner", "expedia", "kayak", "tripcom", "cheapflights"];
-function travelLinks({ from, to, city, dep = "", ret = "" }, { flights = FLIGHT_SITES, hotels = true, map = false } = {}) {
+function travelLinks({ from, to, city, a2 = "", dep = "", ret = "" }, { flights = FLIGHT_SITES, hotels = true, map = false } = {}) {
   const out = [];
   const exp = L("https://www.expedia.co.jp", "https://www.expedia.com");
   const ymd = (d) => d.replace(/-/g, "").slice(2);                       // 261210（スカイスキャナー）
@@ -1683,6 +1683,17 @@ function travelLinks({ from, to, city, dep = "", ret = "" }, { flights = FLIGHT_
     out.push(extLink(`https://www.booking.com/searchresults.${L("ja", "en-gb")}.html?ss=${encodeURIComponent(city)}${bk}`, L(`🏨 Booking.com（${city}のホテル）`, `🏨 Booking.com (hotels in ${city})`)));
     out.push(extLink(`${exp}/Hotel-Search?destination=${encodeURIComponent(city)}${ex}`, L("🏨 Expedia ホテル", "🏨 Expedia hotels")));
     out.push(extLink(`https://${L("jp", "www")}.hotels.com/Hotel-Search?destination=${encodeURIComponent(city)}${ex}`, "🏨 Hotels.com"));
+    // Google ホテル検索。日付は検索語に入れると読み取られる（日付の引数は効かない）
+    const gq = `${city.replace(/\(.*?\)/g, "").trim()} hotels${dep ? ` ${dep} to ${out2}` : ""}`;
+    out.push(extLink(`https://www.google.com/travel/search?q=${encodeURIComponent(gq)}&${L("hl=ja&gl=jp", "hl=en")}`, L("🏨 Google ホテル検索", "🏨 Google Hotels")));
+    // アゴダ（アジアに強い）。検索の URL は使えないので、都市のページ（/city/nairobi-ke.html の形）を開く。
+    // 名前が合わない都市はアゴダの「見つかりません」の画面になるが、そこから検索できる
+    if (a2) {
+      const slug = city.replace(/\(.*?\)/g, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      if (slug) out.push(extLink(`https://www.agoda.com/${L("ja-jp", "en-us")}/city/${slug}-${a2.toLowerCase()}.html`, L("🏨 アゴダ", "🏨 Agoda")));
+    }
+    // Google マップでその都市のホテルを地図の上で探す
+    out.push(extLink(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(L(`ホテル ${city}`, `hotels in ${city}`))}`, L("🏨 Google マップでホテル", "🏨 Hotels on Google Maps")));
   }
   if (map && city) out.push(extLink(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(city)}`, L("📍 Google マップ", "📍 Google Maps")));
   return out;
@@ -1712,7 +1723,7 @@ function tripSection(c) {
         ? L(`東京（成田）→ ${airportName(ap)}（${ap.iata}）の往復と、${home ? L(home.ja, home.en) : cname(c)}のホテルを検索サイトで開きます。`,
           `Round trip Tokyo (NRT) → ${airportName(ap)} (${ap.iata}), and hotels in ${city}, on booking sites.`)
         : L(`${home ? L(home.ja, home.en) : cname(c)}のホテルを検索サイトで開きます。`, `Hotels in ${city} on booking sites.`)),
-      travelBlock({ from: TRIP_FROM, to: ap?.iata, city }, { map: true }),
+      travelBlock({ from: TRIP_FROM, to: ap?.iata, city, a2: c.a2 }, { map: true }),
       el("p", { class: "muted small" }, L("料金・空席は各サイトで確かめてください。検索サイトに送られるのは空港コードと都市名だけです。",
         "Check prices and availability on each site. Only airport codes and the city name are sent.")));
   })();
