@@ -550,3 +550,11 @@ body.map-folded .layout { grid-template-columns: 1fr; grid-template-rows: auto; 
 .city-card .city-airports { list-style: none; margin: 2px 0 6px; padding: 0; }
 .city-card .city-airports li { margin: 2px 0; }
 .callout-tour.quiet { background: transparent; color: var(--accent); border: 1px solid var(--border, #dfe5ea); }
+
+/* 点の横に出すカード（都市の空気の質） */
+.callout.side { transform: none; overflow-y: auto; }
+.callout.side::after { left: -7px; right: auto; bottom: auto; top: var(--tail-y); margin: -6px 0 0; transform: rotate(135deg); }
+.callout.side.side-left::after { left: auto; right: -7px; transform: rotate(-45deg); }
+.callout.side.no-tail::after { display: none; }
+.callout.city-card.side { width: min(250px, 56vw); min-width: 0; max-width: none; }
+@media (max-width: 600px) { .callout.city-card.side { padding: 8px 10px 10px; } }

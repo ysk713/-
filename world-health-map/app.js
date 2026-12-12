@@ -1785,7 +1785,30 @@ function placeAqiCities() {
     .attr("display", (c) => (onFront(c.center, 0.02) ? null : "none"))
     .attr("transform", (c) => { const [x, y] = projection(c.center); return `translate(${x},${y})`; })
     .select("circle.aqi-city").attr("r", (c) => (c === aqiOpen ? r + 3 : c.home ? r * 1.25 : r));
-  placeCard($("#city-card"), aqiOpen?.center);
+  placeSideCard($("#city-card"), aqiOpen?.center);
+}
+
+// 点の右（入らなければ左）にカードを置く。上下は地図の中に収める（縦に長いカードが下で切れないように）
+function placeSideCard(card, center) {
+  if (!card || !center || card.hidden) return;
+  if (!onFront(center, 0.05)) { card.style.visibility = "hidden"; return; }
+  card.style.visibility = "";
+  const [x, y] = projection(center);
+  const wrap = card.parentNode.getBoundingClientRect();
+  card.style.maxHeight = Math.max(160, wrap.height - 12) + "px";
+  const w = card.offsetWidth, h = card.offsetHeight, gap = 16;
+  const roomR = wrap.width - (x + gap) - 6, roomL = x - gap - 6;
+  const right = roomR >= w || roomR >= roomL;
+  let left = right ? x + gap : x - gap - w;
+  left = Math.max(6, Math.min(wrap.width - w - 6, left));
+  const top = Math.max(6, Math.min(wrap.height - h - 6, y - h / 2));
+  card.classList.add("side");
+  card.classList.toggle("side-left", !right);
+  // 点とカードが重なるとき（狭い画面）は、矢印を出さない
+  card.classList.toggle("no-tail", right ? left <= x : left + w >= x);
+  card.style.left = left + "px";
+  card.style.top = top + "px";
+  card.style.setProperty("--tail-y", `${Math.max(14, Math.min(h - 14, y - top))}px`);
 }
 
 // 都市のカード（その都市の AQI・PM2.5・目安と、その国の画面へのボタン）
@@ -1812,6 +1835,14 @@ function openCityCard(c) {
   card.hidden = false;
   placeAqiCities();
   fillCityAirports(card, c);
+  // 狭い画面で点の右にカードが入らないときは、地図を回して点を左のほうへ寄せる
+  const wrap = card.parentNode.getBoundingClientRect();
+  const [x, y] = projection(c.center);
+  if (x + 16 + card.offsetWidth > wrap.width - 6 && x - 16 - card.offsetWidth < 6) {
+    const want = Math.max(24, wrap.width - card.offsetWidth - 28);   // 点を置きたい横の位置
+    const target = projection.invert([x + (wrap.width / 2 - want), wrap.height / 2 + (y - wrap.height / 2) * 0.3]);
+    if (target && !Number.isNaN(target[0])) animateTo(target, zoomK);
+  }
 }
 
 // 都市の近くの空港（定期便のある空港から近い順に3つ、400 km 以内）。押すと空港・路線タブにその空港を到着地として開く
@@ -1832,7 +1863,7 @@ async function fillCityAirports(card, c) {
       el("button", { type: "button", class: "linkish", onclick: () => go(a) }, `${a.iata} ${airportName(a)}`),
       el("span", { class: "muted" }, L(` 約${km} km`, ` ${km} km`))))),
   ] : [el("span", { class: "muted small" }, L("400 km 以内に定期便のある空港が見つかりません。", "No airports with scheduled flights within 400 km."))]));
-  placeCard(card, c.center);
+  placeSideCard(card, c.center);
 }
 function closeCityCard() {
   aqiOpen = null;
