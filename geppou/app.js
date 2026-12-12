@@ -181,7 +181,7 @@ const ADVERSE_RE = /副反応|副作用|有害事象|腫脹|発赤|硬結|アナ
 const isVaccineName = (n) => VACCINE_RE.test(n) && !EXPOSURE_RE.test(n) && !ADVERSE_RE.test(n);
 const isVaccineAdverse = (n) => VACCINE_RE.test(n) && ADVERSE_RE.test(n);
 // 保健サービス（指導・予防・検査・相談・証明など）は、病名の語より先に Z にする（「メンタルヘルスチェック」が精神・行動にならないように）
-const SERVICE_RE = /指導|予防(?!接種後)|チェック|健診|検診|相談|証明|診断書|紹介状|面談|面接|処置|抜糸|就業制限|受け取り|検査|研修|教育|講話|巡視|ドック|交換|家族歴|既往歴|注意喚起|委員会|高ストレス者/;
+const SERVICE_RE = /指導|予防(?!接種後)|チェック|健診|検診|相談|証明|診断書|紹介状|面談|面接|処置|抜糸|就業制限|受け取り|検査|研修|教育|講話|巡視|ドック|交換|家族歴|既往歴|注意喚起|委員会|高ストレス/;
 // 骨折・捻挫・脱臼・断裂は、部位の語（「頸部」「膝蓋」など）より先に外傷にする（骨粗鬆症による・病的なものは除く）
 const INJURY_RE = /骨折|捻挫|脱臼|靭帯断裂|腱断裂|肉離れ/, NONTRAUMA_RE = /骨粗鬆|病的|疲労性?骨折/;
 const isServiceName = (n) => SERVICE_RE.test(n) && !EXPOSURE_RE.test(n) && !isVaccineAdverse(n);
@@ -227,6 +227,7 @@ function classifyRaw(name, hint) {
   if (isVaccineAdverse(t)) return "損傷、中毒及びその他の外因の影響";
   if (isServiceName(t)) return Z;
   if (INJURY_RE.test(t) && !NONTRAUMA_RE.test(t)) return "損傷、中毒及びその他の外因の影響";
+  if (/ブロック$/.test(t.trim()) && !BLOCK_HEART_RE.test(t)) return Z;   // 神経根ブロック などの処置（心臓の伝導障害は除く）
   if (t === "痛み" || t === "疼痛") return "症状・徴候等（他に分類されないもの）";   // 部位の書いていない痛み（R52）
   // 「Q熱」のように英字で始まる病名は、ICDコードの切れ端として英字が除かれることがあるので、元の表記でも照合する
   const t3 = nfkc(String(name || "")), tl = t3.toLowerCase();
@@ -6551,6 +6552,17 @@ function scrollTables(root, minRows = 9) {
     w.classList.add("scrolltbl");
   });
 }
+// 統計タブ：今月の分類不能の病名を一覧し、そこから手動の分類（設定の「疾病分類の手動設定」）へ1クリックで行けるように
+function statsOtherNote(dis) {
+  const c = {};
+  for (const d of dis) if (d.category === OTHER) c[d.name] = (c[d.name] || 0) + (Number(d.count) || 0);
+  const xs = Object.entries(c).sort((a, b) => b[1] - a[1]);
+  if (!xs.length) return "";
+  setTimeout(() => { const b = document.getElementById("statsGoCls"); if (b) b.onclick = () => { savePref("advSettingsOpen", true); goPage("settings"); setTimeout(() => { const el = document.getElementById("clsCard"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); }; }, 0);
+  return `<div class="card" id="statsOther"><b>分類不能の病名 ${xs.length}種類（${sum(xs, (x) => x[1])}件）</b>
+    <span class="muted">${xs.slice(0, 8).map(([n, v]) => `${esc(n)} ${v}`).join("、")}${xs.length > 8 ? " ほか" : ""}</span>
+    <div class="row" style="margin:6px 0 0"><button class="primary" id="statsGoCls">分類を選ぶ</button></div></div>`;
+}
 function pageStats() {
   if (needData()) return;
   setTimeout(() => { mountFreeStats(); mountInference(); scrollTables(main); }, 0);  // 自由集計と検定・推定の欄を、要約の数値の下に置く
@@ -6588,6 +6600,7 @@ function pageStats() {
       <div class="card"><div id="s_d3" class="plot donut"></div></div>
       <div class="card"><div id="s_d4" class="plot donut"></div></div>
     </div>
+    ${statsOtherNote(dis)}
     <div class="grid2"><div class="card"><div id="s_box" class="plot" style="min-height:420px"></div>
       <p class="muted">箱の中の線が中央値、箱の上下が四分位（真ん中半分の公館が入る範囲）。点は各公館で、離れた点は他より極端に多い・少ない公館です。点にマウスを重ねると公館名が出ます。</p></div>
     <div class="card"><div id="s_mom" class="plot" style="min-height:420px"></div></div></div>
@@ -6672,8 +6685,15 @@ function homeCard(m) {
   const r = getReport(m, home), rp = getReport(prevMonth(m), home);
   const top = r ? topDiseases(diseasesOf(m).filter((d) => d.post === home), 3) : [];
   return `<div class="card homecard"><div class="row" style="margin:0"><b>🏠 自分の公館：${esc(home)}</b>
-    <span>${r ? `受診者 ${r.total}名${rp ? `（前月 ${rp.total}名）` : ""}${top.length ? `　主な病名：${top.map((x) => `${esc(x.name)} ${x.count}`).join("、")}` : ""}` : `${esc(fmtMonth(m))}の月報はまだありません`}</span>
+    <span>${r ? `受診者 ${r.total}名${rp ? `（前月 ${rp.total}名）` : ""}${top.length ? `　主な病名：${top.map((x) => `${esc(x.name)} ${x.count}`).join("、")}` : ""}` : `${esc(fmtMonth(m))}の月報はまだありません${homeLatest(m, home)}`}</span>
     <button class="linklike" data-homecard="${esc(home)}">公館カードを開く</button></div></div>`;
+}
+// 今月の月報がないとき：いちばん新しい月の受診者数・主な病名を添える（開いたときに何も分からないことがないように）
+function homeLatest(m, home) {
+  const lm = reportsOf().filter((x) => x.post === home && x.month < m).map((x) => x.month).sort().pop();
+  if (!lm) return "";
+  const lr = getReport(lm, home), lt = topDiseases(diseasesOf(lm).filter((d) => d.post === home), 3);
+  return `<span class="homelatest">　最新（${esc(fmtMonth(lm))}）：受診者 ${lr.total}名${lt.length ? `　主な病名：${lt.map((x) => `${esc(x.name)} ${x.count}`).join("、")}` : ""}</span>`;
 }
 function pageDashboard() {
   if (needData()) return;
@@ -10508,7 +10528,7 @@ async function periodBlocks(m, span, sections, head) {
   }
   if (on("hogo")) {
     sec("hogo");
-    ch.push(P(`期間中の邦人援護 ${hgs.length}件`));
+    ch.push(P(`期間中の邦人援護 ${hgs.length}件。${hogoBreakdownText(hgs)}`));
     ch.push(TABLE(["月", "公館", "丙表の記載"], hgs.filter((c, i) => !sameHei(c, hgs[i + 1])).map((c) => [mlab(c.month), c.post + (on("evac") && evs.some((e) => sameCase(e, c)) ? " ＊" : ""), c.detail || c.note || "（記載なし）"]), { widths: [8, 14, 78] }));
     if (on("evac") && bothCount(evs, hgs)) ch.push(P("※＊は緊急移送の章にも載っている同じ出来事（邦人の緊急移送）。", "rp-note"));
   }
@@ -10563,6 +10583,12 @@ function evacBreakdown(evs) {
   return { reason: cnt(evacReason), means: cnt((c) => c.means) };
 }
 // 理由・手段の内訳（丙表から拾えなかった「記載なし」は載せない。拾えたものがなければ何も書かない）
+// 邦人援護の要約（区分と多い公館）。表の前に一文で読めるように
+const hogoBreakdownText = (hgs) => {
+  const cnt = (f) => Object.entries(hgs.reduce((a, c) => { const k = f(c); if (k) a[k] = (a[k] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]);
+  const kinds = cnt((c) => c.kind && c.kind !== "その他" ? c.kind : ""), posts = cnt((c) => c.post);
+  return `${posts.length}公館から。${kinds.length ? `区分：${kinds.slice(0, 4).map(([k, v]) => `${k} ${v}`).join("、")}。` : ""}${posts[0] && posts[0][1] > 1 ? `多い公館：${posts.slice(0, 3).filter((x) => x[1] > 1).map(([k, v]) => `${k} ${v}件`).join("、")}。` : ""}`;
+};
 const evacBreakdownText = (evs) => { const b = evacBreakdown(evs), j = (xs) => xs.filter(([k]) => !/記載なし/.test(k)).map(([k, v]) => `${k} ${v}`).join("、"), r = j(b.reason), mn = j(b.means); return `${r ? `理由（疾病分類）：${r}。` : ""}${mn ? `手段：${mn}。` : ""}`; };
 async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: "全世界" }) {
   const { H, P, LI, IMG, IMGS, TABLE, BREAK } = rp;
@@ -10716,6 +10742,7 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
   }
   if (on("hogo")) {
     sec("hogo");
+    ch.push(P(`邦人援護 ${hgs.length}件。${hogoBreakdownText(hgs)}`));
     ch.push(TABLE(["公館", "丙表の記載"], hgs.filter((c, i) => !sameHei(c, hgs[i + 1])).map((c) => [c.post + (on("evac") && evs.some((e) => sameCase(e, c)) ? " ＊" : ""), c.detail || c.note || "（記載なし）"]), { widths: [16, 84] }));
     if (on("evac") && bothCount(evs, hgs)) ch.push(P("※＊は緊急移送の章にも載っている同じ出来事（邦人の緊急移送）。", "rp-note"));
   }
