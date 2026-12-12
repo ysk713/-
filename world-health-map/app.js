@@ -1692,8 +1692,6 @@ function travelLinks({ from, to, city, a2 = "", dep = "", ret = "" }, { flights 
       const slug = city.replace(/\(.*?\)/g, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       if (slug) out.push(extLink(`https://www.agoda.com/${L("ja-jp", "en-us")}/city/${slug}-${a2.toLowerCase()}.html`, L("🏨 アゴダ", "🏨 Agoda")));
     }
-    // Google マップでその都市のホテルを地図の上で探す
-    out.push(extLink(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(L(`ホテル ${city}`, `hotels in ${city}`))}`, L("🏨 Google マップでホテル", "🏨 Hotels on Google Maps")));
   }
   if (map && city) out.push(extLink(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(city)}`, L("📍 Google マップ", "📍 Google Maps")));
   return out;
