@@ -40,14 +40,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .kpi .sub{font-size:.78rem;color:var(--muted)}
 .modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .mode{text-align:left;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:4px}
-.mode:hover{border-color:var(--accent)}
+@media (hover:hover){.mode:hover{border-color:var(--accent)}}
 .mode b{font-family:var(--f-head);font-size:1rem}
 .mode span{font-size:.82rem;color:var(--muted)}
 .mode.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .mode.primary span{color:#ffffffcc}
 :root[data-theme="dark"] .mode.primary{color:#0d1626}
 .subj{display:grid;grid-template-columns:7.5em 1fr 4.5em;align-items:center;gap:10px;font:inherit;color:inherit;background:none;border:0;padding:6px 4px;border-radius:6px;cursor:pointer;text-align:left;width:100%}
-.subj:hover{background:var(--accent-soft)}
+@media (hover:hover){.subj:hover{background:var(--accent-soft)}}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent)}
 .bar i.low{background:var(--ng)} .bar i.mid{background:var(--warn)} .bar i.hi{background:var(--ok)}
@@ -60,7 +60,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .stem{font-size:1.02rem;white-space:pre-wrap}
 .choices{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
 .choice{display:grid;grid-template-columns:2em 1fr auto;gap:8px;align-items:start;width:100%;text-align:left;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer}
-.choice:hover:not(:disabled){border-color:var(--accent)}
+@media (hover:hover){.choice:hover:not(:disabled){border-color:var(--accent)}}
 .choice .k{font-family:var(--f-num);font-weight:700;color:var(--muted)}
 .choice:disabled{cursor:default}
 .choice.correct{background:var(--ok-soft);border-color:var(--ok)}
@@ -96,7 +96,7 @@ td.num,th.r{text-align:right}
 .field{display:flex;flex-direction:column;gap:6px}
 .opts{display:flex;flex-wrap:wrap;gap:6px}
 .opt{font:inherit;font-size:.85rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer}
-.opt:hover{border-color:var(--accent)}
+@media (hover:hover){.opt:hover{border-color:var(--accent)}}  /* iPhone などの指で触る画面では、押したあとも :hover の見た目が残り、選んだように見えるので、マウスのある機器だけにする（2026-12-13） */
 .opt[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:700}
 .opt.locked{color:var(--muted,#888);border-style:dashed}
 .store{margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
@@ -145,7 +145,7 @@ html .lyrics.blank mark.kw.shown{color:var(--accent);background:none;-webkit-tex
 .steps li{line-height:1.8}
 .irow{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity}
 .icard{flex:none;width:86px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 6px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;scroll-snap-align:start}
-.icard:hover:not(:disabled){border-color:var(--accent)}
+@media (hover:hover){.icard:hover:not(:disabled){border-color:var(--accent)}}
 .icard:disabled{opacity:.45;cursor:default}
 .icard .ic{width:40px;height:40px;color:var(--accent)}
 .icard .nm{font-size:.7rem;line-height:1.3;text-align:center}
@@ -221,12 +221,12 @@ html[data-skin="pop"] h2{color:var(--accent)}
 html[data-skin="pop"] .panel{border-radius:22px;border:1px solid var(--line);box-shadow:var(--glow);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 html[data-skin="pop"] .label{color:var(--accent2)}
 html[data-skin="pop"] .opt{border-radius:999px;border-color:var(--line);background:var(--surface);transition:transform .15s ease,box-shadow .15s ease}
-html[data-skin="pop"] .opt:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(163,107,255,.2)}
+@media (hover:hover){html[data-skin="pop"] .opt:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(163,107,255,.2)}}
 html[data-skin="pop"] .opt[aria-pressed="true"]{background:var(--grad);color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(176,53,155,.3)}
 html[data-skin="pop"] .btn{border-radius:999px}
 html[data-skin="pop"] .btn:not(.ghost){background:var(--grad);border-color:transparent;color:#fff}
 html[data-skin="pop"] .playbtn{background:var(--grad)!important;border:0!important;color:#fff!important;box-shadow:0 10px 26px rgba(176,53,155,.38);transition:transform .15s ease}
-html[data-skin="pop"] .playbtn:hover{transform:scale(1.05)}
+@media (hover:hover){html[data-skin="pop"] .playbtn:hover{transform:scale(1.05)}}
 html[data-skin="pop"] .song-title{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 html[data-skin="pop"] .lyrics{gap:4px}
 html[data-skin="pop"] .ly{border-radius:16px;transition:background .25s ease}
@@ -235,7 +235,7 @@ html[data-skin="pop"] .ly.chorus .sec{color:var(--accent3)}
 html[data-skin="pop"] .ly .sec{color:var(--accent2);font-weight:700}
 html[data-skin="pop"] mark.kw{background:linear-gradient(transparent 55%,rgba(255,138,92,.35) 55%);color:inherit;border-radius:2px}
 html[data-skin="pop"] .srcq{border-radius:999px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}
-html[data-skin="pop"] .srcq:hover{background:var(--grad);color:#fff}
+@media (hover:hover){html[data-skin="pop"] .srcq:hover{background:var(--grad);color:#fff}}
 html[data-skin="pop"] .qmodal .box{border-radius:24px;box-shadow:0 20px 50px rgba(43,29,58,.3)}
 html[data-skin="pop"] .adlib{color:var(--accent3);font-weight:700}
 html[data-skin="pop"] .icard{border-radius:18px}
@@ -2094,9 +2094,11 @@ function fsHighlight(){const s=fsCur(),box=document.getElementById("fs-ly");if(!
 function fsSyncBtn(){const b=document.getElementById("fs-play");if(b)b.textContent=FA.paused?"▶ 再生":"⏸ 一時停止";document.querySelectorAll("[data-fsong]").forEach(x=>x.classList.toggle("on",+x.dataset.fsong===FS.i&&!FA.paused))}
 FA.addEventListener("timeupdate",fsHighlight);FA.addEventListener("play",fsSyncBtn);FA.addEventListener("pause",fsSyncBtn);
 FA.addEventListener("ended",()=>{const l=FS.list||[],n=l.findIndex((s,i)=>i>FS.i&&s.sub===FS.sub);if(n>=0)fsPlay(n);else fsSyncBtn()});  // 同じ分野の次の曲へ
+function fsPrev(){const l=FS.list||[],same=l.map((s,i)=>i).filter(i=>l[i].sub===FS.sub);if(!same.length)return;const b=same.filter(i=>i<FS.i);fsPlay(b.length?b[b.length-1]:same[same.length-1])}  // 前の曲（同じ分野。最初の曲の前は最後へ）
 function fsNext(){const l=FS.list||[],same=l.map((s,i)=>i).filter(i=>l[i].sub===FS.sub);if(!same.length)return;const n=same.find(i=>i>FS.i);fsPlay(n!=null?n:same[0])}  // 次の曲（同じ分野。最後の曲の次は最初へ）
 function fsPlay(i,at){const s=FS.list[i];if(!s)return;if(typeof P!=="undefined"&&P.on)pausePlay();
-  if(FS.i!==i){FS.i=i;FS.line=-1;FA.src="songs/"+s.file;if(view==="song")render()}
+  // 曲を替えるときは、前の曲を止めてから読み込み直す（iPhone で前の曲が鳴り続けて重なることがあったため。2026-12-13）
+  if(FS.i!==i){FA.pause();FS.i=i;FS.line=-1;FA.src="songs/"+s.file;FA.load();if(view==="song")render()}
   if(at!=null)FA.currentTime=at;FA.play().catch(()=>{})}
 function fsHTML(){
   if(!FS.list){fsLoad();return `<section class="panel" aria-label="完成曲"><h2>完成曲を聞く</h2><p class="note">${FS.err?"完成曲を読み込めませんでした。":"読み込み中…"}</p></section>`}
@@ -2106,7 +2108,7 @@ function fsHTML(){
     <details class="field fold" id="fold-fsub" ${FOLD.fsub!==false?"open":""}><summary><span class="label">分野</span><span class="cur">${esc(FS.sub)}</span><span class="hint"></span></summary><div class="opts">${subs.map(x=>LOCKED()&&!FREE_SUBJ.includes(x)?`<button class="opt locked" data-fssub="${esc(x)}" aria-pressed="false" aria-label="${esc(x)}（購入すると使えます）">🔒 ${esc(x)}</button>`:`<button class="opt" data-fssub="${esc(x)}" aria-pressed="${x===FS.sub}">${esc(x)}</button>`).join("")}</div></details>
     <details class="field fold" id="fold-fgenre" ${FOLD.fgenre!==false?"open":""}><summary><span class="label">ジャンル</span><span class="cur">${s&&s.sub===FS.sub?esc(s.genre):fsSongs().length+" 曲"}</span><span class="hint"></span></summary>
     <div class="opts">${fsSongs().map(t=>{const i=FS.list.indexOf(t);return `<button class="opt fsitem${i===FS.i&&!FA.paused?" on":""}" data-fsong="${i}"><span class="num">${t.take}</span> ${esc(t.genre)}</button>`}).join("")}</div></details>
-    ${s&&s.sub===FS.sub?`<div class="transport"><button class="btn ghost" id="fs-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="fs-play">${FA.paused?"▶ 再生":"⏸ 一時停止"}</button><button class="btn ghost" id="fs-fwd" aria-label="10秒進む">10秒 ⏩</button><button class="btn ghost" id="fs-next" aria-label="次の曲">次の曲 ⏭</button><span class="num" id="fs-time">${fmtT(FA.currentTime)} / ${fmtT(s.dur)}</span></div>
+    ${s&&s.sub===FS.sub?`<div class="transport"><button class="btn ghost" id="fs-prev" aria-label="前の曲">⏮ 前の曲</button><button class="btn ghost" id="fs-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="fs-play">${FA.paused?"▶ 再生":"⏸ 一時停止"}</button><button class="btn ghost" id="fs-fwd" aria-label="10秒進む">10秒 ⏩</button><button class="btn ghost" id="fs-next" aria-label="次の曲">次の曲 ⏭</button><span class="num" id="fs-time">${fmtT(FA.currentTime)} / ${fmtT(s.dur)}</span></div>
     <div class="toggles"><button class="opt" id="fs-blank" aria-pressed="${!!SG.blank}">穴埋め</button></div>
     <div class="lyrics ${SG.blank?"blank":""}" id="fs-ly">${s.lines.map((l,i)=>`<div class="ly${i===FS.line?" cur":""}" data-fsat="${l[0]}"><span class="tx">${lyHTML(l[1])}${l[2]&&(i===0||s.lines[i-1][2]!==l[2])?`<button class="srcq" data-q="${esc(l[2])}" aria-label="この過去問を解く">第${esc(l[2].slice(0,3))}回 ${esc(l[2].slice(3,4))}-${esc(l[2].slice(4))} ▸解く</button>`:""}</span></div>`).join("")}</div>
     <p class="note">歌詞は過去問から自動で作り、曲は AI（ACE-Step）で作っています。歌い方が歌詞とずれるところがあります。<button class="srcgo" data-gosrc>出典・参考文献</button></p>`:`<p class="note">曲を選ぶと流れます。1曲が終わると、同じ分野の次の曲が流れます。<button class="srcgo" data-gosrc>出典・参考文献</button></p>`}
@@ -2116,7 +2118,7 @@ function bindFS(){const q=s=>document.querySelectorAll(s);
   q("[data-fsong]").forEach(b=>b.onclick=()=>{const i=+b.dataset.fsong;if(i===FS.i&&!FA.paused)FA.pause();else fsPlay(i)});
   q("[data-fsat]").forEach(b=>b.onclick=e=>{if(e.target.closest("button,mark"))return;fsPlay(FS.i,Math.max(0,+b.dataset.fsat-.3))});
   const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
-  on("fs-play",()=>FA.paused?fsPlay(FS.i):FA.pause());on("fs-back",()=>{FA.currentTime=Math.max(0,FA.currentTime-10)});on("fs-fwd",()=>{FA.currentTime=Math.min(FA.duration||1e9,FA.currentTime+10)});on("fs-next",fsNext);
+  on("fs-play",()=>FA.paused?fsPlay(FS.i):FA.pause());on("fs-back",()=>{FA.currentTime=Math.max(0,FA.currentTime-10)});on("fs-fwd",()=>{FA.currentTime=Math.min(FA.duration||1e9,FA.currentTime+10)});on("fs-next",fsNext);on("fs-prev",fsPrev);
   on("fs-blank",()=>{SG.blank=!SG.blank;render()});
   const box=document.getElementById("fs-ly");if(box){FS.line=-1;fsHighlight()}}
 

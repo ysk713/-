@@ -8,6 +8,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
+        // 画面はここで1つだけ作る（Info.plist の UISceneStoryboardFile は外した。残すと Main.storyboard の画面も作られ、Web の画面が2つ動くため。2026-12-13）
         window?.rootViewController = MainViewController()  // KokushiStore（アプリ内課金）を登録した画面（KokushiStore.swift）
         window?.makeKeyAndVisible()
 
