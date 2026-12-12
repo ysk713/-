@@ -59,7 +59,31 @@ MANUAL = {
     "SN": "National Anthem of Senegal.ogg",                             # Le Lion rouge（Wikidata の録音は文化協定の朗読だった）
     "GB": "U.S. Navy Band - God Save the King.oga",                     # Wikidata の録音は 1907〜11 年ごろのレコードで雑音が多い（2026-12-13）
     "BD": "Amar Sonar Bangla instrumental by US Navy Band.oga",          # Wikidata の録音は歌入り。演奏だけのものにする（2026-12-13）
+    # 以下は古いレコード（1900〜60年代）で雑音が多いか、音の幅が狭い（5kHz 前後で切れる）もの。米海軍軍楽隊や政府の演奏に替えた（2026-12-13）。
+    # 中国・香港・マカオは、Wikidata の録音が国歌でない別の曲（ラーコーツィ行進曲のオルガン）だった
+    "CN": "March of the Volunteers instrumental.ogg",
+    "HK": "March of the Volunteers instrumental.ogg",
+    "MO": "March of the Volunteers instrumental.ogg",
+    "ES": "Marcha Real-Royal March by US Navy Band.ogg",
+    "HU": "Hungarian national anthem, performed by the United States Navy Band (May 1997 arrangement).oga",
+    "LI": "Oben am jungen Rhein, by the U.S. Navy Band.ogg",
+    "CZ": "Kde domov můj.ogg",
+    "EE": "National Anthem of Estonia - Official Instrumental Version.ogg",
+    "IS": "Lofsöngur.ogg",
+    "AU": "U.S. Navy Band, Advance Australia Fair (abridged).oga",
+    "NF": "U.S. Navy Band, Advance Australia Fair (abridged).oga",
+    "TH": "Thai National Anthem - US Navy Band.ogg",
+    "IE": "Irish national anthem, performed by the United States Navy Band.wav",
+    "CU": "Cuban national anthem (abridged version), performed by the U.S. Navy Band.oga",
+    "CF": "Central African Republic Anthem played by the US Navy Band.ogg",
+    "MT": "Malta National Anthem.ogg",
+    "AZ": "National Anthem of the Republic of Azerbaijan instrumental.ogg",
+    "IR": "Sorude Melliye Jomhuriye Eslâmiye Irân (Instrumental).wav",
+    "CW": "National Anthem Curaçao - Himno di Kòrsou (Instrumental).ogg",
+    "IT": "National anthem of Italy - U.S. Navy Band (long version).ogg",
 }
+# 今の国歌の録音が Commons にない国（Wikidata の録音が昔の国歌だった）。ボタンを出さない
+NO_RECORDING = {"BA"}   # ボスニア・ヘルツェゴビナ: 1999 年までの国歌 Jedna si jedina しかない（2026-12-13）
 
 
 def commons_search(q: str) -> list[str]:
@@ -110,7 +134,7 @@ def main() -> None:
     out = {}
     missing = []
     for a2 in sorted(set(by) | set(countries)):
-        if a2 in SKIP or a2 not in countries:
+        if a2 in SKIP or a2 in NO_RECORDING or a2 not in countries:
             continue
         o = by.get(a2, {"ja": "", "en": "", "files": set()})
         files = [f for f in sorted(o["files"], key=lambda f: -score(f)) if not f.lower().endswith((".mid", ".midi"))]
