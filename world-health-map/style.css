@@ -540,6 +540,13 @@ body.map-folded .layout { grid-template-columns: 1fr; grid-template-rows: auto; 
 .chip.fav-air .fav-del:hover { color: var(--accent); }
 
 /* 空気の質：都市ごとの点 */
-.aqi-city { stroke: rgba(255, 255, 255, 0.85); stroke-width: 0.8; cursor: pointer; }
-.aqi-city.home { stroke: #1d2a33; stroke-width: 1.2; }
-.aqi-city:hover { stroke: #1d2a33; stroke-width: 2; }
+.aqi-pt { cursor: pointer; }
+.aqi-hit { fill: transparent; }
+.aqi-city { stroke: rgba(255, 255, 255, 0.85); stroke-width: 0.8; }
+.aqi-pt.home .aqi-city { stroke: #1d2a33; stroke-width: 1.2; }
+.aqi-pt:hover .aqi-city, .aqi-pt.open .aqi-city { stroke: #1d2a33; stroke-width: 2; }
+.city-card .city-aqi { margin: 6px 0 2px; }
+.city-card .city-note { margin: 4px 0; font-size: 0.92em; }
+.city-card .city-airports { list-style: none; margin: 2px 0 6px; padding: 0; }
+.city-card .city-airports li { margin: 2px 0; }
+.callout-tour.quiet { background: transparent; color: var(--accent); border: 1px solid var(--border, #dfe5ea); }
