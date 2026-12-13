@@ -1747,6 +1747,7 @@ def t_gojuon(app):
 @test("AI分析：対象の地域は北米と中南米を分ける")
 def t_ai_regions(app):
     app.js("refreshMonths('2026-08')")
+    app.js("(savePref('aiPromptAll', true), 0)")   # 説明資料の群は「ほかの分析項目」の中
     app.tab("ai")
     regs = app.js("[...document.querySelectorAll('[data-aireg]')].map(b => b.textContent)")
     ok("北米" in regs and "中南米" in regs and not any("米州" in r for r in regs), f"地域のボタン: {regs}")
@@ -2182,6 +2183,7 @@ def t_ai_persona(browser, base):
         app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
         app.tab("ai"); app.page.wait_for_selector("#aiPersonas [data-persona]", timeout=20000)
         ok(app.page.locator("#aiPersonas [data-persona]").count() >= 4, "答える立場のボタンが足りない")
+        app.page.click("#aiPersonaMore"); app.page.click("#aiPromptMore")   # ほかの立場・ほかの分析項目も出す
         base_t = app.page.input_value("#aiPromptText")
         ok("【答える立場】" not in base_t, "指定なしなのに立場が入っている")
         for k, w in [("epi", "疫学者"), ("diplomat", "外交官"), ("ambassador", "大使"), ("datasci", "データサイエンティスト"), ("infect", "感染症専門医"), ("geopol", "地政学"), ("public", "やさしく")]:
@@ -3342,6 +3344,53 @@ def t_daily_fix_1212(app):
     t = app.js("statsOtherNote([{name: '架空の病気', category: OTHER, count: 3}, {name: 'かぜ', category: '呼吸器系の疾患', count: 5}])")
     ok("架空の病気 3" in t and "statsGoCls" in t and "かぜ" not in t, f"統計タブの分類不能：{t[:120]}")
     eq(app.js("statsOtherNote([])"), "", "分類不能がないときは出さない")
+
+@test("12-13 の日替わりチェックとデザイン評価の指摘：単純疱疹・カルシウム・リンパ節炎・下肢潰瘍・喉頭けいれん、地図の同じ病名をまとめる、AI分析の選択肢を絞る、取り込みのボタン、タブの色、前月比の色とカンマ")
+def t_daily_fix_1213(browser, base):
+    want = {"単純疱疹": "感染症", "口唇疱疹": "感染症", "単純ヘルペス": "感染症", "高カルシウム血症": "内分泌", "低カルシウム血症": "内分泌", "高Ca血症": "内分泌",
+            "高マグネシウム血症": "内分泌", "リンパ節炎": "皮膚", "化膿性リンパ節炎": "皮膚", "頸部リンパ節炎": "皮膚", "菊池病": "皮膚", "結核性リンパ節炎": "感染症",
+            "下肢潰瘍": "皮膚", "静脈性潰瘍": "循環器", "糖尿病性足潰瘍": "内分泌", "喉頭けいれん": "呼吸器", "熱性けいれん": "症状", "けいれん": "症状"}
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.set_viewport_size({"width": 1366, "height": 768})
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+        eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        # 地図：近くの公館の同じ病名は「病名↑（N公館）」の1つの文字にまとめる（印は公館ごとに残す）
+        r = app.js("""(() => { const tr = outbreakTraces(outbreaksOf(curMonth()).filter((o) => o.trend !== '減少・終息'))[0];
+          const t = tr.text.filter(Boolean), base = t.map((x) => x.replace(/（[0-9]+公館）|…|　ほか[0-9]+公館/g, '').split('・')[0]);
+          const near = []; tr.x.forEach((x, i) => tr.x.forEach((x2, j) => { if (i < j && tr.text[i] && tr.text[j] && Math.hypot(x - x2, tr.y[i] - tr.y[j]) < 18 && tr.text[i].split('・')[0].replace(/（.*|…|　.*/g, '') === tr.text[j].split('・')[0].replace(/（.*|…|　.*/g, '')) near.push(tr.text[i] + '／' + tr.text[j]); }));
+          return { grouped: t.filter((x) => /（[0-9]+公館）/.test(x)), near, marks: tr.x.length }; })()""")
+        ok(r["grouped"], f"同じ病名がまとまっていない: {r}")
+        eq(r["near"], [], "近くの公館で同じ病名の文字が並ぶ")
+        # ダッシュボード：3けたごとのカンマ、前月比は矢印と灰色（受診者が減っても赤にしない）
+        app.tab("dashboard")
+        v = app.js("[...document.querySelectorAll('.kpi .value')].map(e => e.textContent.trim())")
+        ok(any("," in x for x in v), f"受診者数にカンマがない: {v}")
+        d = app.js("[...document.querySelectorAll('.kpi-users .delta')].map(e => [e.className, e.textContent])")
+        ok(d and "trend" in d[0][0] and ("▲" in d[0][1] or "▼" in d[0][1]), f"受診者数の前月比: {d}")
+        # タブ：選んでいないタブの絵は灰色
+        bg = app.js("getComputedStyle(document.querySelector('#tabs button[data-page=stats] .tart')).backgroundImage")
+        ok("gradient" not in bg, f"選んでいないタブに色のタイルが残っている: {bg[:80]}")
+        ok("gradient" in app.js("getComputedStyle(document.querySelector('#tabs button.active .tart')).backgroundImage"), "今いるタブの色のタイルがない")
+        # 取り込み：「ファイルを選ぶ」はドロップ枠の中の主ボタン
+        app.tab("import"); app.page.wait_for_selector("#drop .drop-btns #pickFiles")
+        ok("primary" in app.js("document.querySelector('#pickFiles').className"), "ファイルを選ぶが主ボタンでない")
+        # AI分析：よく使う立場・分析項目だけを先に出し、「ほかの…」で開く
+        app.tab("ai"); app.page.wait_for_selector("#aiPersonas [data-persona]")
+        n1 = app.page.locator("#aiPersonas [data-persona]").count(); p1 = app.page.locator("#aiPrompts [data-pk]").count()
+        ok(n1 <= 6 and app.page.is_visible("#aiPersonaMore") and app.page.is_visible("#aiPromptMore"), f"はじめから立場が多い: {n1}")
+        app.page.click("#aiPersonaMore"); app.page.click("#aiPromptMore")
+        ok(app.page.locator("#aiPersonas [data-persona]").count() > n1 and app.page.locator("#aiPrompts [data-pk]").count() > p1, "ほかの立場・分析項目が開かない")
+        app.page.click('[data-persona="occ"]'); app.page.click("#aiPersonaMore")
+        ok(app.page.locator('[data-persona="occ"]').count() == 1, "選んだ立場が閉じると消える")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
 
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):

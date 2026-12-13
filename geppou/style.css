@@ -1531,3 +1531,38 @@ main { max-width: min(1680px, 100%); }
 .js-plotly-plot g.trace.scattergeo text { paint-order: stroke fill; stroke: var(--surface, #fff); stroke-width: 3px; stroke-linejoin: round; }
 /* 作成ボタンの帯：選んだ章に報告がないときの知らせ（12-07） */
 .mknone { color: var(--warn, #b45309); font-size: 13px; font-weight: 600; }
+
+/* ===== 12-13 デザイン評価の直し ===== */
+/* タブ：選んでいないタブの絵は灰色の線だけにし、色の付いたタイルは今いるタブだけ（目が先に中身へ行き、注意の赤が本当に目立つ） */
+.tabs button:not(.active) .tart { background: var(--fill); box-shadow: none; filter: none; }
+.tabs button:not(.active) .tart svg { stroke: var(--muted); filter: none; }
+.tabs button:not(.active) .tart svg [fill="#fff"] { fill: var(--muted); }
+.tabs button:not(.active) .tart svg [stroke="#fff"] { stroke: var(--muted); }
+.tabs button:not(.active):hover .tart { background: color-mix(in srgb, var(--t2) 14%, var(--surface)); }
+.tabs button:not(.active):hover .tart svg { stroke: var(--t2); }
+.tabs button:not(.active):hover .tart svg [fill="#fff"] { fill: var(--t2); }
+.tabs button:not(.active):hover .tart svg [stroke="#fff"] { stroke: var(--t2); }
+/* 前月比：増減は矢印と灰色。色は要注意のときだけ（.down） */
+.trend { color: var(--muted); }
+.kpi .value .trend { color: var(--text); }
+/* 取り込み：ドロップ枠の中の「ファイルを選ぶ」「フォルダを選ぶ」 */
+.drop-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
+.drop-btns button { min-height: 36px; padding: 0 18px; }
+/* AI分析：「ほかの立場」「ほかの分析項目」で開く */
+.ai-more { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; min-height: 32px; margin-top: 4px; padding: 4px 10px;
+  background: none; border: 0; border-radius: 8px; color: var(--accent); font: inherit; font-size: var(--fs-foot); font-weight: 600; cursor: pointer; text-align: left; }
+.ai-more:hover { background: var(--fill-2); }
+#aiPrompts > .ai-more { margin-top: 8px; }
+/* AI分析のカード：いくつでも選べるので、レポートの目的と同じくチェックの四角を付ける。名前の最後の1字だけが次の行に落ちないように */
+.ai-pcard .t { padding-left: 24px; }
+.ai-pcard::before { content: ""; position: absolute; left: 12px; top: 13px; width: 16px; height: 16px; box-sizing: border-box; border-radius: 4px;
+  border: 1.5px solid color-mix(in srgb, var(--muted) 70%, transparent); background: var(--surface); }
+.ai-pcard.on::before { border-color: var(--accent-fill, var(--accent)); background: var(--accent-fill, var(--accent))
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat; }
+.ai-pcard .t, .purcard b, .purcard span { text-wrap: pretty; }
+/* 新着アラート：最後の行の下は線を引かない（線の長さがそろわないのを避ける） */
+.card.alerts tbody tr:last-child td { border-bottom: 0; }
+.card.alerts tbody tr:last-child { border-bottom: 0; }
+/* 立場は先に5つだけ出すので、カードを広げて名前を1行に収める */
+.ai-personas { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.ai-pcard { justify-content: flex-start; }

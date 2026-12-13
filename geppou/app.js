@@ -3645,11 +3645,27 @@ function outbreakTraces(list, { labels = true } = {}) {
   const marks = ps.map((p) => { const [la, lo] = coord(p); return { p, b: [lo - MK, lo + MK, la - MK, la + MK] }; });
   const free = (bx, p) => !boxes.some((x) => hit(x.b, bx)) && !marks.some((m) => m.p !== p && hit(m.b, bx));
   const kept = [], skipped = [];
-  for (const p of [...ps].sort((a, b) => score(b) - score(a))) {
+  // 近くの公館で同じ病名（1つ目の病名と向きが同じ）が続くときは、文字を1つにまとめる（「デング熱↑（4公館）」）。印は公館ごとに残し、
+  // 印にマウスを重ねると各公館の記述が出る。いちばん目立つ公館に文字を付け、半径18度以内の同じ病名の公館をそこへ数える
+  const order = [...ps].sort((a, b) => score(b) - score(a));
+  const key1 = (p) => g[p][0].name + TREND_MARK[g[p][0].trend];
+  const follow = new Set(), grpN = new Map();
+  order.forEach((p, i) => {
+    if (follow.has(p)) return;
+    const [la, lo] = coord(p);
+    for (const q of order.slice(i + 1)) {
+      if (follow.has(q) || key1(q) !== key1(p)) continue;
+      const [lb, lq] = coord(q);
+      if (Math.hypot(lb - la, lq - lo) < 18) { follow.add(q); grpN.set(p, (grpN.get(p) || 1) + 1); }
+    }
+  });
+  for (const p of order) {
+    if (follow.has(p)) continue;
     const [la, lo] = coord(p);
     let done = false;
-    // 長い文字（2つの病名）→ 短い文字（1つ目の病名だけ）の順に、置き場所を試す
-    for (const t of [textOf(p, 0), g[p][0].name + TREND_MARK[g[p][0].trend] + (g[p].length > 1 ? "…" : "")]) {
+    const gn = grpN.get(p);
+    // 長い文字（2つの病名）→ 短い文字（1つ目の病名だけ）の順に、置き場所を試す。まとめた公館は「病名↑（N公館）」
+    for (const t of gn ? [`${key1(p)}（${gn}公館）`, key1(p) + "…"] : [textOf(p, 0), key1(p) + (g[p].length > 1 ? "…" : "")]) {
       for (const where of ["top center", "bottom center", "middle right", "middle left"]) {
         const bx = boxAt(la, lo, wOf(t), where);
         if (free(bx, p)) { boxes.push({ p, b: bx }); kept.push({ p, la, lo, t, where, more: 0 }); done = true; break; }
@@ -4757,7 +4773,7 @@ function pageImport() {
       <h3 class="stephd"><span class="stepno">2</span>ファイルまたはフォルダを追加</h3>
       <div class="drop" id="drop"></div>
       <div class="row">
-        <button id="pickFiles">ファイルを選ぶ</button>
+        <button id="pickFiles" class="primary">ファイルを選ぶ</button>
         <button id="pickFolder">フォルダを選ぶ</button>
         <span class="muted">PDF（ZIP形式・通常）・Word（.docx）。医務官配置表（.xlsx）も一緒に入れられます。パスワード付きのPDFもそのまま開きます（別のパスワードのときは入力を求めます）</span>
       </div>
@@ -4788,9 +4804,12 @@ function pageImport() {
     const auto = importMode === "auto";
     $("#iy").disabled = $("#im").disabled = auto;
     drop.classList.toggle("disabled", !ready());
+    // 「ファイルを選ぶ」「フォルダを選ぶ」はドロップ枠の中に置く（ドラッグ＆ドロップを知らない人の入口）。作り直す前に外へ出し、あとで戻す
+    const pickBtns = [$("#pickFiles"), $("#pickFolder")].filter(Boolean);
     drop.innerHTML = ready()
       ? `ここに月報のファイルやフォルダをドラッグ＆ドロップ<br><span class="muted">（このタブのどこに落としても読み込めます。下の提出状況の表の上でも可）</span><br><span class="muted">${auto ? "対象月は各ファイル名から読み取ります" : `すべて ${fmtMonth(importMonth)}分 として読み取ります`}</span>`
       : `手動で指定する場合は、先に ① で年と月を選んでください`;
+    const slot = document.createElement("div"); slot.className = "drop-btns"; slot.append(...pickBtns); drop.append(slot);
     if (!pending.length) { $("#pending").innerHTML = ""; }
     else {
       // 自動のときは、読み取った月ごとの件数を先に見せる
@@ -4879,8 +4898,8 @@ function pageImport() {
     e.preventDefault(); dropOff();
     add(await filesFromDrop(e.dataTransfer));
   };
-  $("#pickFiles").onclick = () => $("#files").click();
-  $("#pickFolder").onclick = () => $("#folder").click();
+  $("#pickFiles").onclick = (e) => { e.stopPropagation(); if (!ready()) { toast("先に年と月を選んでください"); return; } $("#files").click(); };
+  $("#pickFolder").onclick = (e) => { e.stopPropagation(); if (!ready()) { toast("先に年と月を選んでください"); return; } $("#folder").click(); };
   $("#files").onchange = (e) => { add([...e.target.files].map((f) => ({ file: f, path: f.name }))); e.target.value = ""; };
   $("#folder").onchange = (e) => { add([...e.target.files].map((f) => ({ file: f, path: f.webkitRelativePath || f.name }))); e.target.value = ""; };
   $("#start").onclick = () => readFiles(pending.filter((p) => p.sel !== false));
@@ -6578,7 +6597,7 @@ function pageStats() {
       <div class="kpi"><div class="label" title="1公館あたりの受診者数（延べ）の平均">平均受診者数（1公館）</div><div class="value">${f1(all.mean)}<small> 名</small></div><div class="delta muted">標準偏差 ${f1(all.sd)}</div></div>
       <div class="kpi"><div class="label" title="1公館あたりの受診者数（延べ）の中央値">中央値（1公館）</div><div class="value">${f1(all.median)}<small> 名</small></div><div class="delta muted">四分位範囲 ${f1(all.q1)}〜${f1(all.q3)}</div></div>
       <div class="kpi"><div class="label">診断件数（乙表）</div><div class="value">${(realN + zN).toLocaleString("ja-JP")}</div><div class="delta muted">うち実患 ${pct(realN, realN + zN)}</div></div>
-      <div class="kpi"><div class="label" title="前月も月報を提出した${mom.length}公館で、受診者数が増えた・減った公館の数">前月比（${mom.length}公館）</div><div class="value"><span class="up">▲${up}</span> <span class="down">▼${down}</span></div><div class="delta muted">増加 ${up}・減少 ${down}・同数 ${same}</div></div>
+      <div class="kpi"><div class="label" title="前月も月報を提出した${mom.length}公館で、受診者数が増えた・減った公館の数">前月比（${mom.length}公館）</div><div class="value"><span class="trend">▲${up}</span> <span class="trend">▼${down}</span></div><div class="delta muted">増加 ${up}・減少 ${down}・同数 ${same}</div></div>
     </div>
     <div class="card">
       <h3 style="margin-top:0">受診者数の記述統計（1公館あたり・延べ人数）</h3>
@@ -6699,14 +6718,16 @@ function pageDashboard() {
   if (needData()) return;
   const m = curMonth(), rep = reportsOf(m), pr = reportsOf(prevMonth(m)), dis = diseasesOf(m), miss = missingPosts(m), ev = eventsOf(m);
   const tot = sum(rep, (r) => r.total), ptot = sum(pr, (r) => r.total);
-  const delta = (a, b) => (pr.length ? `<div class="delta ${a - b >= 0 ? "up" : "down"}">前月比 ${a - b >= 0 ? "+" : ""}${a - b}</div>` : "");
+  // 前月比：増減は矢印と灰色で示す（受診者が減るのは悪いことではない）。色は要注意のとき（提出公館が減った）だけ
+  const jn = (v) => v.toLocaleString("ja-JP");
+  const delta = (a, b, warnDown = false) => (pr.length ? `<div class="delta ${warnDown && a < b ? "down" : "trend"}">前月比 ${a > b ? "▲" : a < b ? "▼" : "±"}${jn(Math.abs(a - b))}</div>` : "");
   main.innerHTML = `
     <h2>${fmtMonth(m)} ダッシュボード</h2>
     ${homeCard(m)}
     ${(() => { const pk = rosterPack(); return pk && !demoMode && rosterPackMissing(pk).length ? `<div class="okbox rosterpack-nudge">過去の医務官配置表がアプリに入っています。<button class="linklike" id="rpNudge">取り込みのタブで合言葉を入れて取り込む</button>（最初の1回だけ。未提出公館・異動の判定に使います）</div>` : ""; })()}
     <div class="kpis">
-      <div class="kpi kpi-building">${ico("building", "kico")}<div class="label">提出公館</div><div class="value">${rep.length}</div>${delta(rep.length, pr.length)}</div>
-      <div class="kpi kpi-users">${ico("users", "kico")}<div class="label">受診者数（延べ）</div><div class="value">${tot}</div>${delta(tot, ptot)}</div>
+      <div class="kpi kpi-building">${ico("building", "kico")}<div class="label">提出公館</div><div class="value">${jn(rep.length)}</div>${delta(rep.length, pr.length, true)}</div>
+      <div class="kpi kpi-users">${ico("users", "kico")}<div class="label">受診者数（延べ）</div><div class="value">${jn(tot)}</div>${delta(tot, ptot)}</div>
       <div class="kpi kpi-alert">${ico("alert", "kico")}<div class="label">未提出公館</div><div class="value">${miss ? miss.length : "―"}</div>${miss ? "" : '<div class="delta muted">配置表未登録</div>'}</div>
       <div class="kpi kpi-virus">${ico("virus", "kico")}<div class="label">感染症の報告（公館数）</div><div class="value">${new Set(ev.filter((e) => e.kind === "感染症").map((e) => e.post)).size}</div></div>
     </div>
@@ -10949,7 +10970,7 @@ function ovFacts(m) {
 }
 // 答える立場（ペルソナ）：同じ集計・分析項目でも、誰の視点で・誰に向けて答えるかを変える。依頼文の最初に付ける
 const AI_PERSONAS = [
-  { k: "", icon: "◻", title: "指定なし", ex: "立場は指定しない（これまでどおり）", text: "" },
+  { k: "", icon: "○", title: "指定なし", ex: "立場は指定しない（これまでどおり）", text: "" },
   { k: "epi", icon: "🧫", title: "疫学の専門家", ex: "根拠・指標・限界をきちんと示す分析",
     text: `あなたは国際保健・感染症疫学を専門とする疫学者です。次の点を守って分析してください。
 ・記述疫学の観点（時・場所・人）で整理し、増減は前月・前年同月・期間平均など比較の基準を明記する。
@@ -11694,9 +11715,15 @@ function pageAI() {
     const btn = (it, custom) => `<button class="ai-pcard${curKeys.includes(it.k) ? " on" : ""}" data-pk="${esc(it.k)}" aria-pressed="${curKeys.includes(it.k)}">
         <span class="t">${it.icon || "📝"} ${esc(it.title)}</span><span class="ex">${esc(it.ex || "")}</span>${custom ? `<span class="del" data-pdel="${esc(it.k)}" title="削除">✕</span>` : ""}</button>`;
     const cps = customPrompts();
-    $("#aiPrompts").innerHTML = AI_PROMPT_LIST.map((g) => `<div class="ai-pgroup"><div class="gh">${g.group}</div><div class="ai-pgrid">${g.items.map((it) => btn(it)).join("")}</div></div>`).join("")
+    // はじめの群（疫学的な俯瞰）と、選んだ項目のある群だけを出し、残りは「ほかの分析項目」で開く
+    const pall = !!loadPrefs().aiPromptAll;
+    const gShown = AI_PROMPT_LIST.filter((g, i) => pall || i === 0 || g.items.some((it) => curKeys.includes(it.k)));
+    const gRest = AI_PROMPT_LIST.filter((g) => !gShown.includes(g));
+    $("#aiPrompts").innerHTML = gShown.map((g) => `<div class="ai-pgroup"><div class="gh">${g.group}</div><div class="ai-pgrid">${g.items.map((it) => btn(it)).join("")}</div></div>`).join("")
       + `<div class="ai-pgroup"><div class="gh">自分の依頼文</div><div class="ai-pgrid">${cps.map((it) => btn({ ...it, icon: "⭐", ex: it.text.slice(0, 40) + (it.text.length > 40 ? "…" : "") }, true)).join("")}
-         ${btn({ k: "none", icon: "∅", title: "依頼文なし", ex: "集計だけを送り、依頼はAIの画面で書く" })}</div></div>`;
+         ${btn({ k: "none", icon: "∅", title: "依頼文なし", ex: "集計だけを送り、依頼はAIの画面で書く" })}</div></div>`
+      + (pall || gRest.length ? `<button type="button" class="ai-more" id="aiPromptMore" aria-expanded="${pall}">${pall ? "▲ よく使う分析項目だけにする" : `▼ ほかの分析項目（${gRest.reduce((a, g) => a + g.items.length, 0)}）：${gRest.map((g) => esc(g.group)).join("・")}`}</button>` : "");
+    $("#aiPromptMore") && ($("#aiPromptMore").onclick = () => { savePref("aiPromptAll", !pall); drawPrompts(); });
     document.querySelectorAll("[data-pk]").forEach((b) => (b.onclick = (e) => {
       if (e.target.closest("[data-pdel]")) return;
       selectPrompt(b.dataset.pk, true, true);
@@ -11721,8 +11748,14 @@ function pageAI() {
   };
   const titleNow = () => { const its = curKeys.map(promptOf).filter(Boolean), pz = personas.length ? `（${personas.map((k) => personaOf(k).title).join("・")}）` : ""; return (its.length ? its.map((it) => it.title).join("・") : "AI分析") + pz; };
   // 答える立場を選ぶ
+  // よく使う立場だけを先に出し、残りは「ほかの立場」で開く（選んである立場は閉じていても出す）
+  const PERSONA_MAIN = ["", "epi", "clinic", "infect", "exec"];
   const drawPersonas = () => {
-    $("#aiPersonas").innerHTML = AI_PERSONAS.map((x) => `<button class="ai-pcard ai-persona${(x.k ? personas.includes(x.k) : !personas.length) ? " on" : ""}" data-persona="${x.k}" aria-pressed="${x.k ? personas.includes(x.k) : !personas.length}" title="${esc(x.text.split("\n")[0] || x.ex)}"><span class="t">${x.icon} ${esc(x.title)}</span><span class="ex">${esc(x.ex)}</span></button>`).join("");
+    const all = !!loadPrefs().aiPersonaAll, shown = AI_PERSONAS.filter((x) => all || PERSONA_MAIN.includes(x.k) || personas.includes(x.k));
+    const rest = AI_PERSONAS.filter((x) => !shown.includes(x));
+    $("#aiPersonas").innerHTML = shown.map((x) => `<button class="ai-pcard ai-persona${(x.k ? personas.includes(x.k) : !personas.length) ? " on" : ""}" data-persona="${x.k}" aria-pressed="${x.k ? personas.includes(x.k) : !personas.length}" title="${esc(x.text.split("\n")[0] || x.ex)}"><span class="t">${x.icon} ${esc(x.title)}</span><span class="ex">${esc(x.ex)}</span></button>`).join("")
+      + (all || rest.length ? `<button type="button" class="ai-more" id="aiPersonaMore" aria-expanded="${all}">${all ? "▲ よく使う立場だけにする" : `▼ ほかの立場（${rest.length}）：${rest.map((x) => esc(x.title.replace(/の視点$/, ""))).join("・")}`}</button>` : "");
+    $("#aiPersonaMore") && ($("#aiPersonaMore").onclick = () => { savePref("aiPersonaAll", !all); drawPersonas(); });
     document.querySelectorAll("[data-persona]").forEach((b) => (b.onclick = () => {
       const k = b.dataset.persona;
       if (!k) personas = [];
