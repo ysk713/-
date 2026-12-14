@@ -29,6 +29,8 @@ def fill(marks, n, dur):
 
 def main():
     meta = json.load(open(os.path.join(RAW, "songs.json"), encoding="utf-8"))
+    sp = os.path.join(HERE, "sync.json")   # asr_sync.py が Whisper の聞き取りで合わせた各行の秒
+    sync = json.load(open(sp, encoding="utf-8")) if os.path.exists(sp) else {}
     os.makedirs(OUT, exist_ok=True)
     songs, keep = [], set()
     for key, v in sorted(meta.items(), key=lambda kv: (SUBJECTS.index(kv[1]["sub"]), kv[1]["take"])):
@@ -42,6 +44,9 @@ def main():
                                    capture_output=True, text=True).stdout.strip() or v["dur"])
         ls = v["lines"]
         ts = fill(v.get("marks") or [], len(ls), dur)
+        st = sync.get(name)
+        if st and len(st) == len(ls) and os.path.getmtime(sp) > os.path.getmtime(dst):
+            ts = st   # 曲を作り直したあとの古い合わせ方は使わない（asr_transcribe と asr_sync をやり直す）
         songs.append({"sub": v["sub"], "take": v["take"], "genre": GENRE_NAME.get(v["genre"], v["genre"]),
                       "voice": "女性" if v["voice"] == "f" else "男性", "file": name, "dur": round(dur, 1),
                       "lines": [[t, l["text"], l["qid"]] for t, l in zip(ts, ls)]})

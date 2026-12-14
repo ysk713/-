@@ -2096,7 +2096,7 @@ let fsLoading=null;
 function fsLoad(){if(FS.list||fsLoading)return;fsLoading=fetchJSON("songs/songs.json").then(d=>{FS.list=d.songs||[];if(view==="song")render()}).catch(e=>{FS.err=String(e.message||e);if(view==="song")render()})}
 const fsSongs=()=>(FS.list||[]).filter(s=>s.sub===FS.sub);
 const fsCur=()=>FS.i>=0&&FS.list?FS.list[FS.i]:null;
-const fsLineAt=(s,t)=>{let k=-1;s.lines.forEach((l,i)=>{if(t>=l[0]-.15)k=i});return k};
+const fsLineAt=(s,t)=>{let k=-1;s.lines.forEach((l,i)=>{if(t>=l[0]-.05)k=i});return k};
 function fsHighlight(){const s=fsCur(),box=document.getElementById("fs-ly");if(!s)return;const k=fsLineAt(s,FA.currentTime);
   const tt=document.getElementById("fs-time");if(tt)tt.textContent=fmtT(FA.currentTime)+" / "+fmtT(s.dur);
   if(k===FS.line||!box)return;FS.line=k;box.querySelectorAll(".ly").forEach((e,i)=>e.classList.toggle("cur",i===k));
