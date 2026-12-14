@@ -121,7 +121,7 @@ canvas#viz{width:100%;height:56px;display:block}
 .srcgo{font:inherit;background:none;border:0;padding:0 0 0 .5em;color:var(--accent);text-decoration:underline;cursor:pointer}
 .src a,.srclist a{color:var(--accent);text-decoration:underline;word-break:break-all}.srclist ul{margin:6px 0 10px;padding-left:1.2em;font-size:.85rem;line-height:1.6}
 .fsitem .num{opacity:.6;font-size:.85em}
-.fsitem .plays{font-size:.8em;opacity:.75;margin-left:.35em}.fsitem .plays:empty{display:none}
+.transport .btn:disabled{opacity:.4;cursor:default}.fsitem .plays{font-size:.8em;opacity:.75;margin-left:.35em}.fsitem .plays:empty{display:none}
 .fsitem.on{background:var(--accent-soft);border-color:var(--accent);font-weight:700}
 .ly.cur{background:var(--accent-soft)}
 .ly.cur .tx{font-weight:700}
@@ -2098,7 +2098,7 @@ const fsSongs=()=>(FS.list||[]).filter(s=>s.sub===FS.sub);
 const fsCur=()=>FS.i>=0&&FS.list?FS.list[FS.i]:null;
 const fsLineAt=(s,t)=>{let k=-1;s.lines.forEach((l,i)=>{if(t>=l[0]-.05)k=i});return k};
 function fsHighlight(){const s=fsCur(),box=document.getElementById("fs-ly");if(!s)return;const k=fsLineAt(s,FA.currentTime);
-  const tt=document.getElementById("fs-time");if(tt)tt.textContent=fmtT(FA.currentTime)+" / "+fmtT(s.dur);
+  const tt=document.getElementById("fs-time");if(tt)tt.textContent=fmtT(FA.currentTime)+" / "+fmtT(s.dur);const ib=document.getElementById("fs-intro");if(ib)ib.disabled=!(fsIntroAt(s)>FA.currentTime);
   if(k===FS.line||!box)return;FS.line=k;box.querySelectorAll(".ly").forEach((e,i)=>e.classList.toggle("cur",i===k));
   const e=box.children[k];if(e)box.scrollTop=Math.max(0,e.offsetTop-box.offsetTop-box.clientHeight/3)}
 function fsSyncBtn(){const b=document.getElementById("fs-play");if(b)b.textContent=FA.paused?"▶ 再生":"⏸ 一時停止";document.querySelectorAll("[data-fsong]").forEach(x=>x.classList.toggle("on",+x.dataset.fsong===FS.i&&!FA.paused))}
@@ -2106,6 +2106,9 @@ FA.addEventListener("timeupdate",fsHighlight);FA.addEventListener("timeupdate",f
 FA.addEventListener("ended",()=>{fsTrack();fsResetTrack();const l=FS.list||[],cs=(l[FS.i]||{}).sub,n=l.findIndex((s,i)=>i>FS.i&&s.sub===cs);if(n>=0)fsPlay(n);else fsSyncBtn()});  // 流れていた曲と同じ分野の次の曲へ（2026-12-13 曲の途中で別の分野を選んでも、流れている曲の分野で続ける）
 function fsPrev(){const l=FS.list||[],same=l.map((s,i)=>i).filter(i=>l[i].sub===FS.sub);if(!same.length)return;const b=same.filter(i=>i<FS.i);fsPlay(b.length?b[b.length-1]:same[same.length-1])}  // 前の曲（同じ分野。最初の曲の前は最後へ）
 function fsNext(){const l=FS.list||[],same=l.map((s,i)=>i).filter(i=>l[i].sub===FS.sub);if(!same.length)return;const n=same.find(i=>i>FS.i);fsPlay(n!=null?n:same[0])}  // 次の曲（同じ分野。最後の曲の次は最初へ）
+// 前奏を飛ばす：1行目の歌い出しの少し前へ（2026-12-15 利用者の希望）。前奏が2秒未満の曲や、もう歌が始まっていれば押せない
+const fsIntroAt=s=>{const t=s&&s.lines[0]?s.lines[0][0]-.6:0;return t>=1.5?t:-1};
+function fsSkipIntro(){const s=fsCur(),t=fsIntroAt(s);if(s&&t>FA.currentTime)fsPlay(FS.i,t)}
 function fsPlay(i,at){const s=FS.list[i];if(!s)return;if(typeof P!=="undefined"&&P.on)pausePlay();
   // 曲を替えるときは、前の曲を止めてから読み込み直す（iPhone で前の曲が鳴り続けて重なることがあったため。2026-12-13）
   if(FS.i!==i){FA.pause();fsResetTrack();FS.i=i;FS.line=-1;FA.src="songs/"+s.file;FA.load();if(view==="song")render()}
@@ -2118,7 +2121,7 @@ function fsHTML(){
     <details class="field fold" id="fold-fsub" ${FOLD.fsub!==false?"open":""}><summary><span class="label">分野</span><span class="cur">${esc(FS.sub)}</span><span class="hint"></span></summary><div class="opts">${subs.map(x=>LOCKED()&&!FREE_SUBJ.includes(x)?`<button class="opt locked" data-fssub="${esc(x)}" aria-pressed="false" aria-label="${esc(x)}（購入すると使えます）">🔒 ${esc(x)}</button>`:`<button class="opt" data-fssub="${esc(x)}" aria-pressed="${x===FS.sub}">${esc(x)}</button>`).join("")}</div></details>
     <details class="field fold" id="fold-fgenre" ${FOLD.fgenre!==false?"open":""}><summary><span class="label">ジャンル</span><span class="cur">${s&&s.sub===FS.sub?esc(s.genre):fsSongs().length+" 曲"}</span><span class="hint"></span></summary>
     <div class="opts">${fsSongs().map(t=>{const i=FS.list.indexOf(t);return `<button class="opt fsitem${i===FS.i&&!FA.paused?" on":""}" data-fsong="${i}"><span class="num">${t.take}</span> ${esc(t.genre)}<span class="plays" aria-label="聴いた回数">${fsPlays(t)?"🎧"+fsPlays(t):""}</span></button>`}).join("")}</div><p class="note" id="fs-plays">${fsPlaysNote()}</p></details>
-    ${s?`${s.sub!==FS.sub?`<p class="note">再生中：${esc(s.sub)} ${s.take}曲目（${esc(s.genre)}）</p>`:""}<div class="transport"><button class="btn ghost" id="fs-prev" aria-label="前の曲">⏮ 前の曲</button><button class="btn ghost" id="fs-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="fs-play">${FA.paused?"▶ 再生":"⏸ 一時停止"}</button><button class="btn ghost" id="fs-fwd" aria-label="10秒進む">10秒 ⏩</button><button class="btn ghost" id="fs-next" aria-label="次の曲">次の曲 ⏭</button><span class="num" id="fs-time">${fmtT(FA.currentTime)} / ${fmtT(s.dur)}</span></div>
+    ${s?`${s.sub!==FS.sub?`<p class="note">再生中：${esc(s.sub)} ${s.take}曲目（${esc(s.genre)}）</p>`:""}<div class="transport"><button class="btn ghost" id="fs-prev" aria-label="前の曲">⏮ 前の曲</button><button class="btn ghost" id="fs-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="fs-play">${FA.paused?"▶ 再生":"⏸ 一時停止"}</button><button class="btn ghost" id="fs-intro" aria-label="前奏を飛ばす"${fsIntroAt(s)>FA.currentTime?"":" disabled"}>前奏を飛ばす ⏩</button><button class="btn ghost" id="fs-fwd" aria-label="10秒進む">10秒 ⏩</button><button class="btn ghost" id="fs-next" aria-label="次の曲">次の曲 ⏭</button><span class="num" id="fs-time">${fmtT(FA.currentTime)} / ${fmtT(s.dur)}</span></div>
     <div class="toggles"><button class="opt" id="fs-blank" aria-pressed="${!!SG.blank}">穴埋め</button></div>
     <div class="lyrics ${SG.blank?"blank":""}" id="fs-ly">${s.lines.map((l,i)=>`<div class="ly${i===FS.line?" cur":""}" data-fsat="${l[0]}"><span class="tx">${lyHTML(l[1])}${l[2]&&(i===0||s.lines[i-1][2]!==l[2])?`<button class="srcq" data-q="${esc(l[2])}" aria-label="この過去問を解く">第${esc(l[2].slice(0,3))}回 ${esc(l[2].slice(3,4))}-${esc(l[2].slice(4))} ▸解く</button>`:""}</span></div>`).join("")}</div>
     <p class="note">歌詞は過去問から自動で作り、曲は AI（ACE-Step）で作っています。歌い方が歌詞とずれるところがあります。<button class="srcgo" data-gosrc>出典・参考文献</button></p>`:`<p class="note">曲を選ぶと流れます。1曲が終わると、同じ分野の次の曲が流れます。<button class="srcgo" data-gosrc>出典・参考文献</button></p>`}
@@ -2128,7 +2131,7 @@ function bindFS(){const q=s=>document.querySelectorAll(s);
   q("[data-fsong]").forEach(b=>b.onclick=()=>{const i=+b.dataset.fsong;if(i===FS.i&&!FA.paused)FA.pause();else fsPlay(i)});
   q("[data-fsat]").forEach(b=>b.onclick=e=>{if(e.target.closest("button,mark"))return;fsPlay(FS.i,Math.max(0,+b.dataset.fsat-.3))});
   const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
-  on("fs-play",()=>FA.paused?fsPlay(FS.i):FA.pause());on("fs-back",()=>{FA.currentTime=Math.max(0,FA.currentTime-10)});on("fs-fwd",()=>{FA.currentTime=Math.min(FA.duration||1e9,FA.currentTime+10)});on("fs-next",fsNext);on("fs-prev",fsPrev);
+  on("fs-play",()=>FA.paused?fsPlay(FS.i):FA.pause());on("fs-back",()=>{FA.currentTime=Math.max(0,FA.currentTime-10)});on("fs-fwd",()=>{FA.currentTime=Math.min(FA.duration||1e9,FA.currentTime+10)});on("fs-next",fsNext);on("fs-intro",fsSkipIntro);on("fs-prev",fsPrev);
   on("fs-blank",()=>{SG.blank=!SG.blank;render()});
   const box=document.getElementById("fs-ly");if(box){FS.line=-1;fsHighlight()}}
 
