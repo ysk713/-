@@ -105,6 +105,11 @@ console.log("ocr.test.js（職員番号・薬で分割）OK");
 // 同意チェック⑨：旧文言は「医薬品の転送」がはっきり読めたときだけ（「領収書」が読めなかっただけでは旧文言としない）
 const c9 = s => O.consentInfo("同意チェック\n9. 領収書は代金控除翌月に送付され、異動に伴う" + s + "は申込者")["app.consent9_old_wording"];
 assert.deepStrictEqual([c9("医薬品・領収書の転送"), c9("医薬品・領取吾の転送"), c9("医薬品の転送"), c9("医某品の転送")], [false, false, true, true]);
+// ⑨が読めなくても、旧版の案内文（「7月1日発送…9月上旬が目安」「調剤しております」）があれば旧文言の疑いとする。新文言が読めていれば新文言のまま
+const oldNote = "貴館発パウチが7月1日発送の場合、医薬品の貴館到着は9月上旬が目安です。\n薬剤師が順番に調剤しております。\n", newNote = "貴館発パウチが5月11日発送の場合、医薬品の貴館到着は7月上旬が目安です。\n薬剤師が順番に調剤します。\n";
+const c9n = (note, line, head = "同意チェック\n") => O.consentInfo(note + head + line)["app.consent9_old_wording"];
+const broken = "折書は代金控除の翌月に送付きれことに同意します・殿重に伴う医索品の四半は込衝がおウしま";
+assert.deepStrictEqual([c9n(oldNote, broken), c9n(oldNote, broken, "本チック\n"), c9n(newNote, broken), c9n(oldNote, "異動に伴う医薬品・領収書の転送は申込者が対応します")], [true, true, undefined, false]);
 console.log("ocr.test.js（同意チェック⑨）OK");
 // 両面スキャン：裏面（申込書の利用の手引き・注意事項だけのページ）は直前の表の人へ。1人3枚とは限らない
 assert.strictEqual(O.docTypeOf("個人用医薬品購送の利用の手引き\n1. 本制度の対象者は…\n2. 申込方法は…\n3. 控除について…"), "裏面");

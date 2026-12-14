@@ -402,7 +402,10 @@
   // 同意チェック欄：項目の数（番号の最大）と、⑨の文言が旧版か（「医薬品・領収書の転送」の「・領収書」が無い）。レ点は見ない
   function consentInfo(text) {
     const t = clean(text), f = {}, i = t.search(fuzzy("同意チェック"));
-    if (i < 0) return f;
+    // 旧版の申込書は、欄外の案内文も違う（旧：「7月1日発送…9月上旬が目安」「調剤しております」／新：「5月11日発送…7月上旬が目安」「調剤します」）。
+    // ⑨の小さな字が読めなくても、この案内文は読めることが多いので、⑨の新旧が決まらないときの手がかりにする
+    const z = t.replace(/\s/g, ""), oldNote = /調剤しております/.test(z) || (/9月上旬/.test(z) && !/7月上旬/.test(z) && /(発送|パウチ|貴館到着|目安)/.test(z));
+    if (i < 0) { if (oldNote && /(同意します|理解しました|申込者)/.test(z)) f["app.consent9_old_wording"] = true; return f; }
     const nums = new Set();
     for (const line of t.slice(i).split(/\n/)) { const m = line.match(/^[\s|｜\[\]口ロ□☑✓レ・.]{0,6}(\d{1,2})\s*[.．)）]/); if (m && +m[1] >= 1 && +m[1] <= 13) nums.add(+m[1]); }
     const max = Math.max(0, ...nums);
@@ -418,6 +421,7 @@
     // 旧文言と言えるのは「医薬品の転送」がはっきり読めたときだけ（「領収書」が読めなかっただけで旧文言としない）
     // ⑨は両方の版とも「領収書は…」で始まるので、「伴う」と「転送」の間だけを見る（新：医薬品・領収書の転送／旧：医薬品の転送）
     if (transfer) { const m = transfer.replace(/\s/g, "").match(/伴(.{0,10}?)転送/); if (m) f["app.consent9_old_wording"] = /品の?$/.test(m[1]) && !/領|収|書/.test(m[1]); }
+    if (f["app.consent9_old_wording"] === undefined && oldNote) f["app.consent9_old_wording"] = true;
     return f;
   }
 

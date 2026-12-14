@@ -19,6 +19,7 @@
     {"names": ["エンパグリフロジン", "ジャディアンス"], "unit": "mg", "strengths": [10, 25], "max_daily": 25, "psych": false, "old_limit": 0, "indications": ["糖尿病", "心不全", "慢性腎臓病"]},
     {"names": ["ダパグリフロジン", "フォシーガ"], "unit": "mg", "strengths": [5, 10], "max_daily": 10, "psych": false, "old_limit": 0, "indications": ["糖尿病", "心不全", "慢性腎臓病"]},
     {"names": ["フェブキソスタット", "フェブリク"], "unit": "mg", "strengths": [10, 20, 40], "max_daily": 60, "psych": false, "old_limit": 0, "indications": ["痛風", "高尿酸血症"]},
+    {"names": ["トピロキソスタット", "ウリアデック", "トピロリック"], "unit": "mg", "strengths": [20, 40, 60], "max_daily": 160, "psych": false, "old_limit": 0, "indications": ["痛風", "高尿酸血症"]},
     {"names": ["アロプリノール", "ザイロリック"], "unit": "mg", "strengths": [50, 100], "max_daily": 300, "psych": false, "old_limit": 0, "indications": ["痛風", "高尿酸血症"]},
     {"names": ["ボノプラザン", "タケキャブ"], "unit": "mg", "strengths": [10, 20], "max_daily": 40, "psych": false, "old_limit": 0, "indications": ["胃潰瘍", "十二指腸潰瘍", "逆流性食道炎", "ピロリ"]},
     {"names": ["エソメプラゾール", "ネキシウム"], "unit": "mg", "strengths": [10, 20], "max_daily": 40, "psych": false, "old_limit": 0, "indications": ["胃潰瘍", "十二指腸潰瘍", "逆流性食道炎", "ピロリ"]},
