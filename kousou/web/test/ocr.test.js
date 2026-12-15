@@ -285,3 +285,13 @@ console.log("12/1b ok");
   assert.strictEqual(O.extract("申込書", t(y))["app.apply_year_read"], undefined);
   assert.strictEqual(O.extract("申込書", t(2926))["app.apply_year_read"], undefined);
 }
+
+// 同意チェック欄の後半が印刷で切れている申込書（⑧〜⑪が無い）／同意チェック欄が無い古い様式A
+{
+  const full = "同意チェック\n本申込書は申込者本人が記入、同意チェックを行いました\n医薬品代が控除できなかった場合には、右未払い金精算後まで申込みはできません\n領収書は代金控除の翌月に送付されることに同意します。異動に伴う医薬品・領収書の転送は申込者が対応します\n今回申込む医薬品は予防薬、液体、軟膏、座薬、ガス使用吸入薬ではありません\n上記見込み時期は目安です、場合によっては更に時間を要すると理解しました";
+  assert.strictEqual(O.consentInfo(full)["app.consent_missing_items"], undefined);
+  assert.strictEqual(O.consentInfo(full.split("\n").slice(0, 2).join("\n"))["app.consent_missing_items"], "8,10,11");
+  assert.strictEqual(O.consentInfo(full.split("\n").slice(0, 5).join("\n"))["app.consent_missing_items"], "11");
+  const old = O.consentInfo("様式A\n個人用医薬品購送申込書\n官職 一等書記官\n氏名 架空 一郎\n(注) 1 個人用医薬品購送依頼りん請の都度、本「申込書」も添付が必要。\n2 本「申込書」は、福利厚生室にて保管の必要がある。");
+  assert.strictEqual(old["app.consent_item_count"], "0");
+}

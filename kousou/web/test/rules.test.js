@@ -127,3 +127,14 @@ console.log("12/1 rules ok");
   const c = kase("年郎", "1", "在架空国大使館", "2026-12-01", "2026-11-30", "高血圧症", [drug("アムロジピン錠5mg", 5, "mg", 1, 100)], { app: { apply_year_read: "2028" } });
   assert.ok(rv.review(c).some(f => f.item === "①日付" && /2028年/.test(f.msg || f.message || JSON.stringify(f))), "年の読み替えの知らせが無い");
 }
+
+// 同意チェック欄の後半が読めない申込書は要確認／同意チェック欄が無い古い様式Aはエラー／「リュウマチ」は「リウマチ」として適応を見る
+{
+  const d = [drug("アムロジピン錠5mg", 5, "mg", 1, 100)];
+  has(kase("切子", "A0123456", "在架空国大使館", "2026-12-04", "2026-12-04", "高血圧症", d, { app: { consent_missing_items: "8,9,10,11" } }), CHECK, "同意チェック");
+  const oldA = kase("古子", "A0123456", "在架空国大使館", "2026-12-04", "2026-12-04", "高血圧症", d, { app: { consent_item_count: 0, old_form_features: "同意チェック欄が無い古い様式" } });
+  has(oldA, ERROR, "申込書様式");
+  assert.ok(rv.review(oldA).some(f => /同意チェック欄が無い古い様式/.test(f.msg) && !/0項目/.test(f.msg)));
+  hasNot(kase("梨子", "A0123456", "在架空国大使館", "2026-12-04", "2026-12-04", "慢性関節リュウマチ", [drug("ジセレカ錠200mg", 200, "mg", 1, 100)]), f => f.item === "⑬保険適応", "リュウマチ＝リウマチ");
+  console.log("12/15 rules ok");
+}

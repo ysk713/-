@@ -1,6 +1,10 @@
 {
   "_comment": "薬品マスタ。ここに登録された値はAIの判断より優先される。names[0]を一般名とする。max_dailyはunit基準の1日最大量。psych: true=向精神薬 / false=非該当 / null=未照合。old_limit: 9月までの投薬期間上限（0=制限なし）。new_drug_until: 新薬14日制限が外れる日。hormone28: 28日周期製剤。ok_days: 28の倍数以外で許容する日数。値は参考値なので、添付文書・薬剤部回答で随時更新すること。",
   "drugs": [
+    {"names": ["ビフィズス菌", "ラックビー", "ラックビー微粒N"], "unit": "g", "strengths": [], "max_daily": 6, "psych": false, "old_limit": 0, "indications": ["腸内菌叢", "整腸", "下痢", "便秘", "腹部膨満", "腸炎", "過敏性腸"]},
+    {"names": ["ジピリダモール", "ペルサンチン"], "unit": "mg", "strengths": [12.5, 25, 100], "max_daily": 400, "psych": false, "old_limit": 0, "indications": ["狭心症", "心筋梗塞", "虚血性心疾患", "うっ血性心不全", "弁置換", "ネフローゼ"]},
+    {"names": ["メトトレキサート", "リウマトレックス", "メトレート"], "unit": "mg", "strengths": [2], "max_daily": 16, "psych": false, "old_limit": 0, "indications": ["関節リウマチ", "若年性特発性関節炎", "乾癬"]},
+    {"names": ["フィルゴチニブ", "ジセレカ"], "unit": "mg", "strengths": [100, 200], "max_daily": 200, "psych": false, "old_limit": 0, "indications": ["関節リウマチ", "潰瘍性大腸炎"]},
     {"names": ["アムロジピン", "ノルバスク", "アムロジン"], "unit": "mg", "strengths": [2.5, 5, 10], "max_daily": 10, "psych": false, "old_limit": 0, "indications": ["高血圧", "狭心症"]},
     {"names": ["オルメサルタン", "オルメテック"], "unit": "mg", "strengths": [5, 10, 20, 40], "max_daily": 40, "psych": false, "old_limit": 0, "indications": ["高血圧"]},
     {"names": ["テルミサルタン", "ミカルディス"], "unit": "mg", "strengths": [20, 40, 80], "max_daily": 80, "psych": false, "old_limit": 0, "indications": ["高血圧"]},

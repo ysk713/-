@@ -133,7 +133,10 @@
         const cnt = app.consent_item_count;
         if (cnt !== nItems || tri(app.consent_wording_current) === false) {
           const feat = app.old_form_features || "";
-          add(ERROR, "申込書様式", `旧版の申込書が使用されています（同意チェック${cnt}項目${feat ? "・" + feat : ""}）。`);
+          add(ERROR, "申込書様式", cnt ? `旧版の申込書が使用されています（同意チェック${cnt}項目${feat ? "・" + feat : ""}）。` : `旧版の申込書が使用されています（${feat || "同意チェック欄なし"}）。現行の様式（同意チェック11項目）で出し直してもらってください。`);
+        } else if (app.consent_missing_items) {
+          const miss = String(app.consent_missing_items).split(",").map(n => "①②③④⑤⑥⑦⑧⑨⑩⑪"[+n - 1] || n);
+          add(CHECK, "同意チェック", `同意チェック欄の ${miss.join("")} が読み取れません。印刷の縮小・はみ出しで欄の下が切れている（項目が足りない）ことがあります。原本で11項目そろっているか確認してください。`);
         }
         if (unchecked.length) add(ERROR, "同意チェック", "レ点がない項目：" + unchecked.map(i => `(${i})`).join("、"));
         if (app.consent9_old_wording && cnt === nItems && !r.consent9_old_wording_ok) add(ERROR, "同意チェック", "同意チェック⑨が旧版の文言の可能性があります（「医薬品・領収書の転送」の「・領収書」が読めません）。⑨の文字は小さく、OCRで「・領収書」だけが抜けることもあるので、原本の⑨の行を必ず目で確認してください。");
@@ -297,7 +300,7 @@
       if (disease && m) {
         const verified = (r.verified_indication_ok || []).some(v => this.m.same(v.drug, generic) && norm(disease).includes(norm(v.disease)));
         // 同じ意味の病名の言い換え（脂質代謝異常症＝脂質異常症、高LDL＝高コレステロール など）
-        const dz = norm(disease).replace(/脂質代謝異常/g, "脂質異常・高脂血").replace(/高ldl|ldl高値/gi, "高コレステロール").replace(/痛風/g, "痛風・高尿酸").replace(/偏頭痛/g, "片頭痛").replace(/高ldl-?c血症/gi, "高コレステロール血症");
+        const dz = norm(disease).replace(/脂質代謝異常/g, "脂質異常・高脂血").replace(/高ldl|ldl高値/gi, "高コレステロール").replace(/痛風/g, "痛風・高尿酸").replace(/偏頭痛/g, "片頭痛").replace(/リュウマチ/g, "リウマチ").replace(/高ldl-?c血症/gi, "高コレステロール血症");
         const hitInd = (m.indications || []).some(k => dz.includes(norm(k)));
         const hitNot = (m.not_indicated || []).find(k => norm(disease).includes(norm(k)));
         if (!verified && hitNot && !hitInd) add(ERROR, "⑬保険適応", `${tag}：病名「${disease}」は保険適応外です。薬剤部へ確認してください。`);

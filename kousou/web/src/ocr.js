@@ -405,13 +405,27 @@
     // 旧版の申込書は、欄外の案内文も違う（旧：「7月1日発送…9月上旬が目安」「調剤しております」／新：「5月11日発送…7月上旬が目安」「調剤します」）。
     // ⑨の小さな字が読めなくても、この案内文は読めることが多いので、⑨の新旧が決まらないときの手がかりにする
     const z = t.replace(/\s/g, ""), oldNote = /調剤しております/.test(z) || (/9月上旬/.test(z) && !/7月上旬/.test(z) && /(発送|パウチ|貴館到着|目安)/.test(z));
-    if (i < 0) { if (oldNote && /(同意します|理解しました|申込者)/.test(z)) f["app.consent9_old_wording"] = true; return f; }
+    if (i < 0) {
+      if (oldNote && /(同意します|理解しました|申込者)/.test(z)) f["app.consent9_old_wording"] = true;
+      // ずっと古い様式A（同意チェック欄が無く、「官職」「（注）1 個人用医薬品購送依頼りん請の都度…」だけのもの）
+      if (/官職/.test(z) && /(りん請の都度|福利厚生室にて保管)/.test(z)) { f["app.consent_item_count"] = "0"; f["app.old_form_features"] = "同意チェック欄が無い古い様式"; }
+      return f;
+    }
     const nums = new Set();
     for (const line of t.slice(i).split(/\n/)) { const m = line.match(/^[\s|｜\[\]口ロ□☑✓レ・.]{0,6}(\d{1,2})\s*[.．)）]/); if (m && +m[1] >= 1 && +m[1] <= 13) nums.add(+m[1]); }
     const max = Math.max(0, ...nums);
     // 項目数：11まで読めれば現行版。旧版（9項目）は、OCRで行が抜けただけと区別がつかないので「送付先公館名」欄があるときだけ旧版とする
     if (max >= 11) f["app.consent_item_count"] = "11";
     else if (fuzzy("送付先公館名").test(t.replace(/\s/g, ""))) { f["app.consent_item_count"] = "9"; f["app.old_form_features"] = "「送付先公館名」欄あり"; }
+    else {
+      // 現行版の後半の項目（⑧⑩⑪。⑨は字が小さくOCRで崩れやすいので見ない）が読めない：印刷の縮小・はみ出しで欄の下が切れていることがある。OCRの抜けとも区別できないので要確認にとどめる
+      const zz = t.slice(i).replace(/\s/g, ""), tail = {
+        8: [fuzzy("未払い金"), fuzzy("精算後まで"), fuzzy("控除できなかった")],
+        10: [fuzzy("ガス使用"), fuzzy("予防薬、液体")],
+        11: [fuzzy("見込み時期"), fuzzy("時期は目安"), fuzzy("更に時間を要する")] };
+      const miss = Object.keys(tail).filter(k => !tail[k].some(re => re.test(zz)));
+      if (miss.length) f["app.consent_missing_items"] = miss.join(",");
+    }
     const cand = t.slice(i).split(/\n/).filter(l => /転送/.test(l) && /(異動|伴う|医薬品|対応|申込者|込者)/.test(l));
     // 読み直した⑨の行（最後に足してある）を優先し、「転送」の直前の文字で新旧を見る（新：…領収書の転送／旧：…医薬品の転送）
     const seg9 = cand.map(l => { const m = l.replace(/\s/g, "").match(/(.{0,6})転送/); return m ? m[1] : ""; }).filter(Boolean);
