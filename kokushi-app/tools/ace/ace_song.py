@@ -39,6 +39,10 @@ SONG_GENRES = {
     "funk":    (False, "funky Japanese pop, slap bass, clean guitar cutting, brass hits, groovy {v} vocals singing in Japanese"),
     "citypop": (False, "Japanese city pop, 80s style, smooth electric piano, groovy bass, smooth {v} vocals singing in Japanese"),
 }
+# 男女の掛け合い（2026-12-15 利用者の希望）：男性がラップ、女性がバラードで歌う。問題と答えの2行は男性のラップ、解説の行は女性の歌。
+# 作り直すときに DUET=<曲の一覧の JSON> で指定した曲だけこのジャンルにする（声は "mf"）
+DUET_CAPTION = ("Japanese hip hop duet, male rapper and female singer trading parts, the male raps the verses with a clear confident flow, "
+                "the female sings soft emotional ballad melodies, piano and strings, punchy drums, clear Japanese vocals")
 
 
 SONGS_PER = {s: 10 for s in SUBJECTS}   # 1分野3曲のときも、全分野10曲にする（2026-12-08 利用者の希望）
@@ -115,8 +119,18 @@ def new_yomi(sub, l):
 
 def lyrics_for(lines, rap=True):
     """前奏・間奏を短くするため（2026-12-07 利用者の希望）、[Intro] や区切りを付けず、全部の行を1つの歌の区切りにまとめる"""
+    if rap == "duet":
+        # 過去問ごとに、問題・答えの2行は男性のラップ、残りの行は女性のバラード
+        out, prev, k = [], None, 0
+        for l in lines:
+            k = k + 1 if l["qid"] == prev else 0; prev = l["qid"]
+            tag = "[Verse - male rap]" if k < 2 else "[Chorus - female vocal, ballad]"
+            if not out or out[-1] != tag and (k == 0 or k == 2):
+                out.append(tag)
+            out.append(sing_text(l["yomi"], l["text"]))
+        return "\n".join(out)
     out = ["[Verse - rap]" if rap else "[Verse]"]
-    out += [sing_text(l["yomi"]) for l in lines]
+    out += [sing_text(l["yomi"], l["text"]) for l in lines]
     return "\n".join(out)
 
 
@@ -124,15 +138,36 @@ H2K = str.maketrans({chr(c): chr(c + 0x60) for c in range(0x3041, 0x3097)})
 K2H = str.maketrans({chr(c + 0x60): chr(c) for c in range(0x3041, 0x3097)})
 
 
-def sing_text(y):
+def sing_text(y, text=""):
     """ACE に渡す歌詞。助詞の「は」は読みで「わ」にしてあるので、残る「は」は語の中の「は」（肺炎・背部など）。
     ひらがなの「は」だと ACE が「わ」と歌うことがあるので、カタカナの「ハ」で渡す（2026-12-09）"""
+    # KANA_MODE=hira：読みのひらがなをそのまま渡す。kata：全部カタカナで渡す。ほか（mix）：下の手直しをして渡す（2026-12-15 比べるため）
+    mode = os.environ.get("KANA_MODE", "mix")
+    if mode == "hira":
+        return y
+    if mode == "kata":
+        return y.translate(H2K)
     # 「ください」は ACE が「くさい」と「だ」を飛ばすので、「くだ さい」と区切って渡す（2026-12-09）
+    # 「りはびり」「りは」は「は」だけ「ハ」にすると ACE が頭の「り」を飛ばして「はびり」と歌うので、語ごとカタカナで渡す（2026-12-15 利用者の指摘）
+    y = re.sub(r"りは(?=びり|で|わ|\s|$)", "リハ", y).replace("リハびり", "リハビリ")
     y = y.replace("ください", "くだ さい").replace("は", "ハ")
+    # ACE が崩して歌う語は、その語を含む語ごとカタカナで渡す（語の途中だけカタカナにすると頭の音を飛ばすことがあるため）。2026-12-15 利用者の指摘：
+    # りすく→よすく、ろーしゅつ→でっしゅつ、しひょー→しのう、るびー→のびー、かんそく→けんそく（逆の意味）、べっど→飛ばす、しぼー→しおう
+    HARD = ("りすく", "ろーしゅつ", "しひょー", "るびー", "かんそく", "べっど", "しぼー")
+    y = " ".join(w.translate(H2K) if any(h in w for h in HARD) else w for w in y.split(" "))
     # 「ふぁ」「てぃ」など小さい ぁぃぅぇぉ の入った外来語は、ひらがなだと「ふあ」と分けて歌うので、その語をカタカナで渡す（2026-12-09 セファゾリン）
     y = " ".join(w.translate(H2K) if re.search(r"[ぁぃぅぇぉ]", w) else w for w in y.split(" "))
+    # ら行で始まる語は、ACE が頭の音を崩して歌うことが多い（りすく→よすく、るびー→のびー、れんぞく→やんぞく、れーせー→やせい、ろーしゅつ→でっしゅつ）。
+    # 語ごとカタカナで渡す（語の途中だけカタカナにすると、リハびり→はびり のように頭を飛ばすため。2026-12-15 利用者の指摘）
+    y = " ".join(w.translate(H2K) if re.match(r"[らりるれろラリルレロ]", w) else w for w in y.split(" "))
+    # ひらがなの長音「ー」は ACE が崩して歌うことがある（れーせー→やせい、ろーしゅつ→でっしゅつ、しひょー→しのう）ので、
+    # ふつうの書き方に戻して渡す：え段＋ー → い、お段＋ー → う（れいせい・ろうしゅつ。2026-12-15 利用者の指摘）
+    y = re.sub(r"([えけげせぜてでねへべぺめれ])ー", r"\1い", y)
+    y = re.sub(r"([おこごそぞとどのほぼぽもよろょ])ー", r"\1う", y)
     # 5音以下の短い行（「ぽりお」など答えだけの行）は、頭の音を飛ばしやすいので、全部カタカナで渡す（2026-12-09）
-    if len(re.sub(r"[\sゃゅょぁぃぅぇぉャュョァィゥェォ]", "", y)) <= 5:
+    # 答えだけの短い行（【収縮性心膜炎】など12音以下）も、途中を崩したり飛ばしたりするので全部カタカナで渡す（2026-12-15 利用者の指摘）
+    n = len(re.sub(r"[\sゃゅょぁぃぅぇぉャュョァィゥェォ]", "", y))
+    if n <= 5 or (re.fullmatch(r"\s*【[^】]*】\s*", text or "") and n <= 12):
         y = y.translate(H2K)
     return y
 
@@ -228,6 +263,7 @@ def main():
         todo = [p for s in names for p in plan(s, max(takes, 3)) if p[0] in relines]
     if takes == 1 and voice == "m":
         todo = [(k, t, g, "m") for k, t, g, v in todo]
+    duet = set(json.load(open(os.environ["DUET"], encoding="utf-8"))) if os.environ.get("DUET") else set()
     print(f"作る曲 {len(todo)} 曲", flush=True)
     if not todo:
         return
@@ -242,7 +278,12 @@ def main():
     print(llm.initialize(checkpoint_dir=ck, lm_model_path="acestep-5Hz-lm-1.7B", backend="mlx", device="mps")[0][:200], flush=True)
     for key, take, genre, voice in todo:
         sub = key.split("#")[0]
-        rap, cap = (True, CAPTION[voice]) if genre == "hiphop" else (SONG_GENRES[genre][0], SONG_GENRES[genre][1].format(v="female" if voice == "f" else "male"))
+        if key in duet:
+            genre, voice = "duet", "mf"
+        if genre == "duet":
+            rap, cap = "duet", DUET_CAPTION
+        else:
+            rap, cap = (True, CAPTION[voice]) if genre == "hiphop" else (SONG_GENRES[genre][0], SONG_GENRES[genre][1].format(v="female" if voice == "f" else "male"))
         if key in avoid:
             lines = pick_lines(sub, n_groups, avoid=avoid[key])
             for k2 in avoid:
