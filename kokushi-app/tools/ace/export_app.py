@@ -13,7 +13,7 @@ RAW = os.path.join(HERE, "songs-raw")
 OUT = os.path.join(APP, "songs")
 SUBJECTS = ["必修", "循環器", "呼吸器", "消化器", "腎・泌尿器", "内分泌・代謝", "血液", "神経", "感染症", "小児",
             "産婦人科", "精神", "公衆衛生", "整形外科", "眼科", "耳鼻咽喉科", "皮膚科"]
-GENRE_NAME = {"hiphop": "hip hop", "lofi": "lo-fi hip hop", "trap": "trap", "jazz": "jazz hip hop", "wa": "Japanese fusion hip hop", "jpop": "J-pop", "rock": "rock", "edm": "EDM pop", "reggae": "reggae", "funk": "funk pop", "citypop": "city pop"}   # 画面のジャンル名は英語（2026-12-09 利用者の希望）
+GENRE_NAME = {"hiphop": "hip hop", "lofi": "lo-fi hip hop", "trap": "trap", "jazz": "jazz hip hop", "wa": "Japanese fusion hip hop", "jpop": "J-pop", "rock": "rock", "edm": "EDM pop", "reggae": "reggae", "funk": "funk pop", "citypop": "city pop", "duet": "duet (rap × ballad)"}   # 画面のジャンル名は英語（2026-12-09 利用者の希望）
 
 
 def fill(marks, n, dur):
@@ -48,7 +48,7 @@ def main():
         if st and len(st) == len(ls) and os.path.getmtime(sp) > os.path.getmtime(dst):
             ts = st   # 曲を作り直したあとの古い合わせ方は使わない（asr_transcribe と asr_sync をやり直す）
         songs.append({"sub": v["sub"], "take": v["take"], "genre": GENRE_NAME.get(v["genre"], v["genre"]),
-                      "voice": "女性" if v["voice"] == "f" else "男性", "file": name, "dur": round(dur, 1),
+                      "voice": {"f": "女性", "m": "男性", "mf": "男女"}.get(v["voice"], "男性"), "file": name, "dur": round(dur, 1),
                       "lines": [[t, l["text"], l["qid"]] for t, l in zip(ts, ls)]})
     for f in os.listdir(OUT):
         if f.endswith(".m4a") and f not in keep:
