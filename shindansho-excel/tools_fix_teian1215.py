@@ -69,7 +69,7 @@ for a, note in (("J14", "大使・総領事・臨時代理大使などの職名�
         ws[a].font = Font(name=ws["J14"].font.name, size=9, color="FF8C8C8C")
         done.append(f"16 {a}")
 
-# ---- 17：「例：…」の灰色をもっと薄く（表示形式の色 [Color16]＝濃い灰 → [Color15]＝薄い灰）----
+# ---- 17：「例：…」の灰色（12/16 追記：このファイルのパレットでは [Color15] は青だった。tools_fix_reibun1216.py で [Color7] に直した）----
 for cf in ws.conditional_formatting:
     for r in cf.rules:
         if r.dxf is not None and r.dxf.numFmt is not None and "[Color16]" in (r.dxf.numFmt.formatCode or ""):

@@ -1123,6 +1123,15 @@ def check_template():
     for dv in ws.data_validations.dataValidation:
         if dv.prompt and len(dv.prompt) > 24:
             problems.append(f"入力時の吹き出しが長い（{dv.sqref}・{len(dv.prompt)}字）：Excel で切れる")
+    # 例文のある欄は、Delete で例文を消しても例が分かるよう、選んだときの説明の枠に例を出す（12/16 利用者の希望）
+    for a in ("E5", "H5", "E6", "H6", "E8", "H8", "E9", "H9", "D11", "D12", "D14", "E15", "H15", "D18", "F18", "H18", "K18", "O18",
+              "D19", "F19", "H19", "K19", "O19", "D21", "E21", "F21", "G21", "H21", "B24", "C33", "E33", "F24", "G24", "H33", "K24", "N33",
+              "J24", "DG24"):
+        r0, c0 = openpyxl.utils.cell.coordinate_to_tuple(a)
+        hit = [dv for dv in ws.data_validations.dataValidation for part in str(dv.sqref).split()
+               if (lambda b: b[1] <= r0 <= b[3] and b[0] <= c0 <= b[2])(openpyxl.utils.range_boundaries(part))]
+        if not hit or not hit[0].showInputMessage or "例" not in (hit[0].prompt or ""):
+            problems.append(f"{a}：欄を選んだときの説明の枠に例が出ない（Delete で例文を消すと例が分からなくなる）")
     lists = {str(dv.sqref): dv.type for dv in ws.data_validations.dataValidation}
     if lists.get("D24:D33") != "list" or lists.get("F24:F33") != "list":
         problems.append("各行の用法・単位に▼の一覧がない（▼のままでよいとのご判断）")
@@ -1130,8 +1139,18 @@ def check_template():
         if any(d.fill is not None and d.fill.fill_type for d in sh.column_dimensions.values()):
             problems.append(f"「{sh.title}」シートの列全体に色が付いている（表の下の空いた所が灰色になる）")
     ex_rules = [r for cf in ws.conditional_formatting for r in cf.rules if r.formula and r.formula[0].startswith("LEFT(") and r.formula[0].endswith("=\"例：\"")]
-    if not ex_rules or any(r.dxf is None or r.dxf.numFmt is None or "[Color15]" not in r.dxf.numFmt.formatCode or r.dxf.font is not None for r in ex_rules):
-        problems.append("灰色の例は文字の色ではなく表示形式の色（薄い灰色 [Color15]）で付ける（文字の色だと、入力中も灰色のまま）")
+    if not ex_rules or any(r.dxf is None or r.dxf.numFmt is None or r.dxf.font is not None for r in ex_rules):
+        problems.append("灰色の例は文字の色ではなく表示形式の色で付ける（文字の色だと、入力中も灰色のまま）")
+    # [ColorN] はこのファイルの色の一覧（パレット）の N+7 番。一覧は標準から変えてあるので、実際の色で確かめる（12/15に青になった）
+    import zipfile as _zf
+    _sty = _zf.ZipFile(SRC).read("xl/styles.xml").decode("utf-8")
+    _pal = re.findall(r'rgb="(\w+)"', re.search(r"<indexedColors>.*?</indexedColors>", _sty, re.S).group(0))
+    for r in ex_rules:
+        m = re.search(r"\[Color(\d+)\]", (r.dxf.numFmt.formatCode if r.dxf is not None and r.dxf.numFmt is not None else "") or "")
+        rgb = _pal[int(m.group(1)) + 7][-6:] if m else ""
+        if not (rgb and rgb[0:2] == rgb[2:4] == rgb[4:6] and 0xA0 <= int(rgb[0:2], 16) <= 0xD0):
+            problems.append(f"「例：…」の色が薄い灰色でない（{r.dxf.numFmt.formatCode if r.dxf is not None and r.dxf.numFmt is not None else 'なし'} → #{rgb}）")
+            break
     # Excel の数式は1つ 8,192字まで（超えると Excel で開けない・式が壊れる）
     too_long = [f"{sh.title}!{c.coordinate}（{len(c.value)}字）" for sh in wb for row in sh.iter_rows() for c in row
                 if isinstance(c.value, str) and c.value.startswith("=") and len(c.value) > 8000]
