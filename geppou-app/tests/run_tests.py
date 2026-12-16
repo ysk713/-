@@ -3425,6 +3425,40 @@ def t_daily_fix_1215(browser, base):
     finally:
         app.close()
 
+@test("12-16 の日替わりチェックの指摘：脂肪性肝疾患は消化器、好酸球増多症・カフェイン依存、邦人対応の地図のフィジー、邦人援護の区分の合計、記述統計の小数、要旨の空白、中の切り替えの上の空き")
+def t_daily_fix_1216(browser, base):
+    want = {"非アルコール性脂肪性肝疾患": "消化器", "非アルコール性脂肪肝炎": "消化器", "NAFLD": "消化器", "NASH": "消化器", "MASLD": "消化器", "MASH": "消化器",
+            "代謝機能障害関連脂肪性肝疾患": "消化器", "アルコール性脂肪肝": "消化器", "アルコール性膵炎": "消化器", "アルコール性肝障害": "消化器",
+            "アルコール依存症": "精神", "急性アルコール中毒": "精神", "好酸球増多症": "血液", "好酸球増加症": "血液", "カフェイン依存": "精神", "脂肪肝": "消化器"}
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+        eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        # 邦人対応の地図：日付変更線の近くの公館（フィジー）の印が 180 度を越えない
+        xs = app.js("caseTraces(casesOf(curMonth(), 'hogo'), 'hogo').flatMap((t) => t.x || [])")
+        ok(xs and all(-180 <= x <= 180 for x in xs), f"経度が -180〜180 の外: {xs}")
+        # 区分の合計＝件数（その他も載せる）
+        t = app.js("hogoBreakdownText([{kind:'病気',post:'A'},{kind:'病気',post:'A'},{kind:'事故',post:'B'},{kind:'その他',post:'C'},{kind:'',post:'D'}])")
+        ok("その他 2" in t, f"区分に「その他」がない: {t}")
+        # 記述統計：平均・標準偏差・四分位はいつも小数1けた
+        app.tab("stats"); app.page.wait_for_timeout(300)
+        cells = app.js("""(() => { const t = [...document.querySelectorAll('table.stats')].find((t) => /標準偏差/.test(t.textContent)); return [...t.querySelectorAll('tbody tr')].flatMap((r) => [3, 4, 6, 7, 8].map((i) => r.cells[i].textContent.trim())); })()""")
+        ok(cells and all(re.fullmatch(r"[\d,]+\.\d", c) for c in cells), f"小数1けたでない: {cells}")
+        # 中の切り替えの上の空き：帯の下から見出しまで 80px 未満
+        gap = app.js("(() => { const tb = document.querySelector('.topbar').getBoundingClientRect().bottom; const h = [...document.querySelectorAll('main > h2')].find((x) => x.offsetParent); return Math.round(h.getBoundingClientRect().top - tb); })()")
+        ok(gap < 80, f"見出しの上の空きが大きい: {gap}px")
+        # 要旨：「前の12か月 のデータなし」の空白がない
+        txt = app.js("(() => { const d = document.createElement('div'); keyPointBlocks(Object.keys(state.reports).map((k) => state.reports[k].month).filter((v, i, a) => a.indexOf(v) === i).sort().slice(-12), {}).forEach((e) => d.append(e)); return d.textContent; })()")
+        ok("のデータなし" in txt and "か月 のデータなし" not in txt, f"要旨の空白: {txt[:200]}")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")
