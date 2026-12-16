@@ -1,6 +1,6 @@
 """画像問題の歌詞（tools/lyrics/gazou_draft.json の10問）で、試しに5問ずつ2曲作る（2026-12-16）。安心メッセージを1曲に1つ入れる。男性のラップ（所見と診断）と女性のバラード（覚え方）の掛け合い。
 TRIES 回（既定6）作り、Whisper で聞き取れない行が最も少ないものを songN_best.mp3 にする。アプリの曲は変えない。
-実行: ~/AIworkplace/tools-ext/ACE-Step-1.5/.venv/bin/python tools/ace/gazou_song.py 出力フォルダ [--dry]（kokushi-app で）"""
+実行: ~/AIworkplace/tools-ext/ACE-Step-1.5/.venv/bin/python tools/ace/gazou_song.py 出力フォルダ [曲の番号…] [--dry]（kokushi-app で）"""
 import json, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -14,6 +14,7 @@ for s in json.load(open(os.path.join(HERE, "..", "lyrics", "gazou_draft.json"), 
     lines = [l for i, d in enumerate(s["q"]) for l in (sp(s["msg"], None) if i == 3 else []) + sp(d["l"], d["qid"])]   # 安心メッセージは3問目のあと
     mora = sum(len(re.sub(r"[\s／【】、。・]", "", l["yomi"])) for l in lines)
     SONGS.append((s["name"], lines, A.lyrics_for(lines, "duet"), round(max(len(lines) * 3.6, mora / 5.2) + 6)))
+ONLY = {int(x) for x in sys.argv[2:] if x.isdigit()}   # 作る曲の番号（書かなければ全部）
 if "--dry" in sys.argv:
     for name, lines, ly, dur in SONGS:
         print(name, len(lines), "行", dur, "秒"); print(ly)
@@ -26,6 +27,7 @@ dit, llm = AceStepHandler(), LLMHandler()
 dit.initialize_service(project_root=A.ACE, config_path="acestep-v15-turbo", device="mps")
 llm.initialize(checkpoint_dir=os.path.join(A.ACE, "checkpoints"), lm_model_path="acestep-5Hz-lm-1.7B", backend="mlx", device="mps")
 for n, (name, lines, ly, dur) in enumerate(SONGS, 1):
+    if ONLY and n not in ONLY: continue
     print(name, len(lines), "行", dur, "秒", flush=True)
     best = None
     for tr in range(int(os.environ.get("TRIES", "6"))):
