@@ -53,6 +53,8 @@
 - `index.html` … Pages 版。`python3 kokushi-app/build.py` で `src/app.html` から作る（直接編集しない）
 - `voice/` … VOICEVOX で録音した人の声（MP3）と `clips.json`（どの行の声か、クレジット）。読み上げ40・ラップ60、すべて VOICEVOX:ずんだもん。声を公開・配布するときはクレジット表記が必要
 - `songs/` … 完成曲（2026-12-07〜）。ACE-Step 1.5（MIT。作った曲は商用にも使える）で作った歌つきの曲（1曲約1分半、必修・公衆衛生は10曲、ほかは3曲）と、歌詞・各行の歌い出しの秒の `songs.json`。曲の作り方は `tools/ace/ace_song.py`、アプリ用の書き出しは `python3 kokushi-app/tools/ace/export_app.py`。画面では作曲の欄の上の「完成曲を聞く」。iPhone 版では必修以外は購入後に聞ける。
+  - **完成曲を作り直すとき**（2026-12-16 利用者の方針）：過去問の歌詞の間に、その回のために**全く新しく書いた**「医師の心得」と「試験前の不安を和らげる安心メッセージ」を入れる。これまでの言葉（`data/rapgen.json` の `_hot`、`tools/ace/calm.json`）は使い回さない。短い4行で韻を踏み、医学的に誤りのないこと、「必ず受かる」のような約束はしないこと。安心メッセージは `tools/ace/calm.json` に書き足し、`ace_song.py` の `add_calm` が曲に入れる（心得を入れる処理はまだ無いので、次に作り直すときに同じ形で足す）。ただし 2026-12-16 に作り直す7曲（耳鼻咽喉科10・消化器2・産婦人科4・呼吸器2・小児10・循環器5・公衆衛生6）は安心メッセージだけ。
+  - **画像問題**（2026-12-16〜。`songs/18_*.m4a`。別立ての項目にはせず、曲に入っている分野（`topics`）のどの一覧にも「画像」の印で並べる。これから作る曲は1曲1分野にする）：別冊の画像が必要な過去問を、画像の見え方を言葉にした歌詞で覚える曲。1曲5問＋安心メッセージ1つ、男女の掛け合い。歌詞は `tools/lyrics/gazou_draft.json`（歌詞は厚生労働省の別冊PDFの画像と見比べてから書く）、曲を作るのは `tools/ace/gazou_song.py`、一覧に入れるのは `tools/ace/gazou_add.py`。「解く」の画面には別冊の画像も出す（`img/`。`tools/bessatsu_img.py` で切り出し、`src/app.html` の `BESSATSU_IMG` に書く。2026-12-16 利用者の判断）。厚生労働省ホームページの利用規約（PDL1.0）に沿って、出典と加工したことを画像の下に書く。第三者の権利の申し出があった画像は外す。画像を入れていない問題は、別冊PDF（直接開けることを確かめた回は `BESSATSU`）か出典のページへのリンクにする。
 - `snd/` … 楽器の録音サンプル（MP3）と `meta.json`。作り方は `tools/snd/`（`build_real.py`・`build_rdrums.py`）。
   - ドラム（`rdrum_std`・`rdrum_power`・`rdrum_jazz`）：Virtuosity Drums（https://github.com/sfzinstruments/virtuosity_drums 、CC0）。本物のドラムセットの録音で、強弱3段階×交互打ち。マイクの混ぜ方を変えて3種類（ふつう・迫力・ジャズ）。
   - ピアノ：Salamander Grand Piano（Alexander Holm。https://github.com/sfzinstruments/SalamanderGrandPiano 、CC BY 3.0）。
