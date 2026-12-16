@@ -2827,7 +2827,7 @@ def t_daily_1109(browser, base):
             const ov = (await periodBlocks('2026-08', 12, new Set(['overview']), { label: '', scope: '' })).map(e => e.textContent).join('\\n');
             return { cls, regs, rg, anyOld, lon: lay.lonaxis && lay.lonaxis.range, lat: lay.lataxis && lay.lataxis.range, ov, mapOpt: { ...mapOpt } };
         }""")
-        eq(r["cls"], ["検診・予防接種等(Z)"] * 4 + ["外傷・中毒", "感染症", "精神・行動", "消化器", "感染症", "呼吸器", "外傷・中毒", "感染症", "循環器", "症状・徴候", "皮膚", "外傷・中毒", "精神・行動", "感染症"], "分類")
+        eq(r["cls"], ["検診・予防接種等(Z)"] * 4 + ["外傷・中毒", "感染症", "精神・行動", "消化器", "感染症", "呼吸器", "外傷・中毒", "感染症", "循環器", "症状・徴候", "皮膚", "外傷・中毒", "精神・行動", "検診・予防接種等(Z)"], "分類")
         eq(r["regs"], ["アフリカ", "アジア", "大洋州", "ヨーロッパ", "中東", "北米", "中南米"], "地域が7つになっていない")
         eq(r["rg"], ["中南米", "大洋州", "北米"], "公館の地域")
         ok(not r["anyOld"], "月報の地域に米州・アジア・大洋州が残っている")
@@ -3362,8 +3362,8 @@ def t_daily_fix_1213(browser, base):
         eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
         # 地図：近くの公館の同じ病名は「病名↑（N公館）」の1つの文字にまとめる（印は公館ごとに残す）
         r = app.js("""(() => { const tr = outbreakTraces(outbreaksOf(curMonth()).filter((o) => o.trend !== '減少・終息'))[0];
-          const t = tr.text.filter(Boolean), base = t.map((x) => x.replace(/（[0-9]+公館）|…|　ほか[0-9]+公館/g, '').split('・')[0]);
-          const near = []; tr.x.forEach((x, i) => tr.x.forEach((x2, j) => { if (i < j && tr.text[i] && tr.text[j] && Math.hypot(x - x2, tr.y[i] - tr.y[j]) < 18 && tr.text[i].split('・')[0].replace(/（.*|…|　.*/g, '') === tr.text[j].split('・')[0].replace(/（.*|…|　.*/g, '')) near.push(tr.text[i] + '／' + tr.text[j]); }));
+          const t = tr.text.filter(Boolean), base = t.map((x) => x.replace(/（[0-9]+公館）|…|＋ほか[0-9]+公館/g, '').split('・')[0]);
+          const near = []; tr.x.forEach((x, i) => tr.x.forEach((x2, j) => { if (i < j && tr.text[i] && tr.text[j] && Math.hypot(x - x2, tr.y[i] - tr.y[j]) < 18 && tr.text[i].split('・')[0].replace(/（.*|…|＋.*/g, '') === tr.text[j].split('・')[0].replace(/（.*|…|＋.*/g, '')) near.push(tr.text[i] + '／' + tr.text[j]); }));
           return { grouped: t.filter((x) => /（[0-9]+公館）/.test(x)), near, marks: tr.x.length }; })()""")
         ok(r["grouped"], f"同じ病名がまとまっていない: {r}")
         eq(r["near"], [], "近くの公館で同じ病名の文字が並ぶ")
@@ -3388,6 +3388,39 @@ def t_daily_fix_1213(browser, base):
         ok(app.page.locator("#aiPersonas [data-persona]").count() > n1 and app.page.locator("#aiPrompts [data-pk]").count() > p1, "ほかの立場・分析項目が開かない")
         app.page.click('[data-persona="occ"]'); app.page.click("#aiPersonaMore")
         ok(app.page.locator('[data-persona="occ"]').count() == 1, "選んだ立場が閉じると消える")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
+@test("12-14・12-15 の日替わりチェックの指摘：曝露後予防・潜在性結核は Z、思春期・自律神経失調症・肋軟骨炎・産後の乳房・ピル・運動不足・神経障害性疼痛、地図の「＋ほか」、AI分析の期間のボタン、1024 のタブ")
+def t_daily_fix_1215(browser, base):
+    want = {"狂犬病曝露後予防": "Z", "狂犬病暴露後予防": "Z", "HIV曝露後予防": "Z", "曝露後接種": "Z", "PEP": "Z", "狂犬病": "感染症", "HIV感染症": "感染症",
+            "動物咬傷（狂犬病曝露後予防）": "外傷", "潜在性結核感染症": "Z", "LTBI": "Z", "結核": "感染症", "思春期早発症": "内分泌", "思春期遅発症": "内分泌",
+            "自律神経失調症": "精神", "自律神経障害": "神経", "鼠径部膨隆": "症状", "肋軟骨炎": "筋骨格", "ティーツェ症候群": "筋骨格",
+            "産褥乳腺炎": "妊娠", "産後乳腺炎": "妊娠", "乳頭亀裂": "妊娠", "悪露停滞": "妊娠", "乳腺炎": "腎尿路", "低用量ピル": "Z", "低用量ピル処方": "Z",
+            "運動不足": "Z", "身体活動不足": "Z", "神経障害性疼痛": "神経", "神経痛": "神経"}
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.set_viewport_size({"width": 1024, "height": 768})
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+        eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        # 地図：別の病名の数は「＋ほか○公館」、同じ病名のまとめは「（○公館）」
+        t = app.js("outbreakTraces(outbreaksOf(curMonth()).filter((o) => o.trend !== '減少・終息'))[0].text.filter(Boolean)")
+        ok(not any("　ほか" in x for x in t), f"「　ほか」が残っている: {t}")
+        # 1024：タブの名前が縁に付かない（左右に6px以上）、タブは1行
+        app.tab("dashboard")
+        m = app.js("""[...document.querySelectorAll('#tabs button[data-page]')].filter(b => b.querySelector('.tlab') && b.offsetParent).map(b => { const r = b.getBoundingClientRect(), q = b.querySelector('.tlab').getBoundingClientRect(); return [b.dataset.page, Math.round(r.right - q.right), Math.round(r.top)]; })""")
+        ok(all(x[1] >= 6 for x in m), f"タブの名前が縁に付く: {m}")
+        eq(len({x[2] for x in m}), 1, "タブが1行に収まらない")
+        # 1024：AI分析の期間のボタンが1段
+        app.tab("ai"); app.page.wait_for_selector("[data-aiper]")
+        tops = app.js("[...document.querySelectorAll('[data-aiper]')].map(b => Math.round(b.getBoundingClientRect().top))")
+        eq(len(set(tops)), 1, f"AI分析の期間のボタンが2段に折れる: {tops}")
         eq(app.errors, [], "画面のエラー")
     finally:
         app.close()

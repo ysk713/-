@@ -3635,7 +3635,7 @@ function outbreakTraces(list, { labels = true } = {}) {
   const CH = 3.8 * zk, LH = 4.4 * zk, MK = 2.1 * zk, OFF = 2.4 * zk;
   const lab = new Map(), pos = new Map(), boxes = [];
   const score = (p) => (rising(p) ? 100 : 0) + g[p].length;
-  const textOf = (p, more) => g[p].slice(0, 2).map((o) => o.name + TREND_MARK[o.trend]).join("・") + (g[p].length > 2 ? "…" : "") + (more ? `　ほか${more}公館` : "");
+  const textOf = (p, more) => g[p].slice(0, 2).map((o) => o.name + TREND_MARK[o.trend]).join("・") + (g[p].length > 2 ? "…" : "") + (more ? `＋ほか${more}公館` : "");
   // 文字の幅：全角1字＝1、半角（数字・記号）＝0.6
   const wOf = (t) => [...t].reduce((n, c) => n + (/[ -~]/.test(c) ? 0.6 : 1), 0) * CH;
   const boxAt = (la, lo, w, where) => where === "top center" ? [lo - w / 2, lo + w / 2, la + OFF, la + OFF + LH]
@@ -3646,7 +3646,8 @@ function outbreakTraces(list, { labels = true } = {}) {
   const free = (bx, p) => !boxes.some((x) => hit(x.b, bx)) && !marks.some((m) => m.p !== p && hit(m.b, bx));
   const kept = [], skipped = [];
   // 近くの公館で同じ病名（1つ目の病名と向きが同じ）が続くときは、文字を1つにまとめる（「デング熱↑（4公館）」）。印は公館ごとに残し、
-  // 印にマウスを重ねると各公館の記述が出る。いちばん目立つ公館に文字を付け、半径18度以内の同じ病名の公館をそこへ数える
+  // 印にマウスを重ねると各公館の記述が出る。いちばん目立つ公館に文字を付け、同じ地域で半径25度以内の同じ病名の公館をそこへ数える。
+  // 置けなかった別の病名の公館は「＋ほか○公館」（同じ病名のまとめ「（○公館）」と見分けられるように、病名の文字に続けて書く）
   const order = [...ps].sort((a, b) => score(b) - score(a));
   const key1 = (p) => g[p][0].name + TREND_MARK[g[p][0].trend];
   const follow = new Set(), grpN = new Map();
@@ -3656,7 +3657,7 @@ function outbreakTraces(list, { labels = true } = {}) {
     for (const q of order.slice(i + 1)) {
       if (follow.has(q) || key1(q) !== key1(p)) continue;
       const [lb, lq] = coord(q);
-      if (Math.hypot(lb - la, lq - lo) < 18) { follow.add(q); grpN.set(p, (grpN.get(p) || 1) + 1); }
+      if (Math.hypot(lb - la, lq - lo) < 25 && regionOf(q) === regionOf(p)) { follow.add(q); grpN.set(p, (grpN.get(p) || 1) + 1); }
     }
   });
   for (const p of order) {
@@ -3683,7 +3684,7 @@ function outbreakTraces(list, { labels = true } = {}) {
   for (const k of kept) {
     let t = k.t;
     if (k.more) {
-      const t2 = t + `　ほか${k.more}公館`, bx = boxAt(k.la, k.lo, wOf(t2), k.where);
+      const t2 = t + `＋ほか${k.more}公館`, bx = boxAt(k.la, k.lo, wOf(t2), k.where);
       const self = boxes.findIndex((x) => x.p === k.p), keep = boxes.splice(self, 1)[0];
       if (free(bx, k.p)) { t = t2; boxes.push({ p: k.p, b: bx }); } else boxes.push(keep);
     }
@@ -11600,7 +11601,7 @@ function pageAI() {
         <div id="aiPostList" class="ai-postlist"></div>
         <p class="ai-warn-soft">⚠ 少ない国だけの集計は件数が少なく、個人が推測されやすくなります。1〜2件は「3未満」と表記しますが、送る前に特に注意して確認してください。</p>
       </div>
-      <div class="row ai-regions"><b>期間：</b><span class="seg">${[[0, "今月のみ"], [6, "📈 直近6か月の推移"], [12, "📈 直近12か月の推移"], [36, "📈 直近36か月（3年）の推移"], [60, "📈 直近60か月（5年）の推移"], [-1, "📈 全期間の推移"]].map(([v, l]) => `<button data-aiper="${v}">${l}</button>`).join("")}</span></div>
+      <div class="row ai-regions"><b>期間：</b><span class="seg">${[[0, "今月のみ"], [6, "📈 6か月の推移"], [12, "📈 12か月の推移"], [36, "📈 3年の推移"], [60, "📈 5年の推移"], [-1, "📈 全期間の推移"]].map(([v, l]) => `<button data-aiper="${v}">${l}</button>`).join("")}</span></div>
       <div class="row" style="margin:10px 0 0"><b>答える立場</b><span class="muted">（誰の視点で・誰に向けて答えてもらうか。<b>3つまで</b>選べます。押すたびに選択／解除。依頼文の最初に入ります）</span></div>
       <div id="aiPersonas" class="ai-pgrid ai-personas"></div>
       <div class="row" style="margin:10px 0 0"><b>分析項目</b><span class="muted">（複数選べます。押すたびに選択／解除。選んだ項目を1つの依頼文にまとめ、項目ごとに見出しを付けて答えるよう頼みます）</span><span id="aiPickN" class="muted"></span></div>
