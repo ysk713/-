@@ -117,6 +117,24 @@ def new_yomi(sub, l):
     return l["yomi"]
 
 
+def add_calm(lines, key, meta):
+    """作り直す曲の途中（過去問の組と組の間のどこか1か所）に、試験前の不安を和らげるメッセージ（calm.json）を1組（短い4行）入れる。もう入っている曲はそのまま。
+    過去問ではないので qid は None（アプリでは「解く」ボタンが出ない）。CALM=0 で入れない（2026-12-16 利用者の希望。医師の心得は入れない）"""
+    if os.environ.get("CALM") == "0" or any(l.get("calm") is not None for l in lines):
+        return lines
+    calm = json.load(open(os.path.join(HERE, "calm.json"), encoding="utf-8"))
+    used = [l["calm"] for m in meta.values() for l in m["lines"] if l.get("calm") is not None]
+    rng = random.Random("calm-" + key)
+    few = min(used.count(i) for i in range(len(calm)))   # ほかの曲で使っていないものから選ぶ
+    c = rng.choice([i for i in range(len(calm)) if used.count(i) == few])
+    x = calm[c]
+    new = [{"text": t, "yomi": y, "qid": None, "calm": c} for a, b in ((0, 1), (2, 3)) for t, y in zip(x[a].split("／"), x[b].split("／"))]
+    cuts = [i for i in range(1, len(lines)) if lines[i]["qid"] != lines[i - 1]["qid"]]
+    cuts = cuts[1:] or cuts or [len(lines)]   # 最初の1問のすぐあとは避ける
+    at = rng.choice(cuts)
+    return lines[:at] + new + lines[at:]
+
+
 def lyrics_for(lines, rap=True):
     """前奏・間奏を短くするため（2026-12-07 利用者の希望）、[Intro] や区切りを付けず、全部の行を1つの歌の区切りにまとめる"""
     if rap == "duet":
@@ -153,7 +171,7 @@ def sing_text(y, text=""):
     y = y.replace("ください", "くだ さい").replace("は", "ハ")
     # ACE が崩して歌う語は、その語を含む語ごとカタカナで渡す（語の途中だけカタカナにすると頭の音を飛ばすことがあるため）。2026-12-15 利用者の指摘：
     # りすく→よすく、ろーしゅつ→でっしゅつ、しひょー→しのう、るびー→のびー、かんそく→けんそく（逆の意味）、べっど→飛ばす、しぼー→しおう
-    HARD = ("りすく", "ろーしゅつ", "しひょー", "るびー", "かんそく", "べっど", "しぼー")
+    HARD = ("りすく", "ろーしゅつ", "しひょー", "るびー", "かんそく", "べっど", "しぼー", "ほハば")
     y = " ".join(w.translate(H2K) if any(h in w for h in HARD) else w for w in y.split(" "))
     # 「ふぁ」「てぃ」など小さい ぁぃぅぇぉ の入った外来語は、ひらがなだと「ふあ」と分けて歌うので、その語をカタカナで渡す（2026-12-09 セファゾリン）
     y = " ".join(w.translate(H2K) if re.search(r"[ぁぃぅぇぉ]", w) else w for w in y.split(" "))
@@ -248,7 +266,7 @@ def main():
         for k, m in meta.items():
             sub = k.split("#")[0]
             ok = {str(g[0][4]) for g in gen.get(sub, [])}
-            if any(str(l["qid"]) not in ok for l in m["lines"]):
+            if any(l["qid"] and str(l["qid"]) not in ok for l in m["lines"]):
                 bad.append(k)
         for k in bad:
             sub = k.split("#")[0]
@@ -295,6 +313,7 @@ def main():
             lines = pick_lines(sub, n_groups, take)
         if not lines:
             print("✗", sub, "歌詞なし", flush=True); continue
+        lines = add_calm(lines, key, meta)
         ly = lyrics_for(lines, rap)
         # 曲の長さ：1行の歌はおよそ3.6秒。長さに余裕があると、前奏・間奏・後奏が長くなるので、ほぼ歌の分だけにする
         # ただし字数の多い歌詞は詰め込まれて歌い飛ばされるので、1秒あたり5.2音に収まる長さは取る（2026-12-09）
@@ -330,7 +349,7 @@ def main():
                 print("  LRC 失敗:", e, flush=True)
             mk = marks_for([l["yomi"] for l in lines], lrc) if lrc else []
             sc = cram(lines, mk)
-            note = ""
+            note, nbad = "", None
             # ASR=1 のとき：できた曲を Whisper で6秒ずつ聞き取って歌詞と突き合わせ、半分も聞き取れない行（歌い飛ばしの疑い）1行につき1点（Whisper は歌の聞き取りの誤りが多いので軽く）、
             # 最後の行が曲の終わり4秒以内に始まる（歌い切れない）なら5点を足して、いちばん点の低いものを選ぶ（2026-12-13）
             if os.environ.get("ASR"):
@@ -343,21 +362,22 @@ def main():
                     rr = json.loads(subprocess.run(["/opt/anaconda3/bin/python3", os.path.join(HERE, "asr_score.py"), wf], capture_output=True, text=True, check=True).stdout)
                     bad = [i for i, r in enumerate(rr) if r is not None and r < .5]
                     late = bool(mk) and mk[-1] is not None and mk[-1] > float(dur) - 4
-                    sc += len(bad) + (5 if late else 0)
+                    nbad = len(bad)
+                    sc += nbad * float(os.environ.get("ASR_W", "1")) + (5 if late else 0)  # ASR_W：聞き取れない行1行の重み
                     note = f"  聞き取れない行 {len(bad)} {[lines[i]['text'][:12] for i in bad]}" + ("  最後の行が終わりぎりぎり" if late else "")
                 except Exception as e:
                     note = f"  聞き取り失敗 {e}"
             print(f"  {key} {tr + 1} 回目  点 {sc:.1f}{note}", flush=True)
             if best is None or sc < best[0]:
                 if best: os.remove(best[1]["path"])
-                best = (sc, a, lrc, mk)
+                best = (sc, a, lrc, mk, nbad)
             else:
                 os.remove(a["path"])
             if sc == 0:
                 break
         if best is None:
             continue
-        _, a, lrc, marks = best
+        _, a, lrc, marks, nbad = best
         fid = "k" + hashlib.sha1(key.encode()).hexdigest()[:10]
         os.replace(a["path"], os.path.join(OUT, fid + ".mp3"))
         meta[key] = {"sub": sub, "take": take, "genre": genre, "file": fid + ".mp3", "bpm": BPM, "dur": dur, "voice": voice, "lines": lines, "marks": marks, "lrc": lrc}
@@ -367,7 +387,7 @@ def main():
             for i, l in enumerate(lines):
                 m = marks[i] if i < len(marks) and marks[i] is not None else None
                 f.write(f"{'%6.1f' % m if m is not None else '     -'}  {l['text']}　（{l['yomi']}）  [{l['qid']}]\n")
-        print(f"✓ {key} {genre}/{voice}  {time.time() - t1:.0f} 秒  marks {sum(m is not None for m in marks)}/{len(lines)}", flush=True)
+        print(f"✓ {key} {genre}/{voice}  {time.time() - t1:.0f} 秒  marks {sum(m is not None for m in marks)}/{len(lines)}  採用した曲の聞き取れない行 {nbad}/{len(lines)}", flush=True)
 
 
 if __name__ == "__main__":
