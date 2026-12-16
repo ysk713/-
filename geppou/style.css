@@ -1569,3 +1569,5 @@ main { max-width: min(1680px, 100%); }
 /* 12-15：狭い画面でタブの「ダッシュボード」が縁に付かないよう、名前の長いダッシュボードのボタンだけ少し広げ、絵との間を少し詰める */
 .topbar .tabs button[data-page="dashboard"] { flex-grow: 1.3; }
 @media (max-width: 1280px) and (min-width: 761px) { .topbar .tabs button, .topbar .tabs button:not(.active) { gap: 4px; } }
+/* 12-16：中の切り替え（集計・分析／推移 など）の上の空きを詰め、見出しが上がるように（タブの真下に三角で指す形はそのまま） */
+main > .subnav { margin-top: -14px; margin-bottom: 12px; }

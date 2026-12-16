@@ -3867,6 +3867,8 @@ function describe(vals) {
   return { n, total, mean, sd, min: v[0], q1: q(0.25), median: q(0.5), q3: q(0.75), max: v[n - 1], cv: mean ? sd / mean : 0 };
 }
 const f1 = (x) => (Number.isFinite(x) ? (Math.round(x * 10) / 10).toLocaleString("ja-JP") : "―");
+// 表の列で小数点の位置がそろうよう、いつも小数1けたで出す（「14」ではなく「14.0」。12-16）
+const f1x = (x) => (Number.isFinite(x) ? x.toLocaleString("ja-JP", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "―");
 const pct = (a, b) => (b ? `${(Math.round((a / b) * 1000) / 10).toFixed(1)}%` : "―");
 
 // ドーナツ（円）グラフ。上位6つまで表示し、残りは「その他」にまとめる
@@ -6605,8 +6607,8 @@ function pageStats() {
       <div class="table-wrap"><table class="stats">
         <thead><tr><th>地域</th><th class="num">公館数</th><th class="num">合計</th><th class="num">平均</th><th class="num">標準偏差</th><th class="num">最小</th><th class="num">第1四分位</th><th class="num">中央値</th><th class="num">第3四分位</th><th class="num">最大</th><th class="num">変動係数</th></tr></thead>
         <tbody>${rows.map((r) => `<tr class="${r.g === "全体" ? "sub" : ""}"><td>${r.g === "全体" ? "全体" : `<span class="dot" style="background:${regionColor(r.g)}"></span>${esc(r.g)}`}</td>
-          <td class="num">${r.d.n}</td><td class="num">${r.d.total.toLocaleString("ja-JP")}</td><td class="num">${f1(r.d.mean)}</td><td class="num">${f1(r.d.sd)}</td>
-          <td class="num" title="${esc(r.minP || "")}">${f1(r.d.min)}<small class="muted"> ${esc(r.minP || "")}</small></td><td class="num">${f1(r.d.q1)}</td><td class="num"><b>${f1(r.d.median)}</b></td><td class="num">${f1(r.d.q3)}</td>
+          <td class="num">${r.d.n}</td><td class="num">${r.d.total.toLocaleString("ja-JP")}</td><td class="num">${f1x(r.d.mean)}</td><td class="num">${f1x(r.d.sd)}</td>
+          <td class="num" title="${esc(r.minP || "")}">${f1(r.d.min)}<small class="muted"> ${esc(r.minP || "")}</small></td><td class="num">${f1x(r.d.q1)}</td><td class="num"><b>${f1x(r.d.median)}</b></td><td class="num">${f1x(r.d.q3)}</td>
           <td class="num" title="${esc(r.maxP || "")}">${f1(r.d.max)}<small class="muted"> ${esc(r.maxP || "")}</small></td><td class="num">${r.d.mean ? pct(r.d.sd, r.d.mean) : "―"}</td></tr>`).join("")}</tbody>
       </table></div>
       <h3>受診者の構成比</h3>
@@ -8709,6 +8711,8 @@ function caseInput(kind, f, v) {
   return `<input data-f="${f}" value="${esc(v)}" size="14">`;
 }
 
+// 区分ごとに印を少しずらしたとき、日付変更線の近く（フィジー 178.44 度など）で 180 度を越えて地図の反対の端に出ないよう、内側に戻す
+const wrapLon = (x) => (x > 180 ? 180 - (x - 180) - 0.1 : x < -180 ? -180 + (-180 - x) + 0.1 : x);
 function caseTraces(list, type) {
   const traces = [];
   if (type === "evac") {
@@ -8739,7 +8743,7 @@ function caseTraces(list, type) {
       if (!ps.length) continue;
       const off = CASE_KINDS.indexOf(k);
       traces.push({ type: "scatter", mode: "markers", name: k, customdata: ps,
-        x: ps.map((p) => coord(p)[1] + 2 * Math.cos(off * 1.26)), y: ps.map((p) => coord(p)[0] + 1.5 * Math.sin(off * 1.26)),
+        x: ps.map((p) => wrapLon(coord(p)[1] + 2 * Math.cos(off * 1.26))), y: ps.map((p) => coord(p)[0] + 1.5 * Math.sin(off * 1.26)),
         marker: { size: ps.map((p) => 9 + 3 * g[p].length), color: KIND_COLORS[k], line: { color: "#fff", width: 1 } },
         text: ps.map((p) => `<b>${p}：${k}（${g[p].length}件）</b><br>` + g[p].slice(0, 4).map((c) => wrap(c.note)).join("<br>")), hoverinfo: "text" });
     }
@@ -10267,7 +10271,7 @@ function keyPointBlocks(ms, ai = {}) {
   const prep = pms.flatMap((mm) => reportsOf(mm)), ptot = sum(prep, (r) => r.total);
   const pc = (a, b) => (b ? `${a - b >= 0 ? "+" : ""}${Math.round((100 * (a - b)) / b)}%` : "―");
   const lab = ms.length === 1 ? "前月" : `前の${ms.length}か月`;
-  out.push(LI(`受診者数：延べ${tot.toLocaleString()}名（${lab} ${prep.length ? `${ptot.toLocaleString()}名、${pc(tot, ptot)}` : "のデータなし"}）。月報 ${rep.length}件${ms.length > 1 ? `（${ms.length}か月）` : ""}。`));
+  out.push(LI(`受診者数：延べ${tot.toLocaleString()}名（${lab}${prep.length ? ` ${ptot.toLocaleString()}名、${pc(tot, ptot)}` : "のデータなし"}）。月報 ${rep.length}件${ms.length > 1 ? `（${ms.length}か月）` : ""}。`));
   const miss = missingPosts(m), ro = rosterFor(m);
   if (miss) out.push(LI(`提出（${fmtMonth(m)}）：${reportsOf(m).length}公館が提出、未提出 ${miss.length}公館${miss.length ? `（${miss.slice(0, 8).map((y) => y.post).join("、")}${miss.length > 8 ? " ほか" : ""}）` : ""}。${ro ? `医務官配置表の${ro.length}公館のうち、医務官がいない（空席・退避中など）${ro.filter((r) => !r.staffed).length}公館は対象外。` : ""}`));
   const ob = {};
@@ -10606,10 +10610,12 @@ function evacBreakdown(evs) {
 }
 // 理由・手段の内訳（丙表から拾えなかった「記載なし」は載せない。拾えたものがなければ何も書かない）
 // 邦人援護の要約（区分と多い公館）。表の前に一文で読めるように
+// 区分の合計が件数と合うよう、載せなかった区分（その他・記載なし・5つ目以降）は「その他 ○」にまとめる（12-16）
+const kindShown = (kinds) => kinds.slice(0, 4).reduce((a, [, v]) => a + v, 0);
 const hogoBreakdownText = (hgs) => {
   const cnt = (f) => Object.entries(hgs.reduce((a, c) => { const k = f(c); if (k) a[k] = (a[k] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]);
   const kinds = cnt((c) => c.kind && c.kind !== "その他" ? c.kind : ""), posts = cnt((c) => c.post);
-  return `${posts.length}公館から。${kinds.length ? `区分：${kinds.slice(0, 4).map(([k, v]) => `${k} ${v}`).join("、")}。` : ""}${posts[0] && posts[0][1] > 1 ? `多い公館：${posts.slice(0, 3).filter((x) => x[1] > 1).map(([k, v]) => `${k} ${v}件`).join("、")}。` : ""}`;
+  return `${posts.length}公館から。${kinds.length ? `区分：${[...kinds.slice(0, 4).map(([k, v]) => `${k} ${v}`), ...(hgs.length - kindShown(kinds) > 0 ? [`その他 ${hgs.length - kindShown(kinds)}`] : [])].join("、")}。` : ""}${posts[0] && posts[0][1] > 1 ? `多い公館：${posts.slice(0, 3).filter((x) => x[1] > 1).map(([k, v]) => `${k} ${v}件`).join("、")}。` : ""}`;
 };
 const evacBreakdownText = (evs) => { const b = evacBreakdown(evs), j = (xs) => xs.filter(([k]) => !/記載なし/.test(k)).map(([k, v]) => `${k} ${v}`).join("、"), r = j(b.reason), mn = j(b.means); return `${r ? `理由（疾病分類）：${r}。` : ""}${mn ? `手段：${mn}。` : ""}`; };
 async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: "全世界" }) {
