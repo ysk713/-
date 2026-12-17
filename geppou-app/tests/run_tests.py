@@ -3459,6 +3459,32 @@ def t_daily_fix_1216(browser, base):
     finally:
         app.close()
 
+@test("12-17 の日替わりチェックの指摘：発疹チフス・発疹熱は感染症、停留睾丸は腎尿路生殖器、グラフの縦軸に3けた区切り")
+def t_daily_fix_1217(browser, base):
+    want = {"発疹チフス": "感染症", "発疹熱": "感染症", "流行性発疹チフス": "感染症", "つつが虫病": "感染症", "突発性発疹": "感染症",
+            "発疹": "皮膚", "薬疹": "皮膚", "停留睾丸": "腎尿路", "停留精巣": "腎尿路", "移動性精巣": "腎尿路"}
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+        eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        # 数の軸だけに区切りを付ける（月の軸・分類の軸・決めてある軸はそのまま）
+        eq(app.js("commaAxes([{x: ['a', 'b'], y: [1200, 3400]}], {}).yaxis.tickformat"), ",", "数の縦軸")
+        eq(app.js("commaAxes([{x: ['a', 'b'], y: [1200, 3400]}], {}).xaxis"), None, "文字の横軸")
+        eq(app.js("commaAxes([{x: [1, 2], y: [1, 2]}], {yaxis: {tickformat: '.0%'}}).yaxis.tickformat"), ".0%", "決めてある軸")
+        eq(app.js("commaAxes([{x: [1, 2], y: [1, 2]}], {yaxis: {type: 'log'}}).yaxis.tickformat"), None, "対数の軸")
+        # 推移の受診者数のグラフ：縦軸の目盛りが「4,000」のように出る
+        app.tab("trend"); app.page.wait_for_timeout(1200)
+        ticks = app.js("[...document.querySelectorAll('.js-plotly-plot')].filter((g) => g.offsetParent)[0].querySelectorAll('.ytick text').length ? [...[...document.querySelectorAll('.js-plotly-plot')].filter((g) => g.offsetParent)[0].querySelectorAll('.ytick text')].map((t) => t.textContent) : []")
+        ok(any("," in t for t in ticks) and not any(re.fullmatch(r"\d{4,}", t) for t in ticks), f"縦軸の目盛り: {ticks}")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")

@@ -3830,6 +3830,19 @@ function topStack(traces, layout, keep = 5) {
     hovertemplate: `その他（${rest.map((t) => t.name).join("・").slice(0, 80)}）：%{${vk}}<extra></extra>` };
   return bars.filter((_, i) => top.has(i)).concat(other);
 }
+// 数の軸の目盛りに3けた区切りを付ける（「4000」→「4,000」。カード・表の書き方とそろえる。12-17）
+// 値がすべて数の軸だけ。日付・対数・分類の軸や、目盛りの書き方を決めてある軸はそのまま
+function commaAxes(traces, layout) {
+  const out = Object.assign({}, layout);
+  for (const ax of ["x", "y"]) {
+    const key = ax + "axis", cur = (layout && layout[key]) || {};
+    if (cur.tickformat || cur.tickvals || ["date", "log", "category", "multicategory"].includes(cur.type)) continue;
+    const vals = traces.filter((t) => (t.xaxis || "x") === "x" && (t.yaxis || "y") === "y").flatMap((t) => (Array.isArray(t[ax]) ? t[ax].slice(0, 200) : []));
+    if (!vals.length || !vals.every((v) => v === null || (typeof v === "number" && Number.isFinite(v)))) continue;
+    out[key] = Object.assign({}, cur, { tickformat: "," });
+  }
+  return out;
+}
 function plot(el, traces, layout, config = {}) {
   const base = { paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: { color: css("--text"), family: "inherit", size: 13 },
     margin: { l: 90, r: 20, t: 56, b: 40 }, template: chartTemplate() };
@@ -3838,6 +3851,7 @@ function plot(el, traces, layout, config = {}) {
   const mt = traces[0] && traces[0].type !== "heatmap" ? monthTickAxis(traces[0].x || []) : null;
   if (mt) layout = Object.assign({}, layout, { xaxis: Object.assign({}, mt, (layout && layout.xaxis) || {}) });
   traces = topStack(traces, layout);
+  layout = commaAxes(traces, layout || {});
   // グラフの上の道具（拡大・保存など）は出さない（題名に重なるため。Webデザイナーの指摘 #8）
   const draw = () => needLib("plotly").then(() => { if (node) node.style.minHeight = ""; return Plotly.newPlot(node || el, traces, Object.assign(base, layout), Object.assign({ responsive: true, displaylogo: false, displayModeBar: false }, config)); });
   if (!lazyPlotOn || !node || !node.isConnected) return draw();
@@ -9481,6 +9495,7 @@ async function figUrl(traces, layout, width, height, config = {}) {
     layout = Object.assign({}, layout, { xaxis: Object.assign({}, mt, layout.xaxis || {}) });
     if (layout.margin && layout.margin.b < 60) layout.margin = Object.assign({}, layout.margin, { b: 60 });
   }
+  layout = commaAxes(traces, layout || {});
   const div = document.createElement("div");
   div.style.cssText = `position:fixed;left:-10000px;top:0;width:${width}px;height:${height}px`;
   document.body.appendChild(div);
