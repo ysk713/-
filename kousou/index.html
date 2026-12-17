@@ -1216,6 +1216,9 @@ window.POST_CODES = [
         const hormone = m ? !!m.hormone28 : !!d.is_female_hormone_cycle;
         if (hormone && days && +ins.cycles > 0 && days !== +ins.cycles * 28)
           add(CHECK, "28日周期", `${tag}：指示書に「${+ins.cycles}サイクル（周期）分」とありますが、日数は ${fmt(days)}日分です（${+ins.cycles}サイクルなら ${+ins.cycles * 28}日、${fmt(days)}日なら ${fmt(days / 28)}サイクル）。どちらが正しいか確認してください。`);
+        // 28日周期製剤は3周期（84日分）までしかオーダーできない（利用者の指示、2026-12-17）。連続投与の製剤（ヤーズフレックス等）はマスタの max_days で判定
+        if (hormone && !(m && m.max_days) && (days > 84 || +ins.cycles > 3))
+          add(ERROR, "28日周期", `${tag}：28日周期製剤は3周期（84日分）までしかオーダーできませんが、${+ins.cycles > 3 ? +ins.cycles + "サイクル（周期）分" : fmt(days) + "日分"}です。`);
         if (hormone && days % 28 && !((m && m.ok_days) || []).includes(days)) add(CHECK, "28日周期", `${tag}：28日周期製剤ですが ${fmt(days)}日分です（28の倍数でない）。`);
       }
 
