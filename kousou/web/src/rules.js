@@ -325,10 +325,12 @@
         const isNew = until ? !!(ad && ad < until) : m ? false : tri(d.is_new_drug);
         if (isNew && days > 14) add(ERROR, "⑦日数制限", `${tag}：新薬（${until ? until + "まで" : "収載1年以内"}）は14日分までですが ${fmt(days)}日分です。`);
         if (!afterBan && m && m.old_limit && days > m.old_limit) add(ERROR, "⑦日数制限", `${tag}：${fmt(days)}日分は投薬期間上限 ${m.old_limit}日を超えています（9月までの旧運用）。`);
+        // 購送は100日分が限度（利用者の指示、2026-12-17）
+        if (days > 100) add(ERROR, "⑦日数制限", `${tag}：購送は100日分が限度ですが ${fmt(days)}日分です。`);
         const hormone = m ? !!m.hormone28 : !!d.is_female_hormone_cycle;
         if (hormone && days && +ins.cycles > 0 && days !== +ins.cycles * 28)
           add(CHECK, "28日周期", `${tag}：指示書に「${+ins.cycles}サイクル（周期）分」とありますが、日数は ${fmt(days)}日分です（${+ins.cycles}サイクルなら ${+ins.cycles * 28}日、${fmt(days)}日なら ${fmt(days / 28)}サイクル）。どちらが正しいか確認してください。`);
-        // 28日周期製剤は3周期（84日分）までしかオーダーできない（利用者の指示、2026-12-17）。連続投与の製剤（ヤーズフレックス等）はマスタの max_days で判定
+        // 28日周期製剤は3周期（84日分）までしかオーダーできない（利用者の指示、2026-12-17）。連続投与の製剤（ヤーズフレックス等）は100日の限度で判定
         if (hormone && !(m && m.max_days) && (days > 84 || +ins.cycles > 3))
           add(ERROR, "28日周期", `${tag}：28日周期製剤は3周期（84日分）までしかオーダーできませんが、${+ins.cycles > 3 ? +ins.cycles + "サイクル（周期）分" : fmt(days) + "日分"}です。`);
         if (hormone && days % 28 && !((m && m.ok_days) || []).includes(days)) add(CHECK, "28日周期", `${tag}：28日周期製剤ですが ${fmt(days)}日分です（28の倍数でない）。`);
