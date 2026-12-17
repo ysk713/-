@@ -105,9 +105,12 @@ def regression_cases():
         {"title": "頻用薬にない薬の単位・剤形の空欄、日数「1ヶ月」は整合性チェック④で知らせる", "input": {**base,
             **drug(24, "テストB錠", "100mg", "分2 朝夕食後", 1, "", "", "1ヶ月")},
          "expect": {"入力!E39": "（1）単位（空欄）・剤形（空欄）・日数は日の数で（3か月なら90）", "入力!A43": "⚠"}},
-        {"title": "発行日が今日より後でも②で知らせない（ユーザーの判断：チェックしなくてよい）", "input": {**BASE, "D3": "__DATE__2099-01-01",
+        {"title": "発行日が今日より14日以上先ならチェック1で知らせる（提案23。②は OK のまま）", "input": {**BASE, "D3": "__DATE__2099-01-01",
             **drug(24, "アムロジピン錠", "5mg", "分1 朝食後", 1, "錠", "錠剤", 30)},
-         "expect": {"入力!E37": "=OK", "入力!A43": "✅"}},
+         "expect": {"入力!E37": "=OK", "入力!E36": "日先の日付になっています", "入力!A43": "⚠"}},
+        {"title": "発行日が今日より10日先ならまだ知らせない（提案23）", "input": {**BASE, "D3": "__DATE__" + (__import__("datetime").date.today() + __import__("datetime").timedelta(days=10)).isoformat(),
+            **drug(24, "アムロジピン錠", "5mg", "分1 朝食後", 1, "錠", "錠剤", 30)},
+         "expect": {"入力!E36": "=OK", "入力!A43": "✅"}},
         {"title": "実在しない日付（2月30日）・抜けた項目だけを①に出す", "input": {**base, "D7": "1980/2/30", "D11": "",
             **drug(24, "アムロジピン錠", "5mg", "分1 朝食後", 1, "錠", "錠剤", 30)},
          "expect": {"入力!E36": "=未入力・誤りあり：生年月日（実在する日付を 1980/4/1 のように）／患者所属"}},
@@ -982,6 +985,13 @@ def regression_cases():
             **drug(27, "RPテストD錠", "2mg", "朝食後", 1, "錠", "", 90)},
          "expect": {"指示書!B13": "=ラタノプロスト点眼液", "指示書!C13": "=0.005%", "指示書!B14": "=テストB錠", "指示書!C14": "=10mg",
                     "指示書!B15": "=テストC錠", "指示書!B16": "RPテストD錠", "診断書!B20": "!Rp"}},
+        {"title": "提案22・24：用量の幅「1〜2」「1~2」は④で知らせる、剤形の欄の「10回」も④で知らせる", "input": {**base,
+            **drug(24, "炭酸ランタンOD錠250mg", "", "毎食直後", "1〜2", "錠", "", 90),
+            **drug(25, "テストB錠", "5mg", "朝食後", "1~2", "錠", "", 90),
+            **drug(26, "ロキソプロフェン錠60mg", "", "疼痛時", 1, "錠", "10回", ""),
+            **drug(27, "テストC錠", "5mg", "朝食後", 1, "錠", "錠剤", 90)},
+         "expect": {"入力!AC24": "用量に幅があると", "入力!AC25": "用量に幅があると", "入力!AC26": "剤形の欄に数字がある",
+                    "入力!AC27": "="}},
         {"title": "低用量ピル：フリウェル配合錠LD・ULDとルナベル配合錠ULDも候補にあり、含有量は「配合」と自動で出る（変な名前の候補「ULD錠」「フリウェル錠」は無い）", "input": {**base,
             "B24": "フリウェル配合錠LD（ノルエチステロン・エチニルエストラジオール錠）", "D24": "就寝前", "E24": 1, "H24": 63,
             "B25": "フリウェル配合錠ULD（ノルエチステロン・エチニルエストラジオール錠）", "D25": "就寝前", "E25": 1, "H25": 63,
@@ -1232,8 +1242,8 @@ def check_template():
             or hy["C1"].value is not None or hy["C2"].protection.locked or len(rows) < 1000:
         problems.append("含有量の▼（頻用薬の規格から選ぶ）がない、または頻用薬に規格・先発品（商品名から始まる候補）がない")
     sd, sj = wb["診断書"], wb["指示書"]
-    if sd["A15"].value != "（1）" or "A15:B15" in [str(m) for m in sd.merged_cells.ranges] or sd.column_dimensions["A"].width > 8 or [sd[f"{c}14"].value for c in "CDEFG"] != ["含有量", "用法", "用量", "1日合計", None] or not sd.column_dimensions["G"].hidden or "D15:E15" in [str(m) for m in sd.merged_cells.ranges] or len({sd.column_dimensions[c].width for c in "CDEF"}) != 1 or sd.column_dimensions["B"].width <= sd.column_dimensions["C"].width or sd.print_area != "'診断書'!$A$1:$G$42" \
-            or len({sj.column_dimensions[c].width for c in "CDEF"}) != 1 or sj["F12"].value != "１日分\n使用量" or sj["G12"].value != "日数" or "F13:G13" in [str(m) for m in sj.merged_cells.ranges] or sj["A13"].value != "（1）":
+    if sd["A15"].value != "（1）" or "A15:B15" in [str(m) for m in sd.merged_cells.ranges] or sd.column_dimensions["A"].width > 8 or [sd[f"{c}14"].value for c in "CDEFG"] != ["含有量", "用法", "用量", "1日合計", None] or not sd.column_dimensions["G"].hidden or "D15:E15" in [str(m) for m in sd.merged_cells.ranges] or sd.column_dimensions["D"].width <= max(sd.column_dimensions[c].width for c in "CEF") or sd.column_dimensions["B"].width <= sd.column_dimensions["C"].width or sd.print_area != "'診断書'!$A$1:$G$42" \
+            or sj.column_dimensions["D"].width <= max(sj.column_dimensions[c].width for c in "CEF") or sj["F12"].value != "１日分\n使用量" or sj["G12"].value != "日数" or "F13:G13" in [str(m) for m in sj.merged_cells.ranges] or sj["A13"].value != "（1）":
         problems.append("診断書の服用薬が「含有量・用法・用量・1日合計・日数」の別の欄でない（含有量は狭く）、または指示書が「用法（広く）・用量・1日分使用量・日数」の別の列でない")
     mm = wb["医薬品マスター"] if "医薬品マスター" in wb.sheetnames else None
     if not mm or mm.sheet_state != "visible" or not mm.protection.sheet or mm.max_row < 12000 or mm["A3"].value != "薬品名（規格・メーカー）" or not mm.auto_filter.ref:
@@ -1252,7 +1262,7 @@ def check_template():
     elif any(c.protection.locked for row in wb["共済公信"].iter_rows(min_row=1, max_row=31, max_col=9) for c in row) or "診断書!C8" not in str(wb["共済公信"]["D9"].value) or "D10:H10" not in [str(m) for m in wb["共済公信"].merged_cells.ranges] or wb["共済公信"]["D10"].font.sz != wb["共済公信"]["D9"].font.sz or wb["共済公信"]["D10"].font.name != wb["共済公信"]["D9"].font.name or wb["共済公信"].row_dimensions[10].height != wb["共済公信"].row_dimensions[9].height:
         problems.append("共済公信にロックされたセルがある、公館名（D9）が患者の所属を指していない、または代表者名の欄（D10:H10）が公館名と同じ字・行の高さでない")
     pr = wb["印刷用"] if "印刷用" in wb.sheetnames else None
-    if not pr or not pr.row_breaks.brk or not (50 <= (pr.page_setup.scale or 0) <= 74) or pr["A2"].value != wb["診断書"]["A2"].value:
+    if not pr or not pr.row_breaks.brk or not (50 <= (pr.page_setup.scale or 0) <= 100) or pr["A2"].value != wb["診断書"]["A2"].value:
         problems.append("「印刷用」シート（診断書・指示書を縦に並べたもの）がない、または古い（tools_build.py で作り直す）")
     xltx = SRC.with_suffix(".xltx")
     if not xltx.exists() or b"template.main" not in __import__("zipfile").ZipFile(xltx).read("[Content_Types].xml"):
@@ -1278,18 +1288,24 @@ def check_template():
                     if type(c).__name__ != "MergedCell" and str(c.fill.fgColor.rgb).upper().endswith("FFFF99") and not str(c.value or "").startswith("例：") and c.coordinate not in ("D3", "D7")]
     if blank_inputs:
         problems.append("薄い例（例：…）が入っていない入力欄：" + "、".join(blank_inputs[:8]))
+    if any(not ws[f"{c}{r}"].alignment.wrap_text or ws[f"{c}{r}"].alignment.shrink_to_fit for r in range(24, 34) for c in "D"):
+        problems.append("服用薬の表の用法（D24〜D33）が折り返しになっていない（長い用法が小さくなる。2026-12-17 利用者）")
+    for sn, rows, cols in (("診断書", range(15, 25), "BCDEF"), ("指示書", range(13, 23), "BCDEFG")):
+        if any(not wb[sn][f"{c}{r}"].alignment.wrap_text or wb[sn][f"{c}{r}"].alignment.shrink_to_fit for r in rows for c in cols):
+            problems.append(f"{sn}の服用薬の欄が縮小表示になっている（印刷で文字が小さくなる。折り返しにする）")
     if any(not ws[f"G{r}"].alignment.wrap_text or ws[f"G{r}"].alignment.shrink_to_fit for r in range(24, 34)):
         problems.append("服用薬の表の剤形（G24〜G33）が折り返しになっていない（吸入薬などの長い剤形が小さくなる）")
     if any(not ws[f"B{r}"].alignment.wrap_text or ws[f"B{r}"].alignment.shrink_to_fit or ws.row_dimensions[r].height is not None for r in range(24, 34)):
         problems.append("服用薬の表の薬品名（B24〜B33）が折り返しになっていない、または行の高さが固定されている（長い名前で行が広がらない）")
     if "薬品名の下に「【後発品変更不可】」と記載" not in str(wb["指示書"]["A32"].value or "") or "☑" in str(wb["指示書"]["A32"].value or ""):
         problems.append("指示書の注意事項7が実際の印刷（薬品名の下に【後発品変更不可】）に合っていない")
-    if any(wb[sh][f"B{r}"].font.sz > 10 for sh, rr in (("診断書", range(15, 25)), ("指示書", range(13, 23))) for r in rr):
-        problems.append("診断書・指示書の薬品名の字が大きい（長い薬品名が印刷で切れる。10ポイント以下に）")
+    if any(wb[sh][f"B{r}"].font.sz > 11 for sh, rr in (("診断書", range(15, 25)), ("指示書", range(13, 23))) for r in rr):
+        problems.append("診断書・指示書の薬品名の字が大きい（長い薬品名が印刷で切れる。11ポイント以下に）")
     if not any(str(dv.sqref) == "B24:B33" and "数式バー" in str(dv.promptTitle or "") for dv in ws.data_validations.dataValidation):
         problems.append("薬品名の吹き出しに「直すときは上の数式バーかF2で」がない")
-    if any((wb["診断書"].row_dimensions[r].height or 0) < 46 for r in range(15, 25)) or any((wb["指示書"].row_dimensions[r].height or 0) < 48 for r in range(13, 23)):
-        problems.append("診断書・指示書の薬品名の行が低い（3行の薬品名が入らない）")
+    if any((wb["診断書"].row_dimensions[r].height or 0) < 46 for r in range(15, 25)) or any((wb["指示書"].row_dimensions[r].height or 0) < 48 for r in range(13, 23)) \
+            or wb["診断書"].column_dimensions["B"].width < 40 or wb["指示書"].column_dimensions["B"].width < 38:
+        problems.append("診断書・指示書の薬品名の行が低い、または薬品名の欄が狭い（40字ほどの薬品名が入らない）")
     if ws["DG22"].value is None or "会社名" not in str(ws["DG22"].value) or ws.column_dimensions["DG"].hidden or any(ws[f"DG{r}"].protection.locked for r in range(24, 34)) or "DG24" not in str(wb["入力値"]["B24"].value) or "入力!DG24" not in str(wb["入力値"]["DG24"].value) or "入力値!DH24" not in str(ws["AY24"].value) or not any("DG24" in str(d.sqref) and "製薬会社" in str(d.prompt or "") for d in ws.data_validations.dataValidation):
         problems.append("服用薬の表に会社名の列（DG、空欄可）がない・入力できない、または薬品名につながっていない")
     yh = [wb["用法用量マスタ"].cell(r, 1).value for r in range(2, 61)]
@@ -1441,7 +1457,7 @@ def run(cases, png_dir=None):
                     problems.append(f"{paper} で {n} ページ（診断書・指示書・印刷用で4ページのはず）")
                 if png_dir:
                     Path(png_dir).mkdir(parents=True, exist_ok=True)
-                    subprocess.run(["pdftoppm", "-png", "-r", "60", str(pdf), str(Path(png_dir) / f"case{i:02d}_{paper}")], check=True)
+                    subprocess.run(["pdftoppm", "-png", "-r", os.environ.get("PNG_DPI", "60"), str(pdf), str(Path(png_dir) / f"case{i:02d}_{paper}")], check=True)
             summary = {"診断書": [str(wb["診断書"][r].value) for r in ("A15", "A16", "A26")]}
             detail = []
             for r in range(24, 34):

@@ -10,7 +10,7 @@ from openpyxl.worksheet.pagebreak import Break, RowBreak
 from openpyxl.worksheet.properties import PageSetupProperties
 
 P = Path(__file__).resolve().parent / "shindansho-shijisho.xlsx"
-TOTAL = 87.0   # 印刷用シートの幅（指示書の列幅の合計に合わせる）
+TOTAL = 139.0   # 印刷用シートの幅（診断書・指示書の列幅の合計に合わせる。2026-12-17 広げた）
 
 
 def ncols(ws):
@@ -117,7 +117,11 @@ def build(wb):
         return sum((w.row_dimensions[r].height or 15) for r in range(1, w.max_row + 1))
     mg = wb["診断書"].page_margins
     usable = 792 - 72 * (mg.top + mg.bottom) - 6
-    ps.scale = min(74, int(usable / max(tall("診断書"), tall("指示書")) * 100))
+    # 2026-12-17 余白を狭くし列を広げたので、幅（Letter の印刷できる幅）にも収まる倍率にする
+    # 幅は A4（Letter より狭い）で考え、1文字ぶんを8ピクセルと多めに見る（LibreOffice の実測で 68% まで1枚に収まった）
+    usable_w = 595 - 72 * (mg.left + mg.right) - 6
+    width_pt = (TOTAL * 8 + 5) * 0.75
+    ps.scale = min(100, int(usable / max(tall("診断書"), tall("指示書")) * 100), int(usable_w / width_pt * 100))
     dst.page_margins = copy.copy(wb["診断書"].page_margins)
     dst.print_options.horizontalCentered = True
     dst.print_area = f"A1:{L(len(WIDTHS))}{offset - 1}"
