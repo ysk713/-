@@ -24,6 +24,8 @@ LAYOUT = {
 }
 for name, (widths, rows, h) in LAYOUT.items():
     sh = wb[name]
+    if wb["診断書"].row_dimensions[24].hidden:  # 8行版（tools_fix_8gyou1217.py）のあとは列幅・行の高さを戻さない
+        widths, rows = {}, []
     for col, w in widths.items():
         if sh.column_dimensions[col].width != w:
             sh.column_dimensions[col].width = w

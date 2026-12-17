@@ -87,6 +87,8 @@ def build(wb):
             h = src.row_dimensions[r].height
             if h:
                 dst.row_dimensions[offset + r].height = h
+            if src.row_dimensions[r].hidden:  # 2026-12-17 薬は8件まで（（9）（10）の行は隠す）
+                dst.row_dimensions[offset + r].hidden = True
             for c in range(1, ncols(src) + 1):
                 if (r, c) in covered and (r, c) not in merged:
                     continue
@@ -114,7 +116,7 @@ def build(wb):
     # 倍率は、診断書・指示書のうち高いほうが US Letter（余白を除いた高さ）に収まる値（74%を上限）。2026-12-09 薬品名の行を高くしたため自動で決める
     def tall(name):
         w = wb[name]
-        return sum((w.row_dimensions[r].height or 15) for r in range(1, w.max_row + 1))
+        return sum((w.row_dimensions[r].height or 15) for r in range(1, w.max_row + 1) if not w.row_dimensions[r].hidden)
     mg = wb["診断書"].page_margins
     usable = 792 - 72 * (mg.top + mg.bottom) - 6
     # 2026-12-17 余白を狭くし列を広げたので、幅（Letter の印刷できる幅）にも収まる倍率にする
