@@ -3,6 +3,6 @@
   "appName": "ラップで国試",
   "webDir": "www",
   "ios": {
-    "contentInset": "never"
+    "contentInset": "never", "zoomEnabled": true
   }
 }
