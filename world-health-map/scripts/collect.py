@@ -377,7 +377,8 @@ def merge(old: list[dict], new: list[dict], key: str, keep_days: int, limit: int
 
 
 def collect_air_quality(cfg: dict, countries: list[dict]) -> None:
-    """各国の首都（data/places の home）の大気質（米国 AQI・PM2.5）を Open-Meteo から取って data/news/aqi.json に書く。
+    """各国の首都と主な都市（data/places の地名。日本・米国・中国などは都道府県・州・省ごと）の大気質（米国 AQI・PM2.5）を
+    Open-Meteo から取って data/news/aqi.json に書く。countries は首都の値、cities は都市ごとの値。
     地図の「空気の質」の色分けに使う。国の画面では、その時点の値を画面側で取り直す。"""
     aq = cfg.get("air_quality", {})
     if not aq.get("enabled"):
@@ -388,33 +389,45 @@ def collect_air_quality(cfg: dict, countries: list[dict]) -> None:
         if not gaz or not gaz.get("places"):
             continue
         home = next((p for p in gaz["places"] if p["id"] == gaz.get("home")), gaz["places"][0])
-        points.append((c["a2"], home))
+        points.append((c["a2"], home, True))
+        for p in gaz["places"]:
+            if p is not home and p.get("lat") is not None:
+                points.append((c["a2"], p, False))
     out: dict[str, dict] = {}
+    cities: list[list] = []
     size = aq.get("batch", 50)
     for i in range(0, len(points), size):
         chunk = points[i:i + size]
         url = aq["url"] + "?" + urllib.parse.urlencode({
-            "latitude": ",".join(str(p["lat"]) for _, p in chunk),
-            "longitude": ",".join(str(p["lon"]) for _, p in chunk),
+            "latitude": ",".join(str(p["lat"]) for _, p, _ in chunk),
+            "longitude": ",".join(str(p["lon"]) for _, p, _ in chunk),
             "current": "us_aqi,pm2_5,pm10", "timezone": "GMT"})
         raw = fetch(url)
+        if raw is None:  # 1分あたりの回数の上限（1地点を1回と数える）に当たったら、1分あけてもう一度
+            time.sleep(65)
+            raw = fetch(url)
         try:
             rows = json.loads(raw) if raw else []
         except json.JSONDecodeError:
             rows = []
         if isinstance(rows, dict):  # 地点が1つだと配列ではなく1つのオブジェクトで返る
             rows = [rows]
-        for (a2, place), row in zip(chunk, rows):
+        for (a2, place, is_home), row in zip(chunk, rows):
             cur = (row or {}).get("current") or {}
             if cur.get("us_aqi") is None:
                 continue
-            out[a2] = {"aqi": round(cur["us_aqi"]), "pm25": cur.get("pm2_5"), "pm10": cur.get("pm10"),
-                       "time": cur.get("time"), "city": place.get("en"), "city_ja": place.get("ja")}
+            if is_home:
+                out[a2] = {"aqi": round(cur["us_aqi"]), "pm25": cur.get("pm2_5"), "pm10": cur.get("pm10"),
+                           "time": cur.get("time"), "city": place.get("en"), "city_ja": place.get("ja")}
+            pm = cur.get("pm2_5")
+            # [国, 緯度, 経度, AQI, PM2.5, 英語名, 日本語名, 首都なら1]
+            cities.append([a2, place["lat"], place["lon"], round(cur["us_aqi"]), round(pm) if pm is not None else None,
+                           place.get("en"), place.get("ja") if place.get("ja") != place.get("en") else "", 1 if is_home else 0])
         time.sleep(aq.get("interval_sec", 1))
-    log(f"[air] {len(out)} か国の大気質")
+    log(f"[air] {len(out)} か国・{len(cities)} 都市の大気質")
     if out:
         (OUT / "aqi.json").write_text(json.dumps({"generated_at": NOW.isoformat(timespec="seconds"),
-                                                  "source": aq.get("source", ""), "countries": out},
+                                                  "source": aq.get("source", ""), "countries": out, "cities": cities},
                                                  ensure_ascii=False, separators=(",", ":")))
 
 

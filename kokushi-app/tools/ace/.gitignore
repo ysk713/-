@@ -5,3 +5,4 @@ songs-raw/
 __pycache__/
 run.log
 preview/
+asr/

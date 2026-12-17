@@ -159,9 +159,20 @@ function classify(name, hint) {
   const ck = name + "\u0000" + (hint || "");
   const hit = CLASS_CACHE.get(ck);
   if (hit) return hit;
-  const res = classifyRaw(name, hint);
+  let res = classifyRaw(name, hint);
+  if (res === OTHER) res = classifyLoose(name, hint);
   CLASS_CACHE.set(ck, res);
   return res;
+}
+// 分類できなかった病名の言い直し（icd.py の _classify_loose と同じ）：
+// 中黒・空白を取って読み直す（「ド・ケルバン病」→「ドケルバン病」）。名前が「ブロック」で終わる処置（硬膜外ブロック など）は Z
+// （房室ブロック・脚ブロックなどの心臓の伝導障害は辞書で循環器に入るので、ここには来ない）
+const BLOCK_HEART_RE = /房室|脚|洞房|心|伝導/;
+function classifyLoose(name, hint) {
+  const n2 = String(name || "").replace(/[・･\s　]/g, "");
+  if (n2 && n2 !== name) { const r = classifyRaw(n2, hint); if (r !== OTHER) return r; }
+  if (/ブロック$/.test(n2) && !BLOCK_HEART_RE.test(n2)) return Z;
+  return OTHER;
 }
 // ワクチン・予防接種は、病名の語（「A型肝炎ワクチン」の「A型肝炎」など）より先に Z・「予防接種」にする（曝露後の予防は除く）
 const VACCINE_RE = /ワクチン|予防接種|接種|トキソイド/, EXPOSURE_RE = /曝露|暴露|咬/;
@@ -170,7 +181,7 @@ const ADVERSE_RE = /副反応|副作用|有害事象|腫脹|発赤|硬結|アナ
 const isVaccineName = (n) => VACCINE_RE.test(n) && !EXPOSURE_RE.test(n) && !ADVERSE_RE.test(n);
 const isVaccineAdverse = (n) => VACCINE_RE.test(n) && ADVERSE_RE.test(n);
 // 保健サービス（指導・予防・検査・相談・証明など）は、病名の語より先に Z にする（「メンタルヘルスチェック」が精神・行動にならないように）
-const SERVICE_RE = /指導|予防(?!接種後)|チェック|健診|検診|相談|証明|診断書|紹介状|面談|面接|処置|抜糸|就業制限|受け取り|検査|研修|教育|講話|巡視|ドック|交換|家族歴|既往歴|注意喚起|委員会|高ストレス者/;
+const SERVICE_RE = /指導|予防(?!接種後)|チェック|健診|検診|相談|証明|診断書|紹介状|面談|面接|処置|抜糸|就業制限|受け取り|検査|研修|教育|講話|巡視|ドック|交換|家族歴|既往歴|注意喚起|委員会|高ストレス/;
 // 骨折・捻挫・脱臼・断裂は、部位の語（「頸部」「膝蓋」など）より先に外傷にする（骨粗鬆症による・病的なものは除く）
 const INJURY_RE = /骨折|捻挫|脱臼|靭帯断裂|腱断裂|肉離れ/, NONTRAUMA_RE = /骨粗鬆|病的|疲労性?骨折/;
 const isServiceName = (n) => SERVICE_RE.test(n) && !EXPOSURE_RE.test(n) && !isVaccineAdverse(n);
@@ -216,6 +227,7 @@ function classifyRaw(name, hint) {
   if (isVaccineAdverse(t)) return "損傷、中毒及びその他の外因の影響";
   if (isServiceName(t)) return Z;
   if (INJURY_RE.test(t) && !NONTRAUMA_RE.test(t)) return "損傷、中毒及びその他の外因の影響";
+  if (/ブロック$/.test(t.trim()) && !BLOCK_HEART_RE.test(t)) return Z;   // 神経根ブロック などの処置（心臓の伝導障害は除く）
   if (t === "痛み" || t === "疼痛") return "症状・徴候等（他に分類されないもの）";   // 部位の書いていない痛み（R52）
   // 「Q熱」のように英字で始まる病名は、ICDコードの切れ端として英字が除かれることがあるので、元の表記でも照合する
   const t3 = nfkc(String(name || "")), tl = t3.toLowerCase();
@@ -3623,7 +3635,7 @@ function outbreakTraces(list, { labels = true } = {}) {
   const CH = 3.8 * zk, LH = 4.4 * zk, MK = 2.1 * zk, OFF = 2.4 * zk;
   const lab = new Map(), pos = new Map(), boxes = [];
   const score = (p) => (rising(p) ? 100 : 0) + g[p].length;
-  const textOf = (p, more) => g[p].slice(0, 2).map((o) => o.name + TREND_MARK[o.trend]).join("・") + (g[p].length > 2 ? "…" : "") + (more ? `　ほか${more}公館` : "");
+  const textOf = (p, more) => g[p].slice(0, 2).map((o) => o.name + TREND_MARK[o.trend]).join("・") + (g[p].length > 2 ? "…" : "") + (more ? `＋ほか${more}公館` : "");
   // 文字の幅：全角1字＝1、半角（数字・記号）＝0.6
   const wOf = (t) => [...t].reduce((n, c) => n + (/[ -~]/.test(c) ? 0.6 : 1), 0) * CH;
   const boxAt = (la, lo, w, where) => where === "top center" ? [lo - w / 2, lo + w / 2, la + OFF, la + OFF + LH]
@@ -3633,11 +3645,28 @@ function outbreakTraces(list, { labels = true } = {}) {
   const marks = ps.map((p) => { const [la, lo] = coord(p); return { p, b: [lo - MK, lo + MK, la - MK, la + MK] }; });
   const free = (bx, p) => !boxes.some((x) => hit(x.b, bx)) && !marks.some((m) => m.p !== p && hit(m.b, bx));
   const kept = [], skipped = [];
-  for (const p of [...ps].sort((a, b) => score(b) - score(a))) {
+  // 近くの公館で同じ病名（1つ目の病名と向きが同じ）が続くときは、文字を1つにまとめる（「デング熱↑（4公館）」）。印は公館ごとに残し、
+  // 印にマウスを重ねると各公館の記述が出る。いちばん目立つ公館に文字を付け、同じ地域で半径25度以内の同じ病名の公館をそこへ数える。
+  // 置けなかった別の病名の公館は「＋ほか○公館」（同じ病名のまとめ「（○公館）」と見分けられるように、病名の文字に続けて書く）
+  const order = [...ps].sort((a, b) => score(b) - score(a));
+  const key1 = (p) => g[p][0].name + TREND_MARK[g[p][0].trend];
+  const follow = new Set(), grpN = new Map();
+  order.forEach((p, i) => {
+    if (follow.has(p)) return;
+    const [la, lo] = coord(p);
+    for (const q of order.slice(i + 1)) {
+      if (follow.has(q) || key1(q) !== key1(p)) continue;
+      const [lb, lq] = coord(q);
+      if (Math.hypot(lb - la, lq - lo) < 25 && regionOf(q) === regionOf(p)) { follow.add(q); grpN.set(p, (grpN.get(p) || 1) + 1); }
+    }
+  });
+  for (const p of order) {
+    if (follow.has(p)) continue;
     const [la, lo] = coord(p);
     let done = false;
-    // 長い文字（2つの病名）→ 短い文字（1つ目の病名だけ）の順に、置き場所を試す
-    for (const t of [textOf(p, 0), g[p][0].name + TREND_MARK[g[p][0].trend] + (g[p].length > 1 ? "…" : "")]) {
+    const gn = grpN.get(p);
+    // 長い文字（2つの病名）→ 短い文字（1つ目の病名だけ）の順に、置き場所を試す。まとめた公館は「病名↑（N公館）」
+    for (const t of gn ? [`${key1(p)}（${gn}公館）`, key1(p) + "…"] : [textOf(p, 0), key1(p) + (g[p].length > 1 ? "…" : "")]) {
       for (const where of ["top center", "bottom center", "middle right", "middle left"]) {
         const bx = boxAt(la, lo, wOf(t), where);
         if (free(bx, p)) { boxes.push({ p, b: bx }); kept.push({ p, la, lo, t, where, more: 0 }); done = true; break; }
@@ -3655,7 +3684,7 @@ function outbreakTraces(list, { labels = true } = {}) {
   for (const k of kept) {
     let t = k.t;
     if (k.more) {
-      const t2 = t + `　ほか${k.more}公館`, bx = boxAt(k.la, k.lo, wOf(t2), k.where);
+      const t2 = t + `＋ほか${k.more}公館`, bx = boxAt(k.la, k.lo, wOf(t2), k.where);
       const self = boxes.findIndex((x) => x.p === k.p), keep = boxes.splice(self, 1)[0];
       if (free(bx, k.p)) { t = t2; boxes.push({ p: k.p, b: bx }); } else boxes.push(keep);
     }
@@ -3838,6 +3867,8 @@ function describe(vals) {
   return { n, total, mean, sd, min: v[0], q1: q(0.25), median: q(0.5), q3: q(0.75), max: v[n - 1], cv: mean ? sd / mean : 0 };
 }
 const f1 = (x) => (Number.isFinite(x) ? (Math.round(x * 10) / 10).toLocaleString("ja-JP") : "―");
+// 表の列で小数点の位置がそろうよう、いつも小数1けたで出す（「14」ではなく「14.0」。12-16）
+const f1x = (x) => (Number.isFinite(x) ? x.toLocaleString("ja-JP", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "―");
 const pct = (a, b) => (b ? `${(Math.round((a / b) * 1000) / 10).toFixed(1)}%` : "―");
 
 // ドーナツ（円）グラフ。上位6つまで表示し、残りは「その他」にまとめる
@@ -4745,7 +4776,7 @@ function pageImport() {
       <h3 class="stephd"><span class="stepno">2</span>ファイルまたはフォルダを追加</h3>
       <div class="drop" id="drop"></div>
       <div class="row">
-        <button id="pickFiles">ファイルを選ぶ</button>
+        <button id="pickFiles" class="primary">ファイルを選ぶ</button>
         <button id="pickFolder">フォルダを選ぶ</button>
         <span class="muted">PDF（ZIP形式・通常）・Word（.docx）。医務官配置表（.xlsx）も一緒に入れられます。パスワード付きのPDFもそのまま開きます（別のパスワードのときは入力を求めます）</span>
       </div>
@@ -4776,9 +4807,12 @@ function pageImport() {
     const auto = importMode === "auto";
     $("#iy").disabled = $("#im").disabled = auto;
     drop.classList.toggle("disabled", !ready());
+    // 「ファイルを選ぶ」「フォルダを選ぶ」はドロップ枠の中に置く（ドラッグ＆ドロップを知らない人の入口）。作り直す前に外へ出し、あとで戻す
+    const pickBtns = [$("#pickFiles"), $("#pickFolder")].filter(Boolean);
     drop.innerHTML = ready()
       ? `ここに月報のファイルやフォルダをドラッグ＆ドロップ<br><span class="muted">（このタブのどこに落としても読み込めます。下の提出状況の表の上でも可）</span><br><span class="muted">${auto ? "対象月は各ファイル名から読み取ります" : `すべて ${fmtMonth(importMonth)}分 として読み取ります`}</span>`
       : `手動で指定する場合は、先に ① で年と月を選んでください`;
+    const slot = document.createElement("div"); slot.className = "drop-btns"; slot.append(...pickBtns); drop.append(slot);
     if (!pending.length) { $("#pending").innerHTML = ""; }
     else {
       // 自動のときは、読み取った月ごとの件数を先に見せる
@@ -4867,8 +4901,8 @@ function pageImport() {
     e.preventDefault(); dropOff();
     add(await filesFromDrop(e.dataTransfer));
   };
-  $("#pickFiles").onclick = () => $("#files").click();
-  $("#pickFolder").onclick = () => $("#folder").click();
+  $("#pickFiles").onclick = (e) => { e.stopPropagation(); if (!ready()) { toast("先に年と月を選んでください"); return; } $("#files").click(); };
+  $("#pickFolder").onclick = (e) => { e.stopPropagation(); if (!ready()) { toast("先に年と月を選んでください"); return; } $("#folder").click(); };
   $("#files").onchange = (e) => { add([...e.target.files].map((f) => ({ file: f, path: f.name }))); e.target.value = ""; };
   $("#folder").onchange = (e) => { add([...e.target.files].map((f) => ({ file: f, path: f.webkitRelativePath || f.name }))); e.target.value = ""; };
   $("#start").onclick = () => readFiles(pending.filter((p) => p.sel !== false));
@@ -6540,6 +6574,17 @@ function scrollTables(root, minRows = 9) {
     w.classList.add("scrolltbl");
   });
 }
+// 統計タブ：今月の分類不能の病名を一覧し、そこから手動の分類（設定の「疾病分類の手動設定」）へ1クリックで行けるように
+function statsOtherNote(dis) {
+  const c = {};
+  for (const d of dis) if (d.category === OTHER) c[d.name] = (c[d.name] || 0) + (Number(d.count) || 0);
+  const xs = Object.entries(c).sort((a, b) => b[1] - a[1]);
+  if (!xs.length) return "";
+  setTimeout(() => { const b = document.getElementById("statsGoCls"); if (b) b.onclick = () => { savePref("advSettingsOpen", true); goPage("settings"); setTimeout(() => { const el = document.getElementById("clsCard"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); }; }, 0);
+  return `<div class="card" id="statsOther"><b>分類不能の病名 ${xs.length}種類（${sum(xs, (x) => x[1])}件）</b>
+    <span class="muted">${xs.slice(0, 8).map(([n, v]) => `${esc(n)} ${v}`).join("、")}${xs.length > 8 ? " ほか" : ""}</span>
+    <div class="row" style="margin:6px 0 0"><button class="primary" id="statsGoCls">分類を選ぶ</button></div></div>`;
+}
 function pageStats() {
   if (needData()) return;
   setTimeout(() => { mountFreeStats(); mountInference(); scrollTables(main); }, 0);  // 自由集計と検定・推定の欄を、要約の数値の下に置く
@@ -6555,15 +6600,15 @@ function pageStats() {
       <div class="kpi"><div class="label" title="1公館あたりの受診者数（延べ）の平均">平均受診者数（1公館）</div><div class="value">${f1(all.mean)}<small> 名</small></div><div class="delta muted">標準偏差 ${f1(all.sd)}</div></div>
       <div class="kpi"><div class="label" title="1公館あたりの受診者数（延べ）の中央値">中央値（1公館）</div><div class="value">${f1(all.median)}<small> 名</small></div><div class="delta muted">四分位範囲 ${f1(all.q1)}〜${f1(all.q3)}</div></div>
       <div class="kpi"><div class="label">診断件数（乙表）</div><div class="value">${(realN + zN).toLocaleString("ja-JP")}</div><div class="delta muted">うち実患 ${pct(realN, realN + zN)}</div></div>
-      <div class="kpi"><div class="label" title="前月も月報を提出した${mom.length}公館で、受診者数が増えた・減った公館の数">前月比（${mom.length}公館）</div><div class="value"><span class="up">▲${up}</span> <span class="down">▼${down}</span></div><div class="delta muted">増加 ${up}・減少 ${down}・同数 ${same}</div></div>
+      <div class="kpi"><div class="label" title="前月も月報を提出した${mom.length}公館で、受診者数が増えた・減った公館の数">前月比（${mom.length}公館）</div><div class="value"><span class="trend">▲${up}</span> <span class="trend">▼${down}</span></div><div class="delta muted">増加 ${up}・減少 ${down}・同数 ${same}</div></div>
     </div>
     <div class="card">
       <h3 style="margin-top:0">受診者数の記述統計（1公館あたり・延べ人数）</h3>
       <div class="table-wrap"><table class="stats">
         <thead><tr><th>地域</th><th class="num">公館数</th><th class="num">合計</th><th class="num">平均</th><th class="num">標準偏差</th><th class="num">最小</th><th class="num">第1四分位</th><th class="num">中央値</th><th class="num">第3四分位</th><th class="num">最大</th><th class="num">変動係数</th></tr></thead>
         <tbody>${rows.map((r) => `<tr class="${r.g === "全体" ? "sub" : ""}"><td>${r.g === "全体" ? "全体" : `<span class="dot" style="background:${regionColor(r.g)}"></span>${esc(r.g)}`}</td>
-          <td class="num">${r.d.n}</td><td class="num">${r.d.total.toLocaleString("ja-JP")}</td><td class="num">${f1(r.d.mean)}</td><td class="num">${f1(r.d.sd)}</td>
-          <td class="num" title="${esc(r.minP || "")}">${f1(r.d.min)}<small class="muted"> ${esc(r.minP || "")}</small></td><td class="num">${f1(r.d.q1)}</td><td class="num"><b>${f1(r.d.median)}</b></td><td class="num">${f1(r.d.q3)}</td>
+          <td class="num">${r.d.n}</td><td class="num">${r.d.total.toLocaleString("ja-JP")}</td><td class="num">${f1x(r.d.mean)}</td><td class="num">${f1x(r.d.sd)}</td>
+          <td class="num" title="${esc(r.minP || "")}">${f1(r.d.min)}<small class="muted"> ${esc(r.minP || "")}</small></td><td class="num">${f1x(r.d.q1)}</td><td class="num"><b>${f1x(r.d.median)}</b></td><td class="num">${f1x(r.d.q3)}</td>
           <td class="num" title="${esc(r.maxP || "")}">${f1(r.d.max)}<small class="muted"> ${esc(r.maxP || "")}</small></td><td class="num">${r.d.mean ? pct(r.d.sd, r.d.mean) : "―"}</td></tr>`).join("")}</tbody>
       </table></div>
       <h3>受診者の構成比</h3>
@@ -6577,6 +6622,7 @@ function pageStats() {
       <div class="card"><div id="s_d3" class="plot donut"></div></div>
       <div class="card"><div id="s_d4" class="plot donut"></div></div>
     </div>
+    ${statsOtherNote(dis)}
     <div class="grid2"><div class="card"><div id="s_box" class="plot" style="min-height:420px"></div>
       <p class="muted">箱の中の線が中央値、箱の上下が四分位（真ん中半分の公館が入る範囲）。点は各公館で、離れた点は他より極端に多い・少ない公館です。点にマウスを重ねると公館名が出ます。</p></div>
     <div class="card"><div id="s_mom" class="plot" style="min-height:420px"></div></div></div>
@@ -6661,21 +6707,30 @@ function homeCard(m) {
   const r = getReport(m, home), rp = getReport(prevMonth(m), home);
   const top = r ? topDiseases(diseasesOf(m).filter((d) => d.post === home), 3) : [];
   return `<div class="card homecard"><div class="row" style="margin:0"><b>🏠 自分の公館：${esc(home)}</b>
-    <span>${r ? `受診者 ${r.total}名${rp ? `（前月 ${rp.total}名）` : ""}${top.length ? `　主な病名：${top.map((x) => `${esc(x.name)} ${x.count}`).join("、")}` : ""}` : `${esc(fmtMonth(m))}の月報はまだありません`}</span>
+    <span>${r ? `受診者 ${r.total}名${rp ? `（前月 ${rp.total}名）` : ""}${top.length ? `　主な病名：${top.map((x) => `${esc(x.name)} ${x.count}`).join("、")}` : ""}` : `${esc(fmtMonth(m))}の月報はまだありません${homeLatest(m, home)}`}</span>
     <button class="linklike" data-homecard="${esc(home)}">公館カードを開く</button></div></div>`;
+}
+// 今月の月報がないとき：いちばん新しい月の受診者数・主な病名を添える（開いたときに何も分からないことがないように）
+function homeLatest(m, home) {
+  const lm = reportsOf().filter((x) => x.post === home && x.month < m).map((x) => x.month).sort().pop();
+  if (!lm) return "";
+  const lr = getReport(lm, home), lt = topDiseases(diseasesOf(lm).filter((d) => d.post === home), 3);
+  return `<span class="homelatest">　最新（${esc(fmtMonth(lm))}）：受診者 ${lr.total}名${lt.length ? `　主な病名：${lt.map((x) => `${esc(x.name)} ${x.count}`).join("、")}` : ""}</span>`;
 }
 function pageDashboard() {
   if (needData()) return;
   const m = curMonth(), rep = reportsOf(m), pr = reportsOf(prevMonth(m)), dis = diseasesOf(m), miss = missingPosts(m), ev = eventsOf(m);
   const tot = sum(rep, (r) => r.total), ptot = sum(pr, (r) => r.total);
-  const delta = (a, b) => (pr.length ? `<div class="delta ${a - b >= 0 ? "up" : "down"}">前月比 ${a - b >= 0 ? "+" : ""}${a - b}</div>` : "");
+  // 前月比：増減は矢印と灰色で示す（受診者が減るのは悪いことではない）。色は要注意のとき（提出公館が減った）だけ
+  const jn = (v) => v.toLocaleString("ja-JP");
+  const delta = (a, b, warnDown = false) => (pr.length ? `<div class="delta ${warnDown && a < b ? "down" : "trend"}">前月比 ${a > b ? "▲" : a < b ? "▼" : "±"}${jn(Math.abs(a - b))}</div>` : "");
   main.innerHTML = `
     <h2>${fmtMonth(m)} ダッシュボード</h2>
     ${homeCard(m)}
     ${(() => { const pk = rosterPack(); return pk && !demoMode && rosterPackMissing(pk).length ? `<div class="okbox rosterpack-nudge">過去の医務官配置表がアプリに入っています。<button class="linklike" id="rpNudge">取り込みのタブで合言葉を入れて取り込む</button>（最初の1回だけ。未提出公館・異動の判定に使います）</div>` : ""; })()}
     <div class="kpis">
-      <div class="kpi kpi-building">${ico("building", "kico")}<div class="label">提出公館</div><div class="value">${rep.length}</div>${delta(rep.length, pr.length)}</div>
-      <div class="kpi kpi-users">${ico("users", "kico")}<div class="label">受診者数（延べ）</div><div class="value">${tot}</div>${delta(tot, ptot)}</div>
+      <div class="kpi kpi-building">${ico("building", "kico")}<div class="label">提出公館</div><div class="value">${jn(rep.length)}</div>${delta(rep.length, pr.length, true)}</div>
+      <div class="kpi kpi-users">${ico("users", "kico")}<div class="label">受診者数（延べ）</div><div class="value">${jn(tot)}</div>${delta(tot, ptot)}</div>
       <div class="kpi kpi-alert">${ico("alert", "kico")}<div class="label">未提出公館</div><div class="value">${miss ? miss.length : "―"}</div>${miss ? "" : '<div class="delta muted">配置表未登録</div>'}</div>
       <div class="kpi kpi-virus">${ico("virus", "kico")}<div class="label">感染症の報告（公館数）</div><div class="value">${new Set(ev.filter((e) => e.kind === "感染症").map((e) => e.post)).size}</div></div>
     </div>
@@ -8656,6 +8711,8 @@ function caseInput(kind, f, v) {
   return `<input data-f="${f}" value="${esc(v)}" size="14">`;
 }
 
+// 区分ごとに印を少しずらしたとき、日付変更線の近く（フィジー 178.44 度など）で 180 度を越えて地図の反対の端に出ないよう、内側に戻す
+const wrapLon = (x) => (x > 180 ? 180 - (x - 180) - 0.1 : x < -180 ? -180 + (-180 - x) + 0.1 : x);
 function caseTraces(list, type) {
   const traces = [];
   if (type === "evac") {
@@ -8686,7 +8743,7 @@ function caseTraces(list, type) {
       if (!ps.length) continue;
       const off = CASE_KINDS.indexOf(k);
       traces.push({ type: "scatter", mode: "markers", name: k, customdata: ps,
-        x: ps.map((p) => coord(p)[1] + 2 * Math.cos(off * 1.26)), y: ps.map((p) => coord(p)[0] + 1.5 * Math.sin(off * 1.26)),
+        x: ps.map((p) => wrapLon(coord(p)[1] + 2 * Math.cos(off * 1.26))), y: ps.map((p) => coord(p)[0] + 1.5 * Math.sin(off * 1.26)),
         marker: { size: ps.map((p) => 9 + 3 * g[p].length), color: KIND_COLORS[k], line: { color: "#fff", width: 1 } },
         text: ps.map((p) => `<b>${p}：${k}（${g[p].length}件）</b><br>` + g[p].slice(0, 4).map((c) => wrap(c.note)).join("<br>")), hoverinfo: "text" });
     }
@@ -8898,14 +8955,14 @@ const REPORT_PURPOSES = [
   { k: "trend", t: "📈 時系列の傾向を知る", d: "月ごとの推移・増減の傾向・前年同月との比較・いつもより多い病名・感染症の推移（期間は1年以上にします）", secs: ["overview", "visits", "diseases", "stats"], stats: ["trend", "yoy", "excess", "infect", "heatdis", "change"], minSpan: 12 },
   { k: "infect", t: "🦠 感染症の流行を監視する", d: "世界地図・いつもより多い病名・主な感染症の推移・病名×月・前年同月", secs: ["overview", "map", "diseases", "stats"], stats: ["excess", "infect", "watch", "spread", "heatdis", "yoy"] },
   { k: "region", t: "🌏 地域を比べる", d: "地図・受診者数と疾病分類の地域別・ばらつき・構成比・疾病分類×地域", secs: ["map", "visits", "diseases", "stats"], stats: ["desc", "box", "share", "heatcat"] },
-  { k: "workload", t: "🏥 業務量・体制を見る（配置の検討）", d: "公館別の受診者数（医務官1人あたり）・ばらつき・増えた減った公館・巡回健診と異動・提出状況", secs: ["visits", "stats", "junkai", "submit"], stats: ["posts", "desc", "box", "change"] },
+  { k: "workload", t: "🏥 業務量・体制", d: "公館別の受診者数（医務官1人あたり）・ばらつき・増えた減った公館・巡回健診と異動・提出状況", secs: ["visits", "stats", "junkai", "submit"], stats: ["posts", "desc", "box", "change"] },
   { k: "hogo", t: "🚑 緊急移送・邦人対応", d: "全体概況・緊急移送の症例（館員・邦人）・邦人援護の事例", secs: ["overview", "evac", "hogo"], stats: [] },
   { k: "quality", t: "📮 月報の提出・記載状況", d: "提出率・未提出の公館・記載の足りない月報", secs: ["submit"], stats: [] },
   { k: "epi", t: "🧫 疫学・公衆衛生", d: "注目する疾患群の推移・感染症の地理的な広がり・いつもより多い病名・前年同月・受診率（在籍人数を入れたとき）", secs: ["overview", "map", "diseases", "stats"], stats: ["watch", "spread", "excess", "infect", "yoy", "rate", "heatdis"], minSpan: 12 },
-  { k: "occ", t: "👷 産業保健（職員の健康管理）", d: "職員の受診・生活習慣病・こころの不調（地域別のみ）・外傷・健診と予防接種・受診率", secs: ["overview", "visits", "stats"], stats: ["occ", "rate", "watch", "zcat", "trend"] },
+  { k: "occ", t: "👷 産業保健", d: "職員の受診・生活習慣病・こころの不調（地域別のみ）・外傷・健診と予防接種・受診率", secs: ["overview", "visits", "stats"], stats: ["occ", "rate", "watch", "zcat", "trend"] },
   { k: "special", t: "🩺 専門科の視点（内訳）", d: "皮膚・外傷・感染症・呼吸器・こころの内訳、予防接種・健診の内訳", secs: ["diseases", "stats"], stats: ["subcat", "zcat"] },
   { k: "stats", t: "📊 統計を詳しく", d: "統計分析のすべての項目と、保存した検定・推定の結果", secs: ["stats"], stats: null },
-  { k: "ai", t: "🤖 AI分析の結果をまとめる", d: "全体概況と、保存したAIの回答", secs: ["overview", "ai"], stats: [] },
+  { k: "ai", t: "🤖 AI分析のまとめ", d: "全体概況と、保存したAIの回答", secs: ["overview", "ai"], stats: [] },
 ];
 function pageReport() {
   if (needData()) return;
@@ -9011,7 +9068,10 @@ function pageReport() {
     const inR = inReportScope(regs, rposts), mmList = spanMonths(m, span), ch = [...document.querySelectorAll("[data-rsec]")].filter((c) => c.checked).map((c) => c.dataset.rsec);
     const none = [["evac", "緊急移送"], ["hogo", "邦人援護"]].filter(([k]) => ch.includes(k) && !mmList.some((mm) => casesOf(mm, k).some((c) => inR(c.post)))).map(([, t]) => t);
     el.hidden = !none.length;
-    el.textContent = none.length ? `この範囲には${none.join("・")}の報告がありません（その章は入りません）` : "";
+    // 地域・国を絞っているときは、全世界に広げるボタンも出す（押し直しを1回で済ませる）
+    el.innerHTML = none.length ? `この範囲には${none.join("・")}の報告がありません（その章は入りません）${regs.length || rposts.length ? ` <button class="linklike" id="mkWorld">全世界に広げる</button>` : ""}` : "";
+    const wb = $("#mkWorld");
+    if (wb) wb.onclick = () => { regs = []; rposts = []; savePref("reportRegions", regs); savePref("reportPosts", rposts); periodChanged(); };
   };
   main.addEventListener("change", (e) => { if (e.target.matches && e.target.matches("[data-rsec], [data-rpur]")) setTimeout(mkNoneNote, 0); });
   main.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-rpur], #secAll, #secNone")) setTimeout(mkNoneNote, 0); });
@@ -10211,7 +10271,7 @@ function keyPointBlocks(ms, ai = {}) {
   const prep = pms.flatMap((mm) => reportsOf(mm)), ptot = sum(prep, (r) => r.total);
   const pc = (a, b) => (b ? `${a - b >= 0 ? "+" : ""}${Math.round((100 * (a - b)) / b)}%` : "―");
   const lab = ms.length === 1 ? "前月" : `前の${ms.length}か月`;
-  out.push(LI(`受診者数：延べ${tot.toLocaleString()}名（${lab} ${prep.length ? `${ptot.toLocaleString()}名、${pc(tot, ptot)}` : "のデータなし"}）。月報 ${rep.length}件${ms.length > 1 ? `（${ms.length}か月）` : ""}。`));
+  out.push(LI(`受診者数：延べ${tot.toLocaleString()}名（${lab}${prep.length ? ` ${ptot.toLocaleString()}名、${pc(tot, ptot)}` : "のデータなし"}）。月報 ${rep.length}件${ms.length > 1 ? `（${ms.length}か月）` : ""}。`));
   const miss = missingPosts(m), ro = rosterFor(m);
   if (miss) out.push(LI(`提出（${fmtMonth(m)}）：${reportsOf(m).length}公館が提出、未提出 ${miss.length}公館${miss.length ? `（${miss.slice(0, 8).map((y) => y.post).join("、")}${miss.length > 8 ? " ほか" : ""}）` : ""}。${ro ? `医務官配置表の${ro.length}公館のうち、医務官がいない（空席・退避中など）${ro.filter((r) => !r.staffed).length}公館は対象外。` : ""}`));
   const ob = {};
@@ -10494,7 +10554,7 @@ async function periodBlocks(m, span, sections, head) {
   }
   if (on("hogo")) {
     sec("hogo");
-    ch.push(P(`期間中の邦人援護 ${hgs.length}件`));
+    ch.push(P(`期間中の邦人援護 ${hgs.length}件。${hogoBreakdownText(hgs)}`));
     ch.push(TABLE(["月", "公館", "丙表の記載"], hgs.filter((c, i) => !sameHei(c, hgs[i + 1])).map((c) => [mlab(c.month), c.post + (on("evac") && evs.some((e) => sameCase(e, c)) ? " ＊" : ""), c.detail || c.note || "（記載なし）"]), { widths: [8, 14, 78] }));
     if (on("evac") && bothCount(evs, hgs)) ch.push(P("※＊は緊急移送の章にも載っている同じ出来事（邦人の緊急移送）。", "rp-note"));
   }
@@ -10549,6 +10609,14 @@ function evacBreakdown(evs) {
   return { reason: cnt(evacReason), means: cnt((c) => c.means) };
 }
 // 理由・手段の内訳（丙表から拾えなかった「記載なし」は載せない。拾えたものがなければ何も書かない）
+// 邦人援護の要約（区分と多い公館）。表の前に一文で読めるように
+// 区分の合計が件数と合うよう、載せなかった区分（その他・記載なし・5つ目以降）は「その他 ○」にまとめる（12-16）
+const kindShown = (kinds) => kinds.slice(0, 4).reduce((a, [, v]) => a + v, 0);
+const hogoBreakdownText = (hgs) => {
+  const cnt = (f) => Object.entries(hgs.reduce((a, c) => { const k = f(c); if (k) a[k] = (a[k] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]);
+  const kinds = cnt((c) => c.kind && c.kind !== "その他" ? c.kind : ""), posts = cnt((c) => c.post);
+  return `${posts.length}公館から。${kinds.length ? `区分：${[...kinds.slice(0, 4).map(([k, v]) => `${k} ${v}`), ...(hgs.length - kindShown(kinds) > 0 ? [`その他 ${hgs.length - kindShown(kinds)}`] : [])].join("、")}。` : ""}${posts[0] && posts[0][1] > 1 ? `多い公館：${posts.slice(0, 3).filter((x) => x[1] > 1).map(([k, v]) => `${k} ${v}件`).join("、")}。` : ""}`;
+};
 const evacBreakdownText = (evs) => { const b = evacBreakdown(evs), j = (xs) => xs.filter(([k]) => !/記載なし/.test(k)).map(([k, v]) => `${k} ${v}`).join("、"), r = j(b.reason), mn = j(b.means); return `${r ? `理由（疾病分類）：${r}。` : ""}${mn ? `手段：${mn}。` : ""}`; };
 async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: "全世界" }) {
   const { H, P, LI, IMG, IMGS, TABLE, BREAK } = rp;
@@ -10702,6 +10770,7 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
   }
   if (on("hogo")) {
     sec("hogo");
+    ch.push(P(`邦人援護 ${hgs.length}件。${hogoBreakdownText(hgs)}`));
     ch.push(TABLE(["公館", "丙表の記載"], hgs.filter((c, i) => !sameHei(c, hgs[i + 1])).map((c) => [c.post + (on("evac") && evs.some((e) => sameCase(e, c)) ? " ＊" : ""), c.detail || c.note || "（記載なし）"]), { widths: [16, 84] }));
     if (on("evac") && bothCount(evs, hgs)) ch.push(P("※＊は緊急移送の章にも載っている同じ出来事（邦人の緊急移送）。", "rp-note"));
   }
@@ -10908,7 +10977,7 @@ function ovFacts(m) {
 }
 // 答える立場（ペルソナ）：同じ集計・分析項目でも、誰の視点で・誰に向けて答えるかを変える。依頼文の最初に付ける
 const AI_PERSONAS = [
-  { k: "", icon: "◻", title: "指定なし", ex: "立場は指定しない（これまでどおり）", text: "" },
+  { k: "", icon: "○", title: "指定なし", ex: "立場は指定しない（これまでどおり）", text: "" },
   { k: "epi", icon: "🧫", title: "疫学の専門家", ex: "根拠・指標・限界をきちんと示す分析",
     text: `あなたは国際保健・感染症疫学を専門とする疫学者です。次の点を守って分析してください。
 ・記述疫学の観点（時・場所・人）で整理し、増減は前月・前年同月・期間平均など比較の基準を明記する。
@@ -11538,7 +11607,7 @@ function pageAI() {
         <div id="aiPostList" class="ai-postlist"></div>
         <p class="ai-warn-soft">⚠ 少ない国だけの集計は件数が少なく、個人が推測されやすくなります。1〜2件は「3未満」と表記しますが、送る前に特に注意して確認してください。</p>
       </div>
-      <div class="row ai-regions"><b>期間：</b><span class="seg">${[[0, "今月のみ"], [6, "📈 直近6か月の推移"], [12, "📈 直近12か月の推移"], [36, "📈 直近36か月（3年）の推移"], [60, "📈 直近60か月（5年）の推移"], [-1, "📈 全期間の推移"]].map(([v, l]) => `<button data-aiper="${v}">${l}</button>`).join("")}</span></div>
+      <div class="row ai-regions"><b>期間：</b><span class="seg">${[[0, "今月のみ"], [6, "📈 6か月の推移"], [12, "📈 12か月の推移"], [36, "📈 3年の推移"], [60, "📈 5年の推移"], [-1, "📈 全期間の推移"]].map(([v, l]) => `<button data-aiper="${v}">${l}</button>`).join("")}</span></div>
       <div class="row" style="margin:10px 0 0"><b>答える立場</b><span class="muted">（誰の視点で・誰に向けて答えてもらうか。<b>3つまで</b>選べます。押すたびに選択／解除。依頼文の最初に入ります）</span></div>
       <div id="aiPersonas" class="ai-pgrid ai-personas"></div>
       <div class="row" style="margin:10px 0 0"><b>分析項目</b><span class="muted">（複数選べます。押すたびに選択／解除。選んだ項目を1つの依頼文にまとめ、項目ごとに見出しを付けて答えるよう頼みます）</span><span id="aiPickN" class="muted"></span></div>
@@ -11653,9 +11722,15 @@ function pageAI() {
     const btn = (it, custom) => `<button class="ai-pcard${curKeys.includes(it.k) ? " on" : ""}" data-pk="${esc(it.k)}" aria-pressed="${curKeys.includes(it.k)}">
         <span class="t">${it.icon || "📝"} ${esc(it.title)}</span><span class="ex">${esc(it.ex || "")}</span>${custom ? `<span class="del" data-pdel="${esc(it.k)}" title="削除">✕</span>` : ""}</button>`;
     const cps = customPrompts();
-    $("#aiPrompts").innerHTML = AI_PROMPT_LIST.map((g) => `<div class="ai-pgroup"><div class="gh">${g.group}</div><div class="ai-pgrid">${g.items.map((it) => btn(it)).join("")}</div></div>`).join("")
+    // はじめの群（疫学的な俯瞰）と、選んだ項目のある群だけを出し、残りは「ほかの分析項目」で開く
+    const pall = !!loadPrefs().aiPromptAll;
+    const gShown = AI_PROMPT_LIST.filter((g, i) => pall || i === 0 || g.items.some((it) => curKeys.includes(it.k)));
+    const gRest = AI_PROMPT_LIST.filter((g) => !gShown.includes(g));
+    $("#aiPrompts").innerHTML = gShown.map((g) => `<div class="ai-pgroup"><div class="gh">${g.group}</div><div class="ai-pgrid">${g.items.map((it) => btn(it)).join("")}</div></div>`).join("")
       + `<div class="ai-pgroup"><div class="gh">自分の依頼文</div><div class="ai-pgrid">${cps.map((it) => btn({ ...it, icon: "⭐", ex: it.text.slice(0, 40) + (it.text.length > 40 ? "…" : "") }, true)).join("")}
-         ${btn({ k: "none", icon: "∅", title: "依頼文なし", ex: "集計だけを送り、依頼はAIの画面で書く" })}</div></div>`;
+         ${btn({ k: "none", icon: "∅", title: "依頼文なし", ex: "集計だけを送り、依頼はAIの画面で書く" })}</div></div>`
+      + (pall || gRest.length ? `<button type="button" class="ai-more" id="aiPromptMore" aria-expanded="${pall}">${pall ? "▲ よく使う分析項目だけにする" : `▼ ほかの分析項目（${gRest.reduce((a, g) => a + g.items.length, 0)}）：${gRest.map((g) => esc(g.group)).join("・")}`}</button>` : "");
+    $("#aiPromptMore") && ($("#aiPromptMore").onclick = () => { savePref("aiPromptAll", !pall); drawPrompts(); });
     document.querySelectorAll("[data-pk]").forEach((b) => (b.onclick = (e) => {
       if (e.target.closest("[data-pdel]")) return;
       selectPrompt(b.dataset.pk, true, true);
@@ -11680,8 +11755,14 @@ function pageAI() {
   };
   const titleNow = () => { const its = curKeys.map(promptOf).filter(Boolean), pz = personas.length ? `（${personas.map((k) => personaOf(k).title).join("・")}）` : ""; return (its.length ? its.map((it) => it.title).join("・") : "AI分析") + pz; };
   // 答える立場を選ぶ
+  // よく使う立場だけを先に出し、残りは「ほかの立場」で開く（選んである立場は閉じていても出す）
+  const PERSONA_MAIN = ["", "epi", "clinic", "infect", "exec"];
   const drawPersonas = () => {
-    $("#aiPersonas").innerHTML = AI_PERSONAS.map((x) => `<button class="ai-pcard ai-persona${(x.k ? personas.includes(x.k) : !personas.length) ? " on" : ""}" data-persona="${x.k}" aria-pressed="${x.k ? personas.includes(x.k) : !personas.length}" title="${esc(x.text.split("\n")[0] || x.ex)}"><span class="t">${x.icon} ${esc(x.title)}</span><span class="ex">${esc(x.ex)}</span></button>`).join("");
+    const all = !!loadPrefs().aiPersonaAll, shown = AI_PERSONAS.filter((x) => all || PERSONA_MAIN.includes(x.k) || personas.includes(x.k));
+    const rest = AI_PERSONAS.filter((x) => !shown.includes(x));
+    $("#aiPersonas").innerHTML = shown.map((x) => `<button class="ai-pcard ai-persona${(x.k ? personas.includes(x.k) : !personas.length) ? " on" : ""}" data-persona="${x.k}" aria-pressed="${x.k ? personas.includes(x.k) : !personas.length}" title="${esc(x.text.split("\n")[0] || x.ex)}"><span class="t">${x.icon} ${esc(x.title)}</span><span class="ex">${esc(x.ex)}</span></button>`).join("")
+      + (all || rest.length ? `<button type="button" class="ai-more" id="aiPersonaMore" aria-expanded="${all}">${all ? "▲ よく使う立場だけにする" : `▼ ほかの立場（${rest.length}）：${rest.map((x) => esc(x.title.replace(/の視点$/, ""))).join("・")}`}</button>` : "");
+    $("#aiPersonaMore") && ($("#aiPersonaMore").onclick = () => { savePref("aiPersonaAll", !all); drawPersonas(); });
     document.querySelectorAll("[data-persona]").forEach((b) => (b.onclick = () => {
       const k = b.dataset.persona;
       if (!k) personas = [];

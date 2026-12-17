@@ -448,6 +448,7 @@ async function init() {
   initTranslation();
   fillDiseaseSelect();
   bindSearch();
+  initNotificationTap();
   window.addEventListener("hashchange", () => {
     closeMissionCard();
     if (tour) endTour({ silent: true }); // ツアー中に国や地域を選んだらツアーを終えてそちらを表示する
@@ -605,6 +606,7 @@ function render() {
   graticule.attr("d", path);
   paths.attr("d", path);
   if (tour) drawTour();
+  placeAqiCities();
   drawMissions();
   drawMyPlaces();
   if (air.layer) {
@@ -622,6 +624,7 @@ function hideMapCards() {
   calloutDismissed = true;
   $("#callout").hidden = true;
   closeMissionCard();
+  closeCityCard();
   const tip = $("#tooltip");
   if (tip) tip.hidden = true;
 }
@@ -638,6 +641,7 @@ function fillCallout() {
       `${per(countOf(c), "", "article", "articles").trim()} · ${per(info?.videos || 0, "", "video", "videos").trim()}`)),
     NO_DOMESTIC_TOUR.has(c.a2) ? null : el("button", { type: "button", class: "callout-tour", onclick: () => startTour(c.a2) },
       L("🧭 国内ツアーを始める", "🧭 Start a tour of this country")),
+    el("button", { type: "button", class: "callout-tour quiet", onclick: () => goToCountryAirport(c.a2) }, L("✈ ここへ行く", "✈ Go here")),
     anthemButton(c.a2, { compact: true }),
     // アプリ版: このカードから通知の登録（国・都市）ができる
     alertButton(c.a2, { compact: true }),
@@ -654,19 +658,10 @@ function placeCallout() {
   if (!calloutCenter.has(a2)) calloutCenter.set(a2, mainCenter(a2));
   const center = calloutCenter.get(a2);
   if (!center || !onFront(center, 0.1)) { box.hidden = true; return; }
-  const [x, y] = projection(center);
-  const wrap = box.parentNode.getBoundingClientRect();
+  // 公館や都市のカードを開いているあいだは国のカードを隠す（同じ右端に重なるため）
+  if (mis.open || aqiOpen) { box.hidden = true; return; }
   box.hidden = false;
-  // 国の上に出す。上に収まらないときは下に出す
-  const below = y - box.offsetHeight - 16 < 4;
-  box.classList.toggle("below", below);
-  const half = box.offsetWidth / 2;
-  const left = Math.max(half + 6, Math.min(wrap.width - half - 6, x));
-  box.style.left = left + "px";
-  // 地図の枠からはみ出さないよう、上下の位置をおさめる
-  const top = below ? y + 14 : y - box.offsetHeight - 14;
-  box.style.top = Math.max(4, Math.min(wrap.height - box.offsetHeight - 4, top)) + "px";
-  box.style.setProperty("--tail", `${x - left + half}px`);
+  placeSideCard(box, center);
 }
 
 // 地図の形: 地球儀（正射図法）か横長（Natural Earth 図法）。横長でも rotate() は地球儀と同じ [-経度, -緯度] で扱えるようにし、
@@ -771,7 +766,10 @@ function drawMap(world) {
     .on("mouseleave", () => (tip.hidden = true))
     .on("click", (ev, f) => {
       const c = countryOf(f);
-      if (c && state.mode !== "air") location.hash = c.a2;
+      if (!c || state.mode === "air") return;
+      // 同じ国をもう一度押したとき（公館や都市のカードを開いていた後など）は、URL が変わらないので自分でカードを出し直す
+      if (location.hash.slice(1) === c.a2) { closeMissionCard(); closeCityCard(); calloutDismissed = false; placeCallout(); return; }
+      location.hash = c.a2;
     });
   recolor();
   render();
@@ -834,14 +832,20 @@ function drawMap(world) {
 
 // 色の段階は記事数の分位で決める（データ量に合わせて自動調整）。病気の表示中は別の色で塗る
 function recolor() {
-  if (state.mode === "air") { paths.attr("fill", "var(--land-empty)"); return; }
+  if (state.mode === "air") { paths.attr("fill", "var(--land-empty)").attr("fill-opacity", null); drawAqiCities(); return; }
   if (state.aqiMode) {
-    paths.attr("fill", (f) => { const v = aqiOf(countryOf(f)); return v ? aqiLevel(v.aqi).color : "var(--land-empty)"; });
-    $("#legend-title").textContent = L("首都の空気の質（米国AQI）", "Air quality in the capital (US AQI)");
+    const med = aqiMedians();
+    paths.attr("fill", (f) => { const c = countryOf(f); const v = med?.get(c?.a2) ?? aqiOf(c)?.aqi; return v != null ? aqiLevel(v).color : "var(--land-empty)"; })
+      .attr("fill-opacity", med ? 0.55 : null);
+    drawAqiCities();
+    $("#legend-title").textContent = med ? L("主な都市の空気の質（米国AQI）", "Air quality in major cities (US AQI)")
+      : L("首都の空気の質（米国AQI）", "Air quality in the capital (US AQI)");
     $("#legend-scale").replaceChildren(...AQI_LEVELS.map((l) => el("span", { style: `background:${l.color}`, title: L(l.ja, l.en) })));
     legendEnds(L("良い", "Good"), L("危険", "Hazardous"));
     return;
   }
+  paths.attr("fill-opacity", null);
+  drawAqiCities();
   legendEnds(L("少", "Fewer"), L("多", "More"));
   const scale = state.disease ? DZ : HEAT;
   const counts = state.countries.map(countOf).filter((n) => n > 0).sort(d3.ascending);
@@ -1190,13 +1194,14 @@ function drawAir() {
 
 // 地図の空港を押す: 出発 → 到着の順に入る（両方入っていたら出発から選び直す）
 function pickAirport(a) {
-  if (!air.from || (air.from && air.to)) { air.from = a; air.to = null; }
+  if (!air.from) { air.from = a; if (air.to === a) air.to = null; }   // 到着だけ決まっているとき（都市のカードから来たとき）は出発に入れる
+  else if (air.to) { air.from = a; air.to = null; }
   else if (a !== air.from) air.to = a;
   updateAirHash();
 }
 
 function updateAirHash() {
-  const h = air.from ? `air-${air.from.iata}${air.to ? "-" + air.to.iata : ""}` : "air";
+  const h = air.from ? `air-${air.from.iata}${air.to ? "-" + air.to.iata : ""}` : air.to ? `air--${air.to.iata}` : "air";
   history.replaceState(null, "", "#" + h);
   drawAirDots();
   showAirPanel();
@@ -1216,8 +1221,8 @@ function focusAirRoute() {
     } else {
       air.t = 0.5;
     }
-  } else if (air.from) {
-    animateTo(air.from.center, Math.max(zoomK, 2));
+  } else if (air.from || air.to) {
+    animateTo((air.from || air.to).center, Math.max(zoomK, 2));
   }
 }
 
@@ -1279,7 +1284,7 @@ function showAirPanel() {
         : L("直行便があるかどうかはこのアプリでは分かりません。乗り継ぎになると、待ち時間のぶん上の時間より長くなります。",
           "This app can't tell whether nonstop flights exist; with a connection the trip takes longer."),
         " ", L("実際の便・経由地・時刻・運賃は、下の検索サイトで確かめてください。", "Check the sites below for actual flights, connections, times and fares.")),
-      travelBlock({ from: f, to: t, city: air.to.city || air.to.en, dep: air.dep, ret: air.ret }),
+      travelBlock({ from: f, to: t, city: air.to.city || air.to.en, a2: air.to.a2, dep: air.dep, ret: air.ret }, { map: true }),
       el("div", { class: "tour-controls" },
         el("button", { type: "button", class: "chip", onclick: () => { [air.from, air.to] = [air.to, air.from]; updateAirHash(); } }, L("⇄ 出発と到着を入れ替える", "⇄ Swap")),
         el("button", { type: "button", class: "chip quiet", onclick: () => { air.from = air.to = null; updateAirHash(); } }, L("選び直す", "Clear"))));
@@ -1291,12 +1296,47 @@ function showAirPanel() {
       `Showing ${air.list.length.toLocaleString()} airports with scheduled flights (${large} major ones always; zoom in for the rest). Pick a departure and an arrival on the map or below.`)),
     list,
     el("div", { class: "air-form" }, box("air-from", L("出発", "From"), air.from), box("air-to", L("到着", "To"), air.to), dateRow()),
-    route ? result : el("p", { class: "muted" }, air.from ? L("次に到着の空港を選んでください。", "Now pick the arrival airport.") : L("まず出発の空港を選んでください。", "Pick the departure airport first.")),
-    el("h3", {}, L("よく使う出発地", "Popular departures")),
+    route ? result : el("p", { class: "muted" }, air.from ? L("次に到着の空港を選んでください。", "Now pick the arrival airport.")
+      : air.to ? L(`到着は ${air.to.iata} ${airportName(air.to)} です。出発の空港を、地図・上の欄・下の「よく使う空港」から選んでください。`, `Arriving at ${air.to.iata} ${airportName(air.to)}. Now pick your departure airport on the map, above, or from your saved airports below.`)
+      : L("まず出発の空港を選んでください。", "Pick the departure airport first.")),
+    favAirportBlock(),
+    el("h3", {}, L("日本の主な出発地", "Popular departures from Japan")),
     el("div", { class: "chips" }, ["NRT", "HND", "KIX", "NGO", "FUK", "CTS", "OKA"].map((c) => air.byIata.get(c)).filter(Boolean)
-      .map((a) => el("button", { type: "button", class: "chip", onclick: () => { air.from = a; air.to = null; updateAirHash(); } }, `${a.iata} ${airportName(a)}`))),
+      .map((a) => el("button", { type: "button", class: "chip", onclick: () => { air.from = a; if (air.to === a) air.to = null; updateAirHash(); } }, `${a.iata} ${airportName(a)}`))),
     el("p", { class: "muted small" }, L("空港のデータ: OurAirports（パブリックドメイン）。", "Airport data: OurAirports (public domain).")),
   );
+}
+
+// よく使う空港（利用者が自分で登録する。端末の中だけに保存）
+const FAV_AIR_KEY = "whm-fav-airports", FAV_AIR_MAX = 12;
+function favAirports() {
+  try { const v = JSON.parse(stored(FAV_AIR_KEY) || "[]"); return Array.isArray(v) ? v.filter((c) => air.byIata.has(c)) : []; } catch { return []; }
+}
+function setFavAirports(codes) { store(FAV_AIR_KEY, codes.length ? JSON.stringify(codes) : null); showAirPanel(); }
+
+function favAirportBlock() {
+  const favs = favAirports();
+  // 選んでいる空港のうち、まだ登録していないものに「登録」ボタンを出す
+  const addable = [air.from, air.to].filter((a, i, arr) => a && arr.indexOf(a) === i && !favs.includes(a.iata));
+  const full = favs.length >= FAV_AIR_MAX;
+  return el("div", { class: "air-favs" },
+    el("h3", {}, L("⭐ よく使う空港", "⭐ My airports")),
+    favs.length
+      ? el("div", { class: "chips" }, favs.map((c) => {
+          const a = air.byIata.get(c);
+          return el("span", { class: "chip fav-air" + (a === air.from || a === air.to ? " on" : "") },
+            el("button", { type: "button", class: "linkish", title: L("押すと出発（または到着）に入ります", "Tap to use as departure (or arrival)"),
+              onclick: () => pickAirport(a) }, `${a.iata} ${airportName(a)}`),
+            el("button", { type: "button", class: "linkish fav-del", "aria-label": L(`${airportName(a)}を登録から外す`, `Remove ${airportName(a)}`),
+              onclick: () => setFavAirports(favAirports().filter((x) => x !== c)) }, "×"));
+        }))
+      : el("p", { class: "muted small" }, L("よく使う空港を登録しておくと、ここから押すだけで選べます。出発か到着に空港を選ぶと、登録のボタンが出ます。",
+          "Save the airports you use often and pick them here with one tap. Choose an airport above to see the save button.")),
+    addable.length ? el("div", { class: "tour-controls" }, addable.map((a) =>
+      el("button", { type: "button", class: "chip quiet", disabled: full ? "" : null,
+        onclick: () => setFavAirports([...favAirports(), a.iata].slice(0, FAV_AIR_MAX)) },
+        L(`☆ ${a.iata} ${airportName(a)}を登録`, `☆ Save ${a.iata} ${airportName(a)}`)))) : null,
+    full ? el("p", { class: "muted small" }, L(`登録は${FAV_AIR_MAX}か所までです。× で外してから登録してください。`, `Up to ${FAV_AIR_MAX} airports. Remove one with × first.`)) : null);
 }
 
 /* ---------- 画面の広さの調整（地図とニュースフィードの境目・動画の大きさ） ---------- */
@@ -1518,6 +1558,7 @@ const wikiUrl = (name, lang) => `https://${lang}.wikipedia.org/wiki/${encodeURIC
 const MEDI_INDEX = "https://www.mofa.go.jp/mofaj/toko/medi/index.html";
 
 function openMissionCard(m) {
+  closeCityCard();
   mis.open = m;
   let card = $("#mission-card");
   if (!card) { card = el("div", { id: "mission-card", class: "callout mission-card", role: "dialog" }); $(".map-wrap").append(card); }
@@ -1541,25 +1582,33 @@ function openMissionCard(m) {
       c ? link(medi, L(`🩺 世界の医療事情（${c.ja}）↗`, `🩺 MOFA medical info: ${c.en} (Japanese) ↗`)) : null,
       link(MEDI_INDEX, L("世界の医療事情・国の一覧 ↗", "MOFA medical info index ↗"))),
     c ? el("button", { type: "button", class: "callout-tour", onclick: () => { closeMissionCard(); location.hash = m.a2; } }, L(`📰 ${cname(c)}のニュースを見る`, `📰 ${cname(c)} news`)) : null,
+    el("button", { type: "button", class: "callout-tour quiet", onclick: () => { closeMissionCard(); goToNearestAirport(m.center); } }, L("✈ ここへ行く", "✈ Go here")),
     el("p", { class: "muted small mc-note" }, L("「世界の医療事情」は外務省のサイト内をその国名で検索した結果を開きます。", "The MOFA link searches the ministry's site for this country.")),
   ].filter(Boolean));
   card.hidden = false;
+  $("#callout").hidden = true;   // 国のカードと重ならないように
   placeMissionCard();
+  makeRoomForCard(card, m.center);
 }
 
 function closeMissionCard() {
+  const was = mis.open;
   mis.open = null;
   const card = $("#mission-card");
   if (card) card.hidden = true;
+  if (was) placeCallout();   // 隠していた国のカードを戻す
 }
 
 function placeMissionCard() {
-  const card = $("#mission-card");
-  const m = mis.open;
-  if (!card || !m || card.hidden) return;
-  if (!onFront(m.center, 0.05)) { card.style.visibility = "hidden"; return; }
+  placeSideCard($("#mission-card"), mis.open?.center);
+}
+
+// 地図の上の点から出るカードを、その点の上（入らなければ下）に置く
+function placeCard(card, center) {
+  if (!card || !center || card.hidden) return;
+  if (!onFront(center, 0.05)) { card.style.visibility = "hidden"; return; }
   card.style.visibility = "";
-  const [x, y] = projection(m.center);
+  const [x, y] = projection(center);
   const wrap = card.parentNode.getBoundingClientRect();
   const below = y - card.offsetHeight - 16 < 4;
   card.classList.toggle("below", below);
@@ -1592,7 +1641,7 @@ function googleFlightsUrl(from, to, dep, ret) {
 
 // momondo は日本から開けないことがあるため入れない（同じ会社の KAYAK で同じ検索ができる）
 const FLIGHT_SITES = ["google", "skyscanner", "expedia", "kayak", "tripcom", "cheapflights"];
-function travelLinks({ from, to, city, dep = "", ret = "" }, { flights = FLIGHT_SITES, hotels = true, map = false } = {}) {
+function travelLinks({ from, to, city, a2 = "", dep = "", ret = "" }, { flights = FLIGHT_SITES, hotels = true, map = false } = {}) {
   const out = [];
   const exp = L("https://www.expedia.co.jp", "https://www.expedia.com");
   const ymd = (d) => d.replace(/-/g, "").slice(2);                       // 261210（スカイスキャナー）
@@ -1634,6 +1683,15 @@ function travelLinks({ from, to, city, dep = "", ret = "" }, { flights = FLIGHT_
     out.push(extLink(`https://www.booking.com/searchresults.${L("ja", "en-gb")}.html?ss=${encodeURIComponent(city)}${bk}`, L(`🏨 Booking.com（${city}のホテル）`, `🏨 Booking.com (hotels in ${city})`)));
     out.push(extLink(`${exp}/Hotel-Search?destination=${encodeURIComponent(city)}${ex}`, L("🏨 Expedia ホテル", "🏨 Expedia hotels")));
     out.push(extLink(`https://${L("jp", "www")}.hotels.com/Hotel-Search?destination=${encodeURIComponent(city)}${ex}`, "🏨 Hotels.com"));
+    // Google ホテル検索。日付は検索語に入れると読み取られる（日付の引数は効かない）
+    const gq = `${city.replace(/\(.*?\)/g, "").trim()} hotels${dep ? ` ${dep} to ${out2}` : ""}`;
+    out.push(extLink(`https://www.google.com/travel/search?q=${encodeURIComponent(gq)}&${L("hl=ja&gl=jp", "hl=en")}`, L("🏨 Google ホテル検索", "🏨 Google Hotels")));
+    // アゴダ（アジアに強い）。検索の URL は使えないので、都市のページ（/city/nairobi-ke.html の形）を開く。
+    // 名前が合わない都市はアゴダの「見つかりません」の画面になるが、そこから検索できる
+    if (a2) {
+      const slug = city.replace(/\(.*?\)/g, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      if (slug) out.push(extLink(`https://www.agoda.com/${L("ja-jp", "en-us")}/city/${slug}-${a2.toLowerCase()}.html`, L("🏨 アゴダ", "🏨 Agoda")));
+    }
   }
   if (map && city) out.push(extLink(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(city)}`, L("📍 Google マップ", "📍 Google Maps")));
   return out;
@@ -1663,7 +1721,7 @@ function tripSection(c) {
         ? L(`東京（成田）→ ${airportName(ap)}（${ap.iata}）の往復と、${home ? L(home.ja, home.en) : cname(c)}のホテルを検索サイトで開きます。`,
           `Round trip Tokyo (NRT) → ${airportName(ap)} (${ap.iata}), and hotels in ${city}, on booking sites.`)
         : L(`${home ? L(home.ja, home.en) : cname(c)}のホテルを検索サイトで開きます。`, `Hotels in ${city} on booking sites.`)),
-      travelBlock({ from: TRIP_FROM, to: ap?.iata, city }, { map: true }),
+      travelBlock({ from: TRIP_FROM, to: ap?.iata, city, a2: c.a2 }, { map: true }),
       el("p", { class: "muted small" }, L("料金・空席は各サイトで確かめてください。検索サイトに送られるのは空港コードと都市名だけです。",
         "Check prices and availability on each site. Only airport codes and the city name are sent.")));
   })();
@@ -1683,6 +1741,179 @@ const AQI_LEVELS = [
 const AQI_API = "https://air-quality-api.open-meteo.com/v1/air-quality";
 const aqiLevel = (v) => AQI_LEVELS.find((l) => v <= l.max);
 const aqiOf = (c) => (c && state.aqiData?.countries?.[c.a2]) || null;
+
+/* 都市ごとの空気の質（毎朝の data/news/aqi.json の cities）。地図に色の点で描き、国はその国の都市の中央値で薄く塗る */
+const aqiCities = () => {
+  const d = state.aqiData;
+  if (!d?.cities?.length) return null;
+  return (d._cities ??= d.cities.map(([a2, lat, lon, aqi, pm25, en, ja, home]) => ({ a2, aqi, pm25, en, ja: ja || en, home: !!home, center: [lon, lat] })));
+};
+function aqiMedians() {
+  const list = aqiCities();
+  if (!list) return null;
+  const d = state.aqiData;
+  return (d._medians ??= new Map(d3.rollups(list, (v) => d3.median(v, (x) => x.aqi), (x) => x.a2)));
+}
+let aqiLayer = null, aqiOpen = null;
+function drawAqiCities() {
+  const list = state.aqiMode && state.mode !== "air" ? aqiCities() : null;
+  if (!list) { aqiLayer?.attr("display", "none"); closeCityCard(); return; }
+  if (!aqiLayer) aqiLayer = svg.append("g").attr("class", "aqi-layer");
+  // 空気の質を見ているあいだは、都市の点を公館の印より上にして、押したときに都市が選ばれるようにする
+  aqiLayer.attr("display", null).raise();
+  myLayer?.raise();
+  // 点は小さいので、指で押しやすいよう見えない大きめの的を重ねる。押すとその都市のカードを出す
+  aqiLayer.selectAll("g.aqi-pt").data(list, (c) => c.a2 + c.en).join((enter) => {
+    const g = enter.append("g").attr("class", "aqi-pt")
+      .on("mouseenter", (ev, c) => {
+        if (matchMedia("(hover: none)").matches || aqiOpen === c) return;
+        const tip = $("#tooltip");
+        tip.replaceChildren(el("strong", {}, L(c.ja, c.en)), " ", aqiBadge(c.aqi));
+        const box = svg.node().parentNode.getBoundingClientRect();
+        tip.style.left = Math.min(ev.clientX - box.left + 14, box.width - 200) + "px";
+        tip.style.top = ev.clientY - box.top + 14 + "px";
+        tip.hidden = false;
+      })
+      .on("mouseleave", () => { $("#tooltip").hidden = true; })
+      .on("click", (ev, c) => { ev.stopPropagation(); $("#tooltip").hidden = true; openCityCard(c); });
+    g.append("circle").attr("class", "aqi-hit").attr("r", 9);
+    g.append("circle").attr("class", "aqi-city");
+    return g;
+  })
+    .classed("home", (c) => c.home)
+    .select("circle.aqi-city").attr("fill", (c) => aqiLevel(c.aqi).color);
+  placeAqiCities();
+}
+function placeAqiCities() {
+  if (!aqiLayer || aqiLayer.attr("display") === "none") return;
+  // 公館の印の層はあとから作られるので、その下になっていたら上に出し直す
+  if (mis.layer && aqiLayer.node().compareDocumentPosition(mis.layer.node()) & Node.DOCUMENT_POSITION_FOLLOWING) { aqiLayer.raise(); myLayer?.raise(); }
+  const r = Math.max(2.2, Math.min(7, 2.2 * Math.sqrt(zoomK)));
+  aqiLayer.selectAll("g.aqi-pt")
+    .classed("open", (c) => c === aqiOpen)
+    .attr("display", (c) => (onFront(c.center, 0.02) ? null : "none"))
+    .attr("transform", (c) => { const [x, y] = projection(c.center); return `translate(${x},${y})`; })
+    .select("circle.aqi-city").attr("r", (c) => (c === aqiOpen ? r + 3 : c.home ? r * 1.25 : r));
+  placeSideCard($("#city-card"), aqiOpen?.center);
+}
+
+// 点の右（入らなければ左）にカードを置く。上下は地図の中に収める（縦に長いカードが下で切れないように）
+function placeSideCard(card, center) {
+  if (!card || !center || card.hidden) return;
+  if (!onFront(center, 0.05)) { card.style.visibility = "hidden"; return; }
+  card.style.visibility = "";
+  const [x, y] = projection(center);
+  const wrap = card.parentNode.getBoundingClientRect();
+  card.style.maxHeight = Math.max(160, wrap.height - 12) + "px";
+  const w = card.offsetWidth, h = card.offsetHeight, gap = 16;
+  const roomR = wrap.width - (x + gap) - 6, roomL = x - gap - 6;
+  const right = roomR >= w || roomR >= roomL;
+  // 右に出すときは地図の右端に寄せる（点のすぐ横だと地図の真ん中をふさぐため）
+  let left = right ? wrap.width - w - 8 : x - gap - w;
+  left = Math.max(6, Math.min(wrap.width - w - 6, left));
+  const top = Math.max(6, Math.min(wrap.height - h - 6, y - h / 2));
+  card.classList.add("side");
+  card.classList.toggle("side-left", !right);
+  // 点とカードが重なるとき（狭い画面）は、矢印を出さない
+  card.classList.toggle("no-tail", right ? left <= x || left - x > 60 : left + w >= x);
+  card.style.left = left + "px";
+  card.style.top = top + "px";
+  card.style.setProperty("--tail-y", `${Math.max(14, Math.min(h - 14, y - top))}px`);
+}
+
+// 都市のカード（その都市の AQI・PM2.5・目安と、その国の画面へのボタン）
+function openCityCard(c) {
+  aqiOpen = c;
+  closeMissionCard();
+  let card = $("#city-card");
+  if (!card) { card = el("div", { id: "city-card", class: "callout mission-card city-card", role: "dialog" }); $(".map-wrap").append(card); }
+  const lv = aqiLevel(c.aqi);
+  const country = state.byA2.get(c.a2);
+  const d = state.aqiData;
+  card.replaceChildren(...[
+    el("button", { type: "button", class: "callout-close", "aria-label": L("閉じる", "Close"), onclick: closeCityCard }, "×"),
+    el("div", { class: "mc-type" }, L("🌫 空気の質", "🌫 Air quality")),
+    el("strong", {}, L(c.ja, c.en) + (c.home ? L("（首都）", " (capital)") : "")),
+    country ? el("div", { class: "muted" }, cname(country)) : null,
+    el("div", { class: "city-aqi" }, aqiBadge(c.aqi), c.pm25 != null ? el("span", { class: "muted" }, ` PM2.5 ${c.pm25} µg/m³`) : null),
+    el("p", { class: "city-note" }, L(`目安：${lv.note[0]}`, `Guide: ${lv.note[1]}`)),
+    d?.generated_at ? el("p", { class: "muted small mc-note" }, L(`${fmtDateTime(d.generated_at)} 時点の値（毎朝更新・予測値）`, `As of ${fmtDateTime(d.generated_at)} (updated daily, forecast data)`)) : null,
+    el("div", { class: "city-air" }, el("span", { class: "muted small" }, L("近くの空港を探しています…", "Finding nearby airports…"))),
+    country ? el("button", { type: "button", class: "callout-tour quiet", onclick: () => { closeCityCard(); location.hash = c.a2; } },
+      L(`📰 ${cname(country)}のいまの値とニュース`, `📰 ${cname(country)}: live values and news`)) : null,
+  ].filter(Boolean));
+  card.hidden = false;
+  $("#callout").hidden = true;
+  placeAqiCities();
+  fillCityAirports(card, c);
+  makeRoomForCard(card, c.center);
+}
+
+// 国のカードの「ここへ行く」: その国の玄関口の空港（なければ首都にいちばん近い空港）を到着にして空港・路線タブを開く
+async function goToCountryAirport(a2) {
+  await Promise.all([loadAirports(), loadAirList()]).catch(() => null);
+  let a = air.byIata.get(airports?.[a2]?.iata);
+  if (!a && air.list) {
+    const center = mainCenter(a2);
+    const inCountry = air.list.filter((x) => x.a2 === a2);
+    const pool = inCountry.length ? inCountry : air.list;
+    if (center) a = d3.least(pool, (x) => d3.geoDistance(center, x.center));
+    else a = inCountry.find((x) => x.size === 2) || inCountry[0];
+  }
+  if (!a) return;
+  location.hash = `air-${air.from && air.from !== a ? air.from.iata : ""}-${a.iata}`;
+}
+
+// 公館のカードの「ここへ行く」: 公館の近くの空港を到着にして空港・路線タブを開く。
+// 100 km 以内に大きな空港があればそこ（首都の小さな空港より国際線の多い空港を選ぶため）、なければいちばん近い空港
+async function goToNearestAirport(center) {
+  await loadAirList().catch(() => null);
+  if (!air.list) return;
+  const km = (x) => d3.geoDistance(center, x.center) * 6371;
+  const big = air.list.filter((x) => x.size === 2 && km(x) <= 100);
+  const a = d3.least(big.length ? big : air.list, km);
+  if (a) location.hash = `air-${air.from && air.from !== a ? air.from.iata : ""}-${a.iata}`;
+}
+
+// 狭い画面で点の横にカードが入らないときは、地図を回して点を左のほうへ寄せる
+function makeRoomForCard(card, center) {
+  const wrap = card.parentNode.getBoundingClientRect();
+  const [x, y] = projection(center);
+  if (x + 16 + card.offsetWidth > wrap.width - 6 && x - 16 - card.offsetWidth < 6) {
+    const want = Math.max(24, wrap.width - card.offsetWidth - 28);   // 点を置きたい横の位置
+    const target = projection.invert([x + (wrap.width / 2 - want), wrap.height / 2 + (y - wrap.height / 2) * 0.3]);
+    if (target && !Number.isNaN(target[0])) animateTo(target, zoomK);
+  }
+}
+
+// 都市の近くの空港（定期便のある空港から近い順に3つ、400 km 以内）。押すと空港・路線タブにその空港を到着地として開く
+async function fillCityAirports(card, c) {
+  const box = card.querySelector(".city-air");
+  let near = [];
+  try {
+    await loadAirList();
+    near = air.list.map((a) => ({ a, km: Math.round(d3.geoDistance(c.center, a.center) * 6371) }))
+      .filter((x) => x.km <= 400).sort((x, y) => x.km - y.km).slice(0, 3);
+  } catch { /* 空港の一覧を読めなかった */ }
+  if (aqiOpen !== c || !box.isConnected) return;
+  const go = (a) => { closeCityCard(); location.hash = `air-${air.from && air.from !== a ? air.from.iata : ""}-${a.iata}`; };
+  box.replaceChildren(...(near.length ? [
+    el("button", { type: "button", class: "callout-tour", onclick: () => go(near[0].a) }, L(`✈ ここへ行く（${near[0].a.iata}）`, `✈ Go here (${near[0].a.iata})`)),
+    el("div", { class: "muted small" }, L("近くの空港（押すとそこへの航路）", "Nearby airports (tap for a route)")),
+    el("ul", { class: "city-airports" }, near.map(({ a, km }) => el("li", {},
+      el("button", { type: "button", class: "linkish", onclick: () => go(a) }, `${a.iata} ${airportName(a)}`),
+      el("span", { class: "muted" }, L(` 約${km} km`, ` ${km} km`))))),
+  ] : [el("span", { class: "muted small" }, L("400 km 以内に定期便のある空港が見つかりません。", "No airports with scheduled flights within 400 km."))]));
+  placeSideCard(card, c.center);
+}
+function closeCityCard() {
+  const was = aqiOpen;
+  aqiOpen = null;
+  const card = $("#city-card");
+  if (card) card.hidden = true;
+  aqiLayer?.selectAll("g.aqi-pt").classed("open", false);
+  if (was) placeCallout();
+}
 // 毎朝の首都の値（data/news/aqi.json）。まだないとき・読めないときは、各国の玄関口の空港の位置で、その場で取る
 const ensureAqi = async () => (state.aqiData ??= (await loadJSON("data/news/aqi.json").catch(() => null)) || (await liveCapitalAqi()));
 async function liveCapitalAqi() {
@@ -1769,10 +2000,18 @@ function showAqiOverview() {
   const item = ({ c, v }) => el("li", {},
     el("button", { onclick: () => { location.hash = c.a2; } }, cname(c)),
     el("span", { class: "aqi-rank-val" }, aqiBadge(v.aqi), v.city ? el("span", { class: "muted" }, " " + L(v.city_ja || v.city, v.city)) : null));
+  const cities = aqiCities();
+  const cityRows = cities ? [...cities].sort((a, b) => b.aqi - a.aqi) : null;
+  const cityItem = (x) => el("li", {},
+    el("button", { onclick: () => { location.hash = x.a2; } }, L(x.ja, x.en)),
+    el("span", { class: "aqi-rank-val" }, aqiBadge(x.aqi), el("span", { class: "muted" }, " " + cname(state.byA2.get(x.a2)))));
+  const med = aqiMedians();
+  const medRows = med ? [...med].map(([a2, v]) => ({ c: state.byA2.get(a2), v })).filter((x) => x.c).sort((a, b) => b.v - a.v) : [];
   panel.replaceChildren(
     el("div", { class: "panel-head" },
       el("div", {}, el("h2", {}, L("🌫 空気の質（AQI）", "🌫 Air quality (AQI)")),
         el("div", { class: "muted" }, d?.live ? L(`各国の首都付近のいまの値・${fmtDateTime(d.generated_at)} に取得`, `Near each capital · fetched ${fmtDateTime(d.generated_at)}`)
+          : d?.cities ? L(`主な都市の値・${fmtDateTime(d.generated_at)} 時点（毎朝更新）`, `Major cities · as of ${fmtDateTime(d.generated_at)} (updated daily)`)
           : d ? L(`各国の首都の値・${fmtDateTime(d.generated_at)} 時点（毎朝更新）`, `Capital cities · as of ${fmtDateTime(d.generated_at)} (updated daily)`)
           : L("データがまだありません（次の毎朝の収集から）", "No data yet (from the next daily update)"))),
       el("button", { class: "close", "aria-label": L("閉じる", "Close"), onclick: () => { location.hash = ""; } }, "×")),
@@ -1780,10 +2019,23 @@ function showAqiOverview() {
     el("ul", { class: "aqi-legend" }, AQI_LEVELS.map((l, i) => el("li", {},
       el("span", { class: "aqi-badge", style: `background:${l.color};color:${l.ink}` }, `${i ? AQI_LEVELS[i - 1].max + 1 : 0}${l.max === Infinity ? "+" : "–" + l.max}`),
       el("span", {}, el("b", {}, L(l.ja, l.en)), L(`：${l.note[0]}`, `: ${l.note[1]}`))))),
-    rows.length ? el("h3", {}, L("空気の悪い首都", "Worst air (capitals)")) : null,
-    rows.length ? el("ol", { class: "rank" }, rows.slice(0, 15).map(item)) : null,
-    rows.length ? el("h3", {}, L("空気のきれいな首都", "Cleanest air (capitals)")) : null,
-    rows.length ? el("ol", { class: "rank" }, rows.slice(-10).reverse().map(item)) : null,
+    ...(cityRows ? [
+      el("p", { class: "muted" }, L(`地図の点は主な都市 ${cityRows.length.toLocaleString()} か所の値です（日本・米国・中国などは都道府県・州・省ごと）。点にマウスを重ねると都市名と値が出ます。国の色は、その国の都市の中央値です。`,
+        `Dots show ${cityRows.length.toLocaleString()} major cities (by prefecture, state or province in Japan, the US, China and others). Hover a dot for its value. Countries are shaded by the median of their cities.`)),
+      el("h3", {}, L("空気の悪い都市", "Worst air (cities)")),
+      el("ol", { class: "rank" }, cityRows.slice(0, 15).map(cityItem)),
+      el("h3", {}, L("空気の悪い国（都市の中央値）", "Worst air (countries, median of cities)")),
+      el("ol", { class: "rank" }, medRows.slice(0, 10).map(({ c, v }) => el("li", {},
+        el("button", { onclick: () => { location.hash = c.a2; } }, cname(c)), el("span", { class: "aqi-rank-val" }, aqiBadge(v))))),
+      el("h3", {}, L("空気のきれいな国（都市の中央値）", "Cleanest air (countries, median of cities)")),
+      el("ol", { class: "rank" }, medRows.slice(-10).reverse().map(({ c, v }) => el("li", {},
+        el("button", { onclick: () => { location.hash = c.a2; } }, cname(c)), el("span", { class: "aqi-rank-val" }, aqiBadge(v))))),
+    ] : [
+      rows.length ? el("h3", {}, L("空気の悪い首都", "Worst air (capitals)")) : null,
+      rows.length ? el("ol", { class: "rank" }, rows.slice(0, 15).map(item)) : null,
+      rows.length ? el("h3", {}, L("空気のきれいな首都", "Cleanest air (capitals)")) : null,
+      rows.length ? el("ol", { class: "rank" }, rows.slice(-10).reverse().map(item)) : null,
+    ]),
     el("p", { class: "muted small" }, L("米国 EPA の AQI（PM2.5・PM10・オゾンなどから計算）。データ: Open-Meteo Air Quality API（Copernicus CAMS の予測値、CC BY 4.0）。観測所の実測値とは違うことがあります。",
       "US EPA AQI (from PM2.5, PM10, ozone, etc.). Data: Open-Meteo Air Quality API (Copernicus CAMS forecast, CC BY 4.0); may differ from station measurements.")),
     disclaimer());
@@ -2648,11 +2900,13 @@ function tourOverlay() {
   }
   // 地図の上でも、前の国・一時停止・次の国へ進めるボタン（スマホではパネルが地図の下にあるため）
   const ctl = (label, aria, fn, cls = "") => el("button", { type: "button", class: "to-btn " + cls, "aria-label": aria, onclick: (ev) => { ev.stopPropagation(); fn(); } }, label);
+  // 国内ツアーと登録した場所のツアーは町（州）から町へ回るので「国」と言わない
+  const unit = tour.domestic || tour.kind === "mine" ? "場所" : "国";
   const controls = stop.end ? null : el("div", { class: "to-controls" }, ...[
-    tour.i > 1 ? ctl("◀", L("前の国へ", "Previous stop"), () => flyTo(tour.i - 1)) : null,
+    tour.i > 1 ? ctl("◀", L(`前の${unit}へ`, "Previous stop"), () => flyTo(tour.i - 1)) : null,
     ctl(tour.paused ? "▶" : "⏸", tour.paused ? L("再開", "Resume") : L("一時停止", "Pause"), () => togglePause()),
-    ctl(stop.home ? L("最初の国へ ▶", "First stop ▶") : tour.i + 1 >= tour.stops.length - 1 ? L("ゴールへ ▶", "Finish ▶") : L("次の国へ ▶", "Next stop ▶"),
-      L("次の国へ", "Next stop"), () => flyTo(tour.i + 1), "next"),
+    ctl(stop.home ? L(`最初の${unit}へ ▶`, "First stop ▶") : tour.i + 1 >= tour.stops.length - 1 ? L("ゴールへ ▶", "Finish ▶") : L(`次の${unit}へ ▶`, "Next stop ▶"),
+      L(`次の${unit}へ`, "Next stop"), () => flyTo(tour.i + 1), "next"),
   ].filter(Boolean));
   if (stop.home || stop.end || !stop.fresh?.length) {
     box.replaceChildren(...[el("div", { class: "to-head" }, stop.end ? L("ツアーはここまでです", "End of the tour") : stop.home ? tourIntro()[0] : stopName(stop)), controls].filter(Boolean));
@@ -2888,6 +3142,44 @@ async function saveAlerts(list) {
     typeNames: Object.fromEntries(NEWS_TYPES.map(([k]) => [k, typeName(k)])) } });
   // 登録した直後に一度見て、今ある記事を既読にしておく（次から新しい記事だけ知らせる）
   await r.dispatchEvent({ label: RUNNER_LABEL, event: "checkNews", details: {} }).catch(() => {});
+}
+
+// 通知をタップしてアプリを開いたとき、そのニュースの国を開き、画面の先頭に「通知のニュース」を出す。
+// どのニュースかは iPhone 側（SceneDelegate.swift）が記録し、見張り役の takeTap で受け取る
+async function takeNotificationTap() {
+  const r = alertRunner();
+  if (!r) return;
+  let t = null;
+  try { t = await r.dispatchEvent({ label: RUNNER_LABEL, event: "takeTap", details: {} }); } catch { return; }
+  if (!t?.a2 || !state.byA2.has(t.a2) || !safeUrl(t.link)) return;
+  if (tour) endTour({ silent: true });
+  state.tapNews = t;
+  if (location.hash === "#" + t.a2) { zoomToCountry(t.a2); showCountry(t.a2); }
+  else location.hash = t.a2;
+}
+function initNotificationTap() {
+  const r = alertRunner();
+  if (!r) return;
+  // タップの記録が少し遅れて書かれることがあるので、少し間をおいてもう一度見る
+  const soon = () => { takeNotificationTap(); setTimeout(takeNotificationTap, 800); setTimeout(takeNotificationTap, 2500); };
+  // アプリを開いているとき・裏にあるときにタップした場合（iPhone 側の SceneDelegate.swift が直接呼ぶ。部品の知らせも受ける）と、
+  // 閉じていたアプリを開いた場合（起動時に確かめる）
+  window.whmNotificationTap = soon;
+  try { r.addListener?.("backgroundRunnerNotificationReceived", soon); } catch { /* 古い部品 */ }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) soon(); });
+  soon();
+}
+function tapNewsBox(a2) {
+  // 画面は空気の質などが届くたびに描き直されるので、別の国を開くまで出し続ける
+  const t = state.tapNews;
+  if (!t) return null;
+  if (t.a2 !== a2) { state.tapNews = null; return null; }
+  const a = el("a", { href: safeUrl(t.link), target: "_blank", rel: "noopener noreferrer" });
+  setHeadline(a, t);
+  return el("div", { class: "tap-news" },
+    el("div", { class: "tap-news-head" }, L("🔔 通知のニュース", "🔔 From your alert")),
+    a,
+    el("div", { class: "muted" }, `${t.source || ""}${t.date ? L("・", " · ") + fmtDate(t.date) : ""}`));
 }
 
 function refreshPanel() {
@@ -3208,12 +3500,14 @@ async function showCountry(a2) {
   fillCallout();
   const panel = $("#panel");
   const info = state.index?.countries?.[a2];
+  const tapBox = tapNewsBox(a2);   // 通知をタップして開いたときのニュース
   panel.replaceChildren(...[
     el("div", { class: "panel-head" },
       el("div", {},
         el("h2", {}, cname(c)),
         el("div", { class: "muted" }, L(`${c.en}・${rname(c.region)}`, rname(c.region)))),
       el("button", { class: "close", "aria-label": L("閉じる", "Close"), onclick: () => { location.hash = ""; } }, "×")),
+    tapBox,
     info?.tags?.length ? el("div", { class: "tags" }, info.tags.map((t) => el("span", { class: "tag" }, dname(t)))) : null,
     el("div", { class: "country-actions" },
       NO_DOMESTIC_TOUR.has(a2) ? null : el("button", { type: "button", class: "country-tour", onclick: () => startTour(a2) },
@@ -3226,6 +3520,12 @@ async function showCountry(a2) {
     el("p", { class: "muted" }, L("読み込み中…", "Loading…")),
   ].filter(Boolean));   // replaceChildren は null を「null」という文字にするので除く
   panel.scrollTop = 0;
+  // 国名から見えるように、画面の先頭（国名）までスクロールする
+  // 先頭へ動かすのは、通知から開いた最初の1回だけ
+  if (tapBox && !state.tapNews.scrolled) {
+    state.tapNews.scrolled = true;
+    requestAnimationFrame(() => panel.firstElementChild?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  }
 
   let data = { news: [], videos: [] };
   try { data = await countryData(a2); } catch { /* 未収集 */ }
@@ -3284,6 +3584,7 @@ async function showCountry(a2) {
 }
 
 function showOverview() {
+  state.tapNews = null;   // 国の画面を閉じたら「通知のニュース」も終わり
   const panel = $("#panel");
   const idx = state.index;
   const inRegion = (c) => state.region === "all" || c.region === state.region;

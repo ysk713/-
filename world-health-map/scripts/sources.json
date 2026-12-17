@@ -80,11 +80,12 @@
   },
 
   "air_quality": {
-    "_comment": "各国の首都の大気質（米国 AQI・PM2.5）。Open-Meteo Air Quality API（キー不要。データは CAMS / Copernicus、CC BY 4.0）。",
+    "_comment": "各国の首都と主な都市の大気質（米国 AQI・PM2.5）。Open-Meteo Air Quality API（キー不要。データは CAMS / Copernicus、CC BY 4.0）。",
     "enabled": true,
     "url": "https://air-quality-api.open-meteo.com/v1/air-quality",
     "batch": 50,
-    "interval_sec": 1,
+    "interval_sec": 6,
+    "_interval": "Open-Meteo の無料枠は1分600地点・1日1万地点。50地点ずつ6秒おき（約4,000地点で8分ほど）",
     "source": "Open-Meteo Air Quality API (CAMS, CC BY 4.0)"
   },
 

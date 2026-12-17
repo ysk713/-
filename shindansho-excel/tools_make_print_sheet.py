@@ -111,7 +111,13 @@ def build(wb):
     ps.paperSize, ps.orientation = sp.paperSize, "portrait"
     # 「1ページに合わせる」は手動の改ページを無視するので使わず、倍率で決める（US Letter の高さに診断書が収まる 74%）
     dst.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=False)
-    ps.scale = 74
+    # 倍率は、診断書・指示書のうち高いほうが US Letter（余白を除いた高さ）に収まる値（74%を上限）。2026-12-09 薬品名の行を高くしたため自動で決める
+    def tall(name):
+        w = wb[name]
+        return sum((w.row_dimensions[r].height or 15) for r in range(1, w.max_row + 1))
+    mg = wb["診断書"].page_margins
+    usable = 792 - 72 * (mg.top + mg.bottom) - 6
+    ps.scale = min(74, int(usable / max(tall("診断書"), tall("指示書")) * 100))
     dst.page_margins = copy.copy(wb["診断書"].page_margins)
     dst.print_options.horizontalCentered = True
     dst.print_area = f"A1:{L(len(WIDTHS))}{offset - 1}"

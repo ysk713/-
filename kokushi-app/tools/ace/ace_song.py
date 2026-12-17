@@ -39,9 +39,14 @@ SONG_GENRES = {
     "funk":    (False, "funky Japanese pop, slap bass, clean guitar cutting, brass hits, groovy {v} vocals singing in Japanese"),
     "citypop": (False, "Japanese city pop, 80s style, smooth electric piano, groovy bass, smooth {v} vocals singing in Japanese"),
 }
+# 男女の掛け合い（2026-12-15 利用者の希望）：男性がラップ、女性がバラードで歌う。問題と答えの2行は男性のラップ、解説の行は女性の歌。
+# 作り直すときに DUET=<曲の一覧の JSON> で指定した曲だけこのジャンルにする（声は "mf"）
+DUET_CAPTION = ("Japanese hip hop duet, male rapper and female singer trading parts, the male raps the verses with a clear confident flow, "
+                "the female sings soft emotional ballad melodies, piano and strings, punchy drums, clear Japanese vocals")
 
 
 SONGS_PER = {s: 10 for s in SUBJECTS}   # 1分野3曲のときも、全分野10曲にする（2026-12-08 利用者の希望）
+SONGS_PER.update({"必修": 20, "公衆衛生": 20})   # 必修と公衆衛生は20曲（2026-12-08 利用者の希望）
 
 
 def plan(sub, takes):
@@ -49,10 +54,17 @@ def plan(sub, takes):
     if takes > 1:
         takes = max(takes, SONGS_PER.get(sub, 0))
     rng = random.Random("genre-" + sub)
-    gs = rng.sample(sorted(SONG_GENRES), max(0, takes - 1))
+    gs = rng.sample(sorted(SONG_GENRES), min(len(SONG_GENRES) - 1, max(0, takes - 1)))
     out = [(sub, 1, "hiphop", "f")]
     for t, g in enumerate(gs, 2):
         out.append((f"{sub}#{t}", t, g, rng.choice("fm")))
+    # 11曲目からは、ヒップホップも入れた全ジャンルからもう一度選ぶ（10曲目までは前と同じ並びのまま）
+    rng2 = random.Random("genre2-" + sub)
+    t = len(out)
+    while t < takes:
+        for g in rng2.sample(["hiphop"] + sorted(SONG_GENRES), len(SONG_GENRES) + 1):
+            t += 1
+            out.append((f"{sub}#{t}", t, g, rng2.choice("fm")))
     return out[:takes]
 
 
@@ -88,11 +100,94 @@ def pick_lines(sub, n_groups, take=1, avoid=None):
     return lines
 
 
+def new_yomi(sub, l):
+    """曲の1行（text, yomi, qid）の読みを、今の rapgen.json から取り直す（見つからなければ元のまま）"""
+    gen = json.load(open(os.path.join(APP, "data", "rapgen.json"), encoding="utf-8"))
+    for g in gen.get(sub, []):
+        if str(g[0][4]) != str(l["qid"]):
+            continue
+        for x in g:
+            text = [t.strip() for t in x[0].split("／")]
+            yomi = [t.strip() for t in x[1].split("／")]
+            if len(text) != 2 or len(yomi) != 2:
+                text, yomi = [x[0]], [x[1].replace("／", " ")]
+            for t, y in zip(text, yomi):
+                if t == l["text"]:
+                    return y
+    return l["yomi"]
+
+
+def add_calm(lines, key, meta):
+    """作り直す曲の途中（過去問の組と組の間のどこか1か所）に、試験前の不安を和らげるメッセージ（calm.json）を1組（短い4行）入れる。もう入っている曲はそのまま。
+    過去問ではないので qid は None（アプリでは「解く」ボタンが出ない）。CALM=0 で入れない（2026-12-16 利用者の希望。医師の心得は入れない）"""
+    if os.environ.get("CALM") == "0" or any(l.get("calm") is not None for l in lines):
+        return lines
+    calm = json.load(open(os.path.join(HERE, "calm.json"), encoding="utf-8"))
+    used = [l["calm"] for m in meta.values() for l in m["lines"] if l.get("calm") is not None]
+    rng = random.Random("calm-" + key)
+    few = min(used.count(i) for i in range(len(calm)))   # ほかの曲で使っていないものから選ぶ
+    c = rng.choice([i for i in range(len(calm)) if used.count(i) == few])
+    x = calm[c]
+    new = [{"text": t, "yomi": y, "qid": None, "calm": c} for a, b in ((0, 1), (2, 3)) for t, y in zip(x[a].split("／"), x[b].split("／"))]
+    cuts = [i for i in range(1, len(lines)) if lines[i]["qid"] != lines[i - 1]["qid"]]
+    cuts = cuts[1:] or cuts or [len(lines)]   # 最初の1問のすぐあとは避ける
+    at = rng.choice(cuts)
+    return lines[:at] + new + lines[at:]
+
+
 def lyrics_for(lines, rap=True):
     """前奏・間奏を短くするため（2026-12-07 利用者の希望）、[Intro] や区切りを付けず、全部の行を1つの歌の区切りにまとめる"""
+    if rap == "duet":
+        # 過去問ごとに、問題・答えの2行は男性のラップ、残りの行は女性のバラード
+        out, prev, k = [], None, 0
+        for l in lines:
+            k = k + 1 if l["qid"] == prev else 0; prev = l["qid"]
+            tag = "[Verse - male rap]" if k < 2 else "[Chorus - female vocal, ballad]"
+            if not out or out[-1] != tag and (k == 0 or k == 2):
+                out.append(tag)
+            out.append(sing_text(l["yomi"], l["text"]))
+        return "\n".join(out)
     out = ["[Verse - rap]" if rap else "[Verse]"]
-    out += [l["yomi"] for l in lines]
+    out += [sing_text(l["yomi"], l["text"]) for l in lines]
     return "\n".join(out)
+
+
+H2K = str.maketrans({chr(c): chr(c + 0x60) for c in range(0x3041, 0x3097)})
+K2H = str.maketrans({chr(c + 0x60): chr(c) for c in range(0x3041, 0x3097)})
+
+
+def sing_text(y, text=""):
+    """ACE に渡す歌詞。助詞の「は」は読みで「わ」にしてあるので、残る「は」は語の中の「は」（肺炎・背部など）。
+    ひらがなの「は」だと ACE が「わ」と歌うことがあるので、カタカナの「ハ」で渡す（2026-12-09）"""
+    # KANA_MODE=hira：読みのひらがなをそのまま渡す。kata：全部カタカナで渡す。ほか（mix）：下の手直しをして渡す（2026-12-15 比べるため）
+    mode = os.environ.get("KANA_MODE", "mix")
+    if mode == "hira":
+        return y
+    if mode == "kata":
+        return y.translate(H2K)
+    # 「ください」は ACE が「くさい」と「だ」を飛ばすので、「くだ さい」と区切って渡す（2026-12-09）
+    # 「りはびり」「りは」は「は」だけ「ハ」にすると ACE が頭の「り」を飛ばして「はびり」と歌うので、語ごとカタカナで渡す（2026-12-15 利用者の指摘）
+    y = re.sub(r"りは(?=びり|で|わ|\s|$)", "リハ", y).replace("リハびり", "リハビリ")
+    y = y.replace("ください", "くだ さい").replace("は", "ハ")
+    # ACE が崩して歌う語は、その語を含む語ごとカタカナで渡す（語の途中だけカタカナにすると頭の音を飛ばすことがあるため）。2026-12-15 利用者の指摘：
+    # りすく→よすく、ろーしゅつ→でっしゅつ、しひょー→しのう、るびー→のびー、かんそく→けんそく（逆の意味）、べっど→飛ばす、しぼー→しおう
+    HARD = ("りすく", "ろーしゅつ", "しひょー", "るびー", "かんそく", "べっど", "しぼー", "ほハば")
+    y = " ".join(w.translate(H2K) if any(h in w for h in HARD) else w for w in y.split(" "))
+    # 「ふぁ」「てぃ」など小さい ぁぃぅぇぉ の入った外来語は、ひらがなだと「ふあ」と分けて歌うので、その語をカタカナで渡す（2026-12-09 セファゾリン）
+    y = " ".join(w.translate(H2K) if re.search(r"[ぁぃぅぇぉ]", w) else w for w in y.split(" "))
+    # ら行で始まる語は、ACE が頭の音を崩して歌うことが多い（りすく→よすく、るびー→のびー、れんぞく→やんぞく、れーせー→やせい、ろーしゅつ→でっしゅつ）。
+    # 語ごとカタカナで渡す（語の途中だけカタカナにすると、リハびり→はびり のように頭を飛ばすため。2026-12-15 利用者の指摘）
+    y = " ".join(w.translate(H2K) if re.match(r"[らりるれろラリルレロ]", w) else w for w in y.split(" "))
+    # ひらがなの長音「ー」は ACE が崩して歌うことがある（れーせー→やせい、ろーしゅつ→でっしゅつ、しひょー→しのう）ので、
+    # ふつうの書き方に戻して渡す：え段＋ー → い、お段＋ー → う（れいせい・ろうしゅつ。2026-12-15 利用者の指摘）
+    y = re.sub(r"([えけげせぜてでねへべぺめれ])ー", r"\1い", y)
+    y = re.sub(r"([おこごそぞとどのほぼぽもよろょ])ー", r"\1う", y)
+    # 5音以下の短い行（「ぽりお」など答えだけの行）は、頭の音を飛ばしやすいので、全部カタカナで渡す（2026-12-09）
+    # 答えだけの短い行（【収縮性心膜炎】など12音以下）も、途中を崩したり飛ばしたりするので全部カタカナで渡す（2026-12-15 利用者の指摘）
+    n = len(re.sub(r"[\sゃゅょぁぃぅぇぉャュョァィゥェォ]", "", y))
+    if n <= 5 or (re.fullmatch(r"\s*【[^】]*】\s*", text or "") and n <= 12):
+        y = y.translate(H2K)
+    return y
 
 
 def parse_lrc(lrc):
@@ -105,7 +200,22 @@ def parse_lrc(lrc):
 
 
 def norm(s):
-    return re.sub(r"[\s、。「」]", "", s)
+    return re.sub(r"[\s、。「」]", "", s).translate(K2H)
+
+
+def cram(lines, marks):
+    """歌い飛ばしの目安：歌い出しの間隔に対して字数が多すぎる行（1秒8音超え）の、超えた分の合計。0なら詰め込みなし。歌い出しが取れないときは大きな値"""
+    if not marks or sum(m is not None for m in marks) < len(lines) * .7:
+        return 99.0
+    sc = 0.0
+    for i, l in enumerate(lines):
+        nx = next((marks[j] for j in range(i + 1, len(marks)) if marks[j] is not None), None)
+        if marks[i] is None or nx is None:
+            continue
+        n = len(re.sub(r"[\s／【】、。・]", "", l["yomi"] or l["text"]))
+        if n >= 6:
+            sc += max(0.0, n / max(nx - marks[i], .2) - 8)
+    return sc
 
 
 def marks_for(lines, lrc):
@@ -156,7 +266,7 @@ def main():
         for k, m in meta.items():
             sub = k.split("#")[0]
             ok = {str(g[0][4]) for g in gen.get(sub, [])}
-            if any(str(l["qid"]) not in ok for l in m["lines"]):
+            if any(l["qid"] and str(l["qid"]) not in ok for l in m["lines"]):
                 bad.append(k)
         for k in bad:
             sub = k.split("#")[0]
@@ -164,8 +274,14 @@ def main():
         # 同じ分野で2曲以上作り直すときに重ならないよう、順に使った過去問を足していく
         todo = [p for s in names for p in plan(s, 3) if p[0] in bad]
         print("作り直す曲:", bad, flush=True)
+    relines = set()
+    if "--relines" in args:
+        # 読みを直したあと：指定した曲だけ、同じ過去問の行のまま、今の rapgen.json の読みで作り直す
+        relines = set(json.load(open(args[args.index("--relines") + 1], encoding="utf-8")))
+        todo = [p for s in names for p in plan(s, max(takes, 3)) if p[0] in relines]
     if takes == 1 and voice == "m":
         todo = [(k, t, g, "m") for k, t, g, v in todo]
+    duet = set(json.load(open(os.environ["DUET"], encoding="utf-8"))) if os.environ.get("DUET") else set()
     print(f"作る曲 {len(todo)} 曲", flush=True)
     if not todo:
         return
@@ -180,42 +296,90 @@ def main():
     print(llm.initialize(checkpoint_dir=ck, lm_model_path="acestep-5Hz-lm-1.7B", backend="mlx", device="mps")[0][:200], flush=True)
     for key, take, genre, voice in todo:
         sub = key.split("#")[0]
-        rap, cap = (True, CAPTION[voice]) if genre == "hiphop" else (SONG_GENRES[genre][0], SONG_GENRES[genre][1].format(v="female" if voice == "f" else "male"))
+        if key in duet:
+            genre, voice = "duet", "mf"
+        if genre == "duet":
+            rap, cap = "duet", DUET_CAPTION
+        else:
+            rap, cap = (True, CAPTION[voice]) if genre == "hiphop" else (SONG_GENRES[genre][0], SONG_GENRES[genre][1].format(v="female" if voice == "f" else "male"))
         if key in avoid:
             lines = pick_lines(sub, n_groups, avoid=avoid[key])
             for k2 in avoid:
                 if k2 != key and k2.split("#")[0] == sub:
                     avoid[k2] |= {str(l["qid"]) for l in lines}
+        elif key in relines and key in meta:
+            lines = [dict(l, yomi=new_yomi(sub, l)) for l in meta[key]["lines"]]
         else:
             lines = pick_lines(sub, n_groups, take)
         if not lines:
             print("✗", sub, "歌詞なし", flush=True); continue
+        lines = add_calm(lines, key, meta)
         ly = lyrics_for(lines, rap)
         # 曲の長さ：1行の歌はおよそ3.6秒。長さに余裕があると、前奏・間奏・後奏が長くなるので、ほぼ歌の分だけにする
-        dur = round(len(lines) * float(os.environ.get("LINE_SEC", "3.6")) + float(os.environ.get("PAD_SEC", "6")))
+        # ただし字数の多い歌詞は詰め込まれて歌い飛ばされるので、1秒あたり5.2音に収まる長さは取る（2026-12-09）
+        mora = sum(len(re.sub(r"[\s／【】、。・]", "", l["yomi"] or l["text"])) for l in lines)
+        dur = round(max(len(lines) * float(os.environ.get("LINE_SEC", "3.6")), mora / 5.2) + float(os.environ.get("PAD_SEC", "6")))
+        # 1つの処理で何十曲も作ると Mac の GPU メモリが少しずつ埋まって作れなくなるので、1曲ごとに片づける（2026-12-10）
+        try:
+            import gc, torch
+            gc.collect(); torch.mps.empty_cache()
+        except Exception:
+            pass
         t1 = time.time()
-        params = GenerationParams(task_type="text2music", caption=cap, lyrics=ly, vocal_language="ja",
-                                  bpm=BPM, keyscale="A major", duration=dur, thinking=True, use_cot_caption=False,
-                                  use_cot_language=False, shift=3.0)
-        cfg = GenerationConfig(batch_size=1, audio_format="mp3")
-        try:
-            r = generate_music(dit, llm, params, cfg, save_dir=os.path.join(OUT, "tmp"))
-        except Exception as e:
-            print("✗", key, e, flush=True); continue
-        if not r.success:
-            print("✗", key, r.error, flush=True); continue
-        a, x, lrc = r.audios[0], r.extra_outputs, ""
-        try:
-            ts = dit.get_lyric_timestamp(pred_latent=x["pred_latents"][0:1], encoder_hidden_states=x["encoder_hidden_states"][0:1],
-                                         encoder_attention_mask=x["encoder_attention_mask"][0:1], context_latents=x["context_latents"][0:1],
-                                         lyric_token_ids=x["lyric_token_idss"][0:1], total_duration_seconds=float(dur),
-                                         vocal_language="ja", inference_steps=8, seed=42)
-            lrc = ts.get("lrc_text", "") if ts.get("success") else ""
-        except Exception as e:
-            print("  LRC 失敗:", e, flush=True)
+        best = None
+        for tr in range(int(os.environ.get("TRIES", "4"))):
+            params = GenerationParams(task_type="text2music", caption=cap, lyrics=ly, vocal_language="ja",
+                                      bpm=BPM, keyscale="A major", duration=dur, thinking=True, use_cot_caption=False,
+                                      use_cot_language=False, shift=3.0)
+            cfg = GenerationConfig(batch_size=1, audio_format="mp3")
+            try:
+                r = generate_music(dit, llm, params, cfg, save_dir=os.path.join(OUT, "tmp"))
+            except Exception as e:
+                print("✗", key, e, flush=True); continue
+            if not r.success:
+                print("✗", key, r.error, flush=True); continue
+            a, x, lrc = r.audios[0], r.extra_outputs, ""
+            try:
+                ts = dit.get_lyric_timestamp(pred_latent=x["pred_latents"][0:1], encoder_hidden_states=x["encoder_hidden_states"][0:1],
+                                             encoder_attention_mask=x["encoder_attention_mask"][0:1], context_latents=x["context_latents"][0:1],
+                                             lyric_token_ids=x["lyric_token_idss"][0:1], total_duration_seconds=float(dur),
+                                             vocal_language="ja", inference_steps=8, seed=42)
+                lrc = ts.get("lrc_text", "") if ts.get("success") else ""
+            except Exception as e:
+                print("  LRC 失敗:", e, flush=True)
+            mk = marks_for([l["yomi"] for l in lines], lrc) if lrc else []
+            sc = cram(lines, mk)
+            note, nbad = "", None
+            # ASR=1 のとき：できた曲を Whisper で6秒ずつ聞き取って歌詞と突き合わせ、半分も聞き取れない行（歌い飛ばしの疑い）1行につき1点（Whisper は歌の聞き取りの誤りが多いので軽く）、
+            # 最後の行が曲の終わり4秒以内に始まる（歌い切れない）なら5点を足して、いちばん点の低いものを選ぶ（2026-12-13）
+            if os.environ.get("ASR"):
+                try:
+                    import subprocess, tempfile
+                    wf = tempfile.mktemp(suffix=".json")
+                    heard = json.loads(subprocess.run([os.path.expanduser("~/AIworkplace/tools-ext/whisper-env/bin/python"), os.path.join(HERE, "asr_take.py"), a["path"]],
+                                                      capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1])
+                    json.dump({"yomi": [l["yomi"] or l["text"] for l in lines], "heard": heard}, open(wf, "w"), ensure_ascii=False)
+                    rr = json.loads(subprocess.run(["/opt/anaconda3/bin/python3", os.path.join(HERE, "asr_score.py"), wf], capture_output=True, text=True, check=True).stdout)
+                    bad = [i for i, r in enumerate(rr) if r is not None and r < .5]
+                    late = bool(mk) and mk[-1] is not None and mk[-1] > float(dur) - 4
+                    nbad = len(bad)
+                    sc += nbad * float(os.environ.get("ASR_W", "1")) + (5 if late else 0)  # ASR_W：聞き取れない行1行の重み
+                    note = f"  聞き取れない行 {len(bad)} {[lines[i]['text'][:12] for i in bad]}" + ("  最後の行が終わりぎりぎり" if late else "")
+                except Exception as e:
+                    note = f"  聞き取り失敗 {e}"
+            print(f"  {key} {tr + 1} 回目  点 {sc:.1f}{note}", flush=True)
+            if best is None or sc < best[0]:
+                if best: os.remove(best[1]["path"])
+                best = (sc, a, lrc, mk, nbad)
+            else:
+                os.remove(a["path"])
+            if sc == 0:
+                break
+        if best is None:
+            continue
+        _, a, lrc, marks, nbad = best
         fid = "k" + hashlib.sha1(key.encode()).hexdigest()[:10]
         os.replace(a["path"], os.path.join(OUT, fid + ".mp3"))
-        marks = marks_for([l["yomi"] for l in lines], lrc) if lrc else []
         meta[key] = {"sub": sub, "take": take, "genre": genre, "file": fid + ".mp3", "bpm": BPM, "dur": dur, "voice": voice, "lines": lines, "marks": marks, "lrc": lrc}
         json.dump(meta, open(mp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         with open(os.path.join(OUT, fid + ".txt"), "w", encoding="utf-8") as f:
@@ -223,7 +387,7 @@ def main():
             for i, l in enumerate(lines):
                 m = marks[i] if i < len(marks) and marks[i] is not None else None
                 f.write(f"{'%6.1f' % m if m is not None else '     -'}  {l['text']}　（{l['yomi']}）  [{l['qid']}]\n")
-        print(f"✓ {key} {genre}/{voice}  {time.time() - t1:.0f} 秒  marks {sum(m is not None for m in marks)}/{len(lines)}", flush=True)
+        print(f"✓ {key} {genre}/{voice}  {time.time() - t1:.0f} 秒  marks {sum(m is not None for m in marks)}/{len(lines)}  採用した曲の聞き取れない行 {nbad}/{len(lines)}", flush=True)
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src 'self' blob: data:; font-src data:; connect-src 'self' blob: data: http://127.0.0.1:50021 http://localhost:50021; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src data:; connect-src 'self' blob: data: http://127.0.0.1:50021 http://localhost:50021; base-uri 'none'; form-action 'none'">
 <title>ラップで国試</title>
 <meta name="description" content="医師国家試験の分野別演習・復習と、分野×音楽で作る暗記ソング">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
@@ -48,14 +48,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .kpi .sub{font-size:.78rem;color:var(--muted)}
 .modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .mode{text-align:left;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:4px}
-.mode:hover{border-color:var(--accent)}
+@media (hover:hover){.mode:hover{border-color:var(--accent)}}
 .mode b{font-family:var(--f-head);font-size:1rem}
 .mode span{font-size:.82rem;color:var(--muted)}
 .mode.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .mode.primary span{color:#ffffffcc}
 :root[data-theme="dark"] .mode.primary{color:#0d1626}
 .subj{display:grid;grid-template-columns:7.5em 1fr 4.5em;align-items:center;gap:10px;font:inherit;color:inherit;background:none;border:0;padding:6px 4px;border-radius:6px;cursor:pointer;text-align:left;width:100%}
-.subj:hover{background:var(--accent-soft)}
+@media (hover:hover){.subj:hover{background:var(--accent-soft)}}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent)}
 .bar i.low{background:var(--ng)} .bar i.mid{background:var(--warn)} .bar i.hi{background:var(--ok)}
@@ -68,7 +68,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .stem{font-size:1.02rem;white-space:pre-wrap}
 .choices{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
 .choice{display:grid;grid-template-columns:2em 1fr auto;gap:8px;align-items:start;width:100%;text-align:left;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer}
-.choice:hover:not(:disabled){border-color:var(--accent)}
+@media (hover:hover){.choice:hover:not(:disabled){border-color:var(--accent)}}
 .choice .k{font-family:var(--f-num);font-weight:700;color:var(--muted)}
 .choice:disabled{cursor:default}
 .choice.correct{background:var(--ok-soft);border-color:var(--ok)}
@@ -104,8 +104,10 @@ td.num,th.r{text-align:right}
 .field{display:flex;flex-direction:column;gap:6px}
 .opts{display:flex;flex-wrap:wrap;gap:6px}
 .opt{font:inherit;font-size:.85rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer}
-.opt:hover{border-color:var(--accent)}
+@media (hover:hover){.opt:hover{border-color:var(--accent)}}  /* iPhone などの指で触る画面では、押したあとも :hover の見た目が残り、選んだように見えるので、マウスのある機器だけにする（2026-12-13） */
 .opt[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:700}
+.bimgs{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.bimg{margin:0;flex:1 1 200px;min-width:0}.bimg button{display:block;width:100%;padding:0;border:0;background:#000;border-radius:8px;overflow:hidden;cursor:zoom-in}.bimg img{display:block;width:100%;max-height:340px;object-fit:contain}
+.bzoom{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.92);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 10px) 8px calc(env(safe-area-inset-bottom,0px) + 10px)}.bzoom>.btn{align-self:flex-end;flex:none;margin-bottom:8px}.bzoom>div{flex:1;min-height:0;overflow:auto;display:flex}.bzoom img{margin:auto;max-width:100%;max-height:100%;cursor:zoom-in}.bzoom.big img{max-width:none;max-height:none;width:220%;cursor:zoom-out}
 .opt.locked{color:var(--muted,#888);border-style:dashed}
 .store{margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 .store.open{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft,rgba(0,0,0,.06))}
@@ -126,9 +128,10 @@ canvas#viz{width:100%;height:56px;display:block}
 .ly .sec{font-size:.68rem;font-weight:700;color:var(--muted);padding-top:.35em;letter-spacing:.04em}
 .ly .tx{font-size:1rem}
 .ly{cursor:pointer}
-.fslist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
-.fsitem{width:100%;display:flex;align-items:center;gap:12px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.fsitem>span:nth-child(2){flex:1}.fsitem small{opacity:.7}
+.srcgo{font:inherit;background:none;border:0;padding:0 0 0 .5em;color:var(--accent);text-decoration:underline;cursor:pointer}
+.src a,.srclist a{color:var(--accent);text-decoration:underline;word-break:break-all}.srclist ul{margin:6px 0 10px;padding-left:1.2em;font-size:.85rem;line-height:1.6}
+.fsitem .num{opacity:.6;font-size:.85em}
+.transport .btn:disabled{opacity:.4;cursor:default}.fsitem .plays{font-size:.8em;opacity:.75;margin-left:.35em}.fsitem .plays:empty{display:none}
 .fsitem.on{background:var(--accent-soft);border-color:var(--accent);font-weight:700}
 .ly.cur{background:var(--accent-soft)}
 .ly.cur .tx{font-weight:700}
@@ -153,7 +156,7 @@ html .lyrics.blank mark.kw.shown{color:var(--accent);background:none;-webkit-tex
 .steps li{line-height:1.8}
 .irow{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity}
 .icard{flex:none;width:86px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 6px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;scroll-snap-align:start}
-.icard:hover:not(:disabled){border-color:var(--accent)}
+@media (hover:hover){.icard:hover:not(:disabled){border-color:var(--accent)}}
 .icard:disabled{opacity:.45;cursor:default}
 .icard .ic{width:40px;height:40px;color:var(--accent)}
 .icard .nm{font-size:.7rem;line-height:1.3;text-align:center}
@@ -229,12 +232,12 @@ html[data-skin="pop"] h2{color:var(--accent)}
 html[data-skin="pop"] .panel{border-radius:22px;border:1px solid var(--line);box-shadow:var(--glow);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 html[data-skin="pop"] .label{color:var(--accent2)}
 html[data-skin="pop"] .opt{border-radius:999px;border-color:var(--line);background:var(--surface);transition:transform .15s ease,box-shadow .15s ease}
-html[data-skin="pop"] .opt:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(163,107,255,.2)}
+@media (hover:hover){html[data-skin="pop"] .opt:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(163,107,255,.2)}}
 html[data-skin="pop"] .opt[aria-pressed="true"]{background:var(--grad);color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(176,53,155,.3)}
 html[data-skin="pop"] .btn{border-radius:999px}
 html[data-skin="pop"] .btn:not(.ghost){background:var(--grad);border-color:transparent;color:#fff}
 html[data-skin="pop"] .playbtn{background:var(--grad)!important;border:0!important;color:#fff!important;box-shadow:0 10px 26px rgba(176,53,155,.38);transition:transform .15s ease}
-html[data-skin="pop"] .playbtn:hover{transform:scale(1.05)}
+@media (hover:hover){html[data-skin="pop"] .playbtn:hover{transform:scale(1.05)}}
 html[data-skin="pop"] .song-title{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 html[data-skin="pop"] .lyrics{gap:4px}
 html[data-skin="pop"] .ly{border-radius:16px;transition:background .25s ease}
@@ -243,7 +246,7 @@ html[data-skin="pop"] .ly.chorus .sec{color:var(--accent3)}
 html[data-skin="pop"] .ly .sec{color:var(--accent2);font-weight:700}
 html[data-skin="pop"] mark.kw{background:linear-gradient(transparent 55%,rgba(255,138,92,.35) 55%);color:inherit;border-radius:2px}
 html[data-skin="pop"] .srcq{border-radius:999px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}
-html[data-skin="pop"] .srcq:hover{background:var(--grad);color:#fff}
+@media (hover:hover){html[data-skin="pop"] .srcq:hover{background:var(--grad);color:#fff}}
 html[data-skin="pop"] .qmodal .box{border-radius:24px;box-shadow:0 20px 50px rgba(43,29,58,.3)}
 html[data-skin="pop"] .adlib{color:var(--accent3);font-weight:700}
 html[data-skin="pop"] .icard{border-radius:18px}
@@ -392,7 +395,7 @@ function start(list,name){if(!list.length)return;session={name,list,i:0,answers:
 const PKEY="kokushi-past-v1";let PAST=[],PASTMETA=null,PASTSRC="";
 let PASTIDX=null;
 const pastCredit=()=>{const y=PASTMETA&&PASTMETA.year;const it=PASTIDX&&PASTIDX.years.find(v=>v.year===y);
-  return `出典：厚生労働省ホームページ「${y?`第${y}回医師国家試験問題および正答について」（${it?it.source:""}）`:"各回の医師国家試験問題および正答について」"}を加工して作成（問題文・選択肢の文字起こしと正答の付記。別冊の画像は含まない）。このアプリは厚生労働省が作成したものではありません。`};
+  return `出典：厚生労働省ホームページ「${y?`第${y}回医師国家試験問題および正答について」（${it?it.source:""}）`:"各回の医師国家試験問題および正答について」"}を加工して作成（問題文・選択肢の文字起こしと正答の付記。別冊の画像は、画像問題の曲に出た問題だけを、切り出し・回転・縮小して掲載）。このアプリは厚生労働省が作成したものではありません。`};
 try{const v=JSON.parse(localStorage.getItem(PKEY)||"null");if(v){PAST=v.questions||[];PASTMETA={title:v.title,source:v.source};PASTSRC="import"}}catch(e){}
 const pastUsable=q=>(st.pastImg||!q.img)&&!q.chk;
 async function fetchJSON(path){if(window.EMBED_PAST){const e=window.EMBED_PAST;return path==="data/index.json"?e.index:e.files[path.replace("data/","")]}const r=await fetch(path);if(!r.ok)throw new Error(r.status);return r.json()}
@@ -414,6 +417,7 @@ async function importPast(file){
 }
 function startPast(f,name,n,ordered){let l=PAST.filter(q=>pastUsable(q)&&f(q));if(!ordered)l=shuffle(l);if(n)l=l.slice(0,n);start(l,name)}
 
+document.addEventListener("click",e=>{if(!e.target.closest("[data-gosrc]"))return;const d=document.getElementById("srclist");if(d){d.open=true;d.scrollIntoView({behavior:"smooth",block:"start"})}});
 function render(){
   const el=$("#view");
   if(typeof updateMini==="function")updateMini();
@@ -437,6 +441,7 @@ function homeHTML(){
     </div>
     <p class="note">試験日は初期値です。厚生労働省の公式発表に合わせて変更してください。</p>
     <p class="note">このアプリは医師国家試験の学習用です。実際の診療や医学的な判断には使わないでください。問題・解説・歌詞の内容は、教科書や公式の資料で確認してください。</p>
+    ${srcListHTML()}
     <p class="note">クレジット：音声 VOICEVOX:あいえるたん（歌）、VOICEVOX:青山龍星（メッセージ）、VOICEVOX:ずんだもん、VOICEVOX:波音リツ（歌い方）（VOICEVOX を使用）／楽器の音 GeneralUser GS（S. Christian Collins）・tonejs-instruments（CC BY 3.0）・ドラム Virtuosity Drums（CC0）・ピアノ Salamander Grand Piano（Alexander Holm, CC BY 3.0）・エレピ jRhodes3d（Jeff Learman, CC BY）・弦・管・ハープ・マリンバ VSCO 2 Community Edition（CC0）・ウッドベース Karoryfer Meatbass（CC0）・そのほかの楽器 FluidR3 GM（Frank Wen、CC BY 3.0）／過去問 厚生労働省ホームページ（加工して作成）</p>
   </section>
   <section class="modes" aria-label="演習モード">
@@ -470,6 +475,36 @@ function pickHTML(){
 const corrOf=q=>Array.isArray(q.a)?q.a:[q.a];
 const isOk=(q,ans)=>q.num!=null?String(ans).replace(/\s/g,"")===String(q.num):(()=>{const c=corrOf(q);return ans.length===c.length&&c.every(x=>ans.includes(x))})();
 const MHLW_URL="https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp250428-01.html";
+/* 出典（App Store 審査 1.4.1：医学の情報には出典のリンクを付ける。2026-12-09） */
+const MHLW_Y={"120": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp260424-01.html", "119": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp250428-01.html", "118": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp240424-01.html", "117": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp230502-01.html", "116": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp220421-01.html", "115": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp210416-01.html", "114": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp200421-01.html", "113": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp190415-01.html", "112": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp180511-01.html", "111": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp170425-01.html", "110": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp160411-01.html", "109": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp150511-01.html", "108": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp140512-01.html", "107": "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/tp130723-01.html", "106": "https://www.mhlw.go.jp/topics/2012/04/tp0420-01.html"};
+const srcA=(u,t)=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`;
+// 別冊（画像）の PDF。厚生労働省のサイトで開けることを確かめた回だけ直接開き、ほかの回は出典のページを開く（2026-12-16）
+const BESSATSU={120:"tp260424-01",119:"tp250428-01",118:"tp240424-01",117:"tp220502-01"};
+Object.keys(MHLW_Y).forEach(n=>{if([116,115,114,113,112,109].includes(+n))BESSATSU[n]=MHLW_Y[n].split("/").pop().replace(".html","")});
+// 画像のあるページ（PDF の何ページ目か）。PDF を見て確かめた問題だけ。#page= で、PCのブラウザではそのページが開く
+const BESSATSU_P={"120A048":32,"120A043":24,"117A023":12,"119D002":5,"119A021":9,"118B044":14,"114A056":38,"114D023":10,"118A042":24,"120D051":30,
+  "120D054":36,"119D059":33,"118D066":36,"117A042":25,"118D017":8,"119F038":6,"118D047":26,"117D030":12,"116A050":20,"114C048":12,"117A068":47,"117A026":14,"118B045":15,"115E041":10,"118D053":29};
+// アプリに入れた別冊の画像（img/。tools/bessatsu_img.py で切り出す）。[問題番号]:[画像ごとの説明]。厚生労働省の利用規約（PDL1.0）に沿って出典と加工を書く
+const BESSATSU_IMG={"120A048":["No.21A 胸部エックス線写真","No.21B 胸部単純CT","No.21C 気管支肺胞洗浄液"],"120A043":["No.17"],"117A023":["No.6A 心電図","No.6B・C 左室造影写真"],"119D002":["No.1 左右心室圧波形"],"119A021":["No.5 腎生検 PAS染色標本"],
+  "118B044":["No.5 頭部単純CT"],"114A056":["No.26A 胸腹部エックス線写真（臥位正面）","No.26B 胸腹部エックス線写真（左側臥位正面）"],"114D023":["No.6 腹部超音波像"],"118A042":["No.17A 頭部単純CT 冠状断像","No.17B 頭部造影MRI T1強調水平断像"],"120D051":["No.21A 鼻部の皮疹","No.21B ダーモスコピー像"],
+  "120D054":["No.24A 上部消化管造影像","No.24B 上部消化管造影像（Aの20分後）"],"119D059":["No.22 MRCP像"],"118D066":["No.27 99mTcO4−シンチグラム"],"117A042":["No.18 下部消化管内視鏡 直腸像"],"118D017":["No.2B 胸腹部単純CT 冠状断像","No.2A 胸腹部単純CT 水平断像"],
+  "119F038":["No.2 胸部エックス線写真"],"118D047":["No.17 胸部造影CT"],"117D030":["No.8A 胸部エックス線写真","No.8B 喀痰 Gram染色標本"],"116A050":["No.15A 胸部エックス線写真","No.15B 胸部単純CT"],"114C048":["No.8A 胸部エックス線写真","No.8B 胸部CT","No.8C 擦過細胞診 Papanicolaou染色標本"],
+  "117A068":["No.37 カラードプラ心エコー図"],"117A026":["No.7 三次元造影CT"],"118B045":["No.6A 心電図","No.6B 胸椎エックス線写真","No.6C 胸部単純CT（1枚目）","No.6C 胸部単純CT（2枚目）","No.6C 胸部単純CT（3枚目）"],"115E041":["No.5A 心電図","No.5B 胸部エックス線写真"],"118D053":["No.20 心筋生検 H-E染色標本"]};
+const bessatsuHTML=(n,b,q)=>{const im=BESSATSU_IMG[q.id];if(!im)return bessatsuLink(n,b,q);
+  const pdf=`https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/dl/${BESSATSU[n]}${b.toLowerCase()}_02.pdf#page=${BESSATSU_P[q.id]}`;
+  return `<div class="bimgs">${im.map((c,i)=>`<figure class="bimg"><button type="button" data-bimg aria-label="別冊 ${esc(c)}（押すと拡大）"><img src="img/${q.id}_${i+1}.jpg" alt="別冊 ${esc(c)}"></button><figcaption class="note">別冊 ${esc(c)}</figcaption></figure>`).join("")}</div>
+  <p class="note">画像を押すと大きくなります。画像の出典：${srcA(pdf,`厚生労働省「第${n}回医師国家試験問題および正答について」${b}問題 別冊`)}（切り出し・回転・縮小して掲載。${srcA("https://www.digital.go.jp/resources/open_data/public_data_license_v1.0","公共データ利用規約 PDL1.0")}）</p>`};
+const bessatsuLink=(n,b,q)=>{const pg=BESSATSU_P[q.id];const m=[...new Set([...String((q.case||"")+q.q).matchAll(/別冊\s*No\.?\s*(\d+)/g)].map(x=>x[1]))],no=m.length?`画像の番号は No.${m.join("・")} です。`:"",s=BESSATSU[n];
+  return `<p class="note">この問題は別冊の画像を見て解く問題です（画像はアプリに入っていません）。${no}<br>${s?srcA(`https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryou/topics/dl/${s}${b.toLowerCase()}_02.pdf${pg?"#page="+pg:""}`,pg?`▶ この問題の画像を見る（第${n}回 ${b}問題の別冊PDF）`:`第${n}回 ${b}問題の別冊（PDF）を開く`)+(pg?`<br>先頭のページが開いたときは、${pg}ページ目を見てください。`:"")+"（厚生労働省のサイト。大きいファイルなので、開くのに時間がかかることがあります）":srcA(MHLW_Y[n]||MHLW_URL,`第${n}回の別冊がある厚生労働省のページを開く`)}</p>`};
+const pastSrc=(n,b,k)=>`<p class="note src">出典：${srcA(MHLW_Y[n]||MHLW_URL,`厚生労働省「第${n}回医師国家試験問題および正答について」`)}（${esc(b)}問題 ${+k}）</p>`;
+const Q_SRC={"1":{t:"MSDマニュアル プロフェッショナル版「成人における心肺蘇生（CPR）」",u:"https://www.msdmanuals.com/ja-jp/professional/21-救命医療/心停止と心肺蘇生-cpr/成人における心肺蘇生-cpr"},"2":{t:"厚生労働省「入院時意識障害がある場合のJCS」（DPC調査 記載要領）",u:"https://www.mhlw.go.jp/topics/2009/05/dl/tp0521-1a_0017.pdf"},"3":{t:"MSDマニュアル プロフェッショナル版「急性心筋梗塞」",u:"https://www.msdmanuals.com/ja-jp/professional/04-心血管疾患/冠動脈疾患/急性心筋梗塞"},"4":{t:"MSDマニュアル プロフェッショナル版「急性冠症候群の合併症」",u:"https://www.msdmanuals.com/ja-jp/professional/04-心血管疾患/冠動脈疾患/急性冠症候群の合併症"},"5":{t:"MSDマニュアル プロフェッショナル版「大動脈弁狭窄症」",u:"https://www.msdmanuals.com/ja-jp/professional/04-心血管疾患/弁膜症/大動脈弁狭窄症"},"6":{t:"MSDマニュアル プロフェッショナル版「気胸」",u:"https://www.msdmanuals.com/ja-jp/professional/05-肺疾患/縦隔および胸膜の疾患/気胸"},"7":{t:"MSDマニュアル プロフェッショナル版「慢性閉塞性肺疾患（COPD）」",u:"https://www.msdmanuals.com/ja-jp/professional/05-肺疾患/慢性閉塞性肺疾患および関連疾患/慢性閉塞性肺疾患-copd"},"8":{t:"MSDマニュアル プロフェッショナル版「サルコイドーシス」",u:"https://www.msdmanuals.com/ja-jp/professional/05-肺疾患/サルコイドーシス/サルコイドーシス"},"9":{t:"日本ヘリコバクター学会「ガイドラインQ&A」",u:"https://www.jshr.jp/medical/guideline/question.html"},"10":{t:"Cancer Research UK「What is Courvoisier syndrome?」",u:"https://www.cancerresearchuk.org/about-cancer/other-conditions/what-is-courvoisier-syndrome"},"11":{t:"MSDマニュアル プロフェッショナル版「潰瘍性大腸炎」",u:"https://www.msdmanuals.com/ja-jp/professional/01-消化管疾患/炎症性腸疾患-ibd/潰瘍性大腸炎"},"12":{t:"難病情報センター「一次性ネフローゼ症候群（指定難病222）」",u:"https://www.nanbyou.or.jp/entry/4517"},"13":{t:"MSDマニュアル プロフェッショナル版「高カリウム血症」",u:"https://www.msdmanuals.com/ja-jp/professional/10-内分泌疾患と代謝性疾患/電解質障害/高カリウム血症"},"14":{t:"MSDマニュアル プロフェッショナル版「甲状腺機能亢進症」",u:"https://www.msdmanuals.com/ja-jp/professional/10-内分泌疾患と代謝性疾患/甲状腺疾患/甲状腺機能亢進症"},"15":{t:"MSDマニュアル プロフェッショナル版「原発性アルドステロン症」",u:"https://www.msdmanuals.com/ja-jp/professional/10-内分泌疾患と代謝性疾患/副腎疾患/原発性アルドステロン症"},"16":{t:"MSDマニュアル プロフェッショナル版「糖尿病性ケトアシドーシス（DKA）」",u:"https://www.msdmanuals.com/ja-jp/professional/10-内分泌疾患と代謝性疾患/糖尿病と糖代謝異常症/糖尿病性ケトアシドーシス-dka"},"17":{t:"MSDマニュアル プロフェッショナル版「鉄欠乏性貧血」",u:"https://www.msdmanuals.com/ja-jp/professional/11-血液学および腫瘍学/赤血球産生低下による貧血/鉄欠乏性貧血"},"18":{t:"MSDマニュアル プロフェッショナル版「播種性血管内凝固症候群（DIC）」",u:"https://www.msdmanuals.com/ja-jp/professional/11-血液学および腫瘍学/凝固障害/播種性血管内凝固症候群-dic"},"19":{t:"MSDマニュアル プロフェッショナル版「パーキンソン病」",u:"https://www.msdmanuals.com/ja-jp/professional/07-神経疾患/運動障害疾患および小脳疾患/パーキンソン病"},"20":{t:"MSDマニュアル プロフェッショナル版「くも膜下出血（SAH）」",u:"https://www.msdmanuals.com/ja-jp/professional/07-神経疾患/脳卒中/くも膜下出血-sah"},"21":{t:"MSDマニュアル プロフェッショナル版「腰椎穿刺」",u:"https://www.msdmanuals.com/ja-jp/professional/07-神経疾患/神経系の検査および手技/腰椎穿刺"},"22":{t:"MSDマニュアル プロフェッショナル版「結核」",u:"https://www.msdmanuals.com/ja-jp/professional/13-感染性疾患/抗酸菌/結核"},"23":{t:"MSDマニュアル プロフェッショナル版「川崎病」",u:"https://www.msdmanuals.com/ja-jp/professional/19-小児科/小児におけるリウマチ性疾患/川崎病"},"24":{t:"MSDマニュアル プロフェッショナル版「肥厚性幽門狭窄症」",u:"https://www.msdmanuals.com/ja-jp/professional/19-小児科/新生児および乳児における消化管疾患/肥厚性幽門狭窄症"},"25":{t:"MSDマニュアル プロフェッショナル版「妊娠中の高血圧」",u:"https://www.msdmanuals.com/ja-jp/professional/18-婦人科および産科/妊娠中の合併疾患/妊娠中の高血圧"},"26":{t:"J UOEH 47巻1号（2025）「Recurrent Ectopic Pregnancy in the Ipsilateral Fallopian Tube Remnant After Salpingectomy」（J-STAGE）",u:"https://www.jstage.jst.go.jp/article/juoeh/47/1/47_15/_html/-char/en"},"27":{t:"MSDマニュアル プロフェッショナル版「統合失調症」",u:"https://www.msdmanuals.com/ja-jp/professional/08-精神疾患/統合失調症および関連症群/統合失調症"},"28":{t:"e-Gov法令検索「感染症の予防及び感染症の患者に対する医療に関する法律」第6条",u:"https://laws.e-gov.go.jp/law/410AC0000000114"},"29":{t:"e-Gov法令検索「医師法」第21条",u:"https://laws.e-gov.go.jp/law/323AC0000000201"},"30":{t:"日本医師会「患者の権利に関する世界医師会リスボン宣言」",u:"https://www.med.or.jp/doctor/international/wma/lisbon.html"}};
+const qSrc=q=>q.blk?pastSrc(String(q.id).slice(0,3),q.blk,q.n):Q_SRC[q.id]?`<p class="note src">出典：${srcA(Q_SRC[q.id].u,Q_SRC[q.id].t)}</p>`:"";
+function srcListHTML(){return `<details class="field fold srclist" id="srclist"><summary><span class="label">出典・参考文献</span><span class="cur">リンク</span><span class="hint"></span></summary>
+  <p class="note">過去問（問題文・選択肢・正答）と、歌詞のもとにした過去問の出典です。歌詞の各行の「▸解く」や、問題の画面の「出典」からも開けます。</p>
+  <ul>${Object.keys(MHLW_Y).sort((a,b)=>b-a).map(n=>`<li>${srcA(MHLW_Y[n],`厚生労働省「第${n}回医師国家試験問題および正答について」`)}</li>`).join("")}</ul>
+  <p class="note">練習問題の解説の出典です。</p>
+  <ul>${Q.map(q=>Q_SRC[q.id]?`<li>${esc(q.s)}：${esc(q.q.length>28?q.q.slice(0,28)+"…":q.q)}<br>${srcA(Q_SRC[q.id].u,Q_SRC[q.id].t)}</li>`:"").join("")}</ul>
+  <p class="note">このアプリは学習用です。診療や医学的な判断には使わず、上の資料や教科書で確認してください。このアプリは厚生労働省が作成したものではありません。</p></details>`}
 function quizHTML(){
   const s=session,q=s.list[s.i],ans=s.picked,done=ans!==null,corr=corrOf(q),need=q.num!=null?0:corr.length,sel=s.sel||[];
   const ok=done&&isOk(q,ans);
@@ -480,6 +515,7 @@ function quizHTML(){
     <div class="progress"><i style="width:${(s.i/s.list.length)*100}%"></i></div>
     ${q.case?`<p class="stem case">${esc(q.case)}</p>`:""}
     <p class="stem">${esc(q.q)}</p>
+    ${qSrc(q)}
     ${q.img?`<div class="alert" style="color:var(--warn);border-color:var(--warn);background:none">この問題は別冊の画像${q.bessatsu?`（No.${esc(q.bessatsu.join("・"))}）`:""}を見て解く問題です。厚生労働省の「${q.blk}問題 別冊」PDFで確認してください。</div>`:""}
     ${q.th?`<p class="note">表の列：${esc(q.th)}</p>`:""}
     ${q.num!=null?`<div class="row" style="justify-content:flex-start"><input type="text" id="numans" inputmode="numeric" ${done?"disabled":""} value="${done?esc(ans):""}" aria-label="答えの数値" style="width:8em"> <span>${esc(q.unit||"")}</span>${done?"":'<button class="btn" id="numgo">答える</button>'}</div>`:
@@ -718,6 +754,8 @@ const VOICES={buttery:"やわらか",airy:"軽やか",glassy:"クリア",rounded
 {const _c=GENRES.chip;delete GENRES.chip;Object.assign(GENRES,NEWGENRES,{chip:_c});for(const [k,g] of Object.entries(GENRES)){const r=REC[k];g.lead=r.lead[0];g.comp=r.comp[0];g.bass=r.bass[0];g.kit=r.kit[0]}}
 // クラシック・カントリー・J-POP・シティポップは使わない（利用者の希望）
 delete GENRES.country;delete GENRES.classic;delete GENRES.jpop;delete GENRES.citypop;
+// ジャンル名は英語で出す（2026-12-09 利用者の希望）
+{const EN={lofi:"lo-fi",hiphop:"hip hop",jpop:"J-pop",rock:"rock",edm:"EDM",jazz:"jazz",canon:"canon progression",ballad:"ballad",reggae:"reggae",okinawa:"Okinawan",wa:"Japanese traditional",chip:"chiptune",citypop:"city pop",funk:"funk",bossa:"bossa nova",metal:"metal",punk:"punk",country:"country",classic:"classical",gospel:"gospel",house:"house"};for(const k in GENRES)if(EN[k])GENRES[k].name=EN[k]}
 const scName=()=>G_().forceMin?"min":G_().forceMaj?"maj":M_().scale;
 const SCALES={maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10]};
 const SKEY="kokushi-songs-v1";
@@ -1139,7 +1177,8 @@ let A=null;
 // iPhone（Safari・アプリ）でマナーモードでも鳴るようにする：音の扱いを「再生」にし、無音の audio 要素を同時に流す
 function unlockAudio(){
   try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
-  if(window._silentEl)return;
+  // 完成曲（audio 要素）を流すと iPhone は無音の audio 要素を止めるので、止まっていたら流し直す（2026-12-08 かんたん作詞の曲が鳴らなくなっていた）
+  if(window._silentEl){if(window._silentEl.paused)window._silentEl.play().catch(()=>{});return}
   try{const sr=8000,n=sr/2,b=new ArrayBuffer(44+n*2),v=new DataView(b);const w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
     w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
     const el=document.createElement("audio");el.src=URL.createObjectURL(new Blob([b],{type:"audio/wav"}));el.loop=true;el.setAttribute("playsinline","");el.setAttribute("x-webkit-airplay","deny");
@@ -1155,6 +1194,8 @@ function audio(){
   // ホールの響き（人工的に作った残響）
   const len=Math.floor(ctx.sampleRate*2.6),ir=ctx.createBuffer(2,len,ctx.sampleRate);
   for(let c=0;c<2;c++){const x=ir.getChannelData(c);for(let i=0;i<len;i++){const t=i/ctx.sampleRate;x[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.2)*Math.exp(-t*1.6)*(t<.012?t/.012:1)}}
+  // 完成曲のあとなどに音の出口が止まった（suspended・interrupted）ままにならないよう、再生中なら起こし直す
+  ctx.onstatechange=()=>{if(ctx.state!=="running"&&typeof P!=="undefined"&&P.on)setTimeout(()=>ctx.resume().catch(()=>{}),150)};
   A={ctx,comp,noise:nb,ir};return A;
 }
 // 音声ファイル（mp3）を読む。iPhone アプリ（Capacitor）は音声ファイルを範囲指定つきで返し、普通に読むと失敗（HTTP 0）することがあるため、範囲指定つき→XHR の順に読み直す
@@ -1584,7 +1625,7 @@ function tick(){
 }
 function play(from){
   if(!SG.song)return;
-  if(!FA.paused)FA.pause();
+  if(!FA.paused){FA.pause();setTimeout(()=>{if(A&&A.ctx.state!=="running")A.ctx.resume().catch(()=>{});unlockAudio()},300)}
   if(useClips()&&!P._waited){const ids=SG.song.lines.flatMap(l=>{const sid=useSing()&&singId(l);return sid&&CLIP.man.clips[sid]?[sid]:l.clips||[]}).filter((id,i,x)=>CLIP.man.clips[id]&&!CLIP.buf[id]&&x.indexOf(id)===i);
     if(ids.length){unlockAudio();audio();A.ctx.resume();P._waited=true;Promise.race([Promise.all(ids.map(loadClip)),new Promise(r=>setTimeout(r,20000))]).then(()=>{play(from);P._waited=false});return}}unlockAudio();audio();A.ctx.resume();stopPlay(true);preload();preloadClips();P.paused=false;
   P.bus=makeBus();P.on=true;P.bar=Math.max(0,Math.min(totalBars()-1,from|0));P.next=A.ctx.currentTime+.15;P.t0=P.next;P.log=[];P.line=-2;P.end=0;
@@ -2070,40 +2111,57 @@ const selOpts=(items,cur)=>Object.entries(items).map(([k,v])=>`<option value="${
 /* 完成曲：ACE-Step で作った歌つきの曲（songs/）を聞く。歌詞は歌に合わせて光り、行を押すとそこから流れる */
 const FS={list:null,err:"",sub:"必修",i:-1,line:-1};
 const FA=new Audio();FA.preload="none";
+// 完成曲を聴いた回数（この機器の中だけに残す。2026-12-13）。実際に流れた時間が曲の長さの8割を超えたら1回と数える（早送り・とばした分は数えない）
+const PLAYKEY="kokushi-plays";let PLAYS={};try{PLAYS=JSON.parse(localStorage.getItem(PLAYKEY)||"{}")||{}}catch(e){}
+FS.heard=0;FS.lastT=null;FS.counted=false;
+const fsPlays=s=>PLAYS[s.file]||0;
+function fsTrack(){const t=FA.currentTime;if(!FA.paused&&FS.lastT!=null){const d=t-FS.lastT;if(d>0&&d<1.5)FS.heard+=d}FS.lastT=t;
+  const s=fsCur();if(s&&!FS.counted&&FS.heard>=.8*s.dur){FS.counted=true;PLAYS[s.file]=fsPlays(s)+1;try{localStorage.setItem(PLAYKEY,JSON.stringify(PLAYS))}catch(e){}fsShowPlays()}}
+function fsResetTrack(){FS.heard=0;FS.lastT=null;FS.counted=false}
+function fsShowPlays(){document.querySelectorAll("[data-fsong]").forEach(b=>{const t=FS.list[+b.dataset.fsong],n=fsPlays(t),e=b.querySelector(".plays");if(e)e.textContent=n?"🎧"+n:""});const e=document.getElementById("fs-plays");if(e)e.innerHTML=fsPlaysNote()}
+function fsPlaysNote(){const l=fsSongs(),tot=l.reduce((a,t)=>a+fsPlays(t),0),no=l.filter(t=>!fsPlays(t)).length;return `聴いた回数：${esc(FS.sub)} 合計 ${tot}回${no?`（まだ聴いていない曲 ${no}曲）`:"（全曲聴きました）"}`}
 let fsLoading=null;
 function fsLoad(){if(FS.list||fsLoading)return;fsLoading=fetchJSON("songs/songs.json").then(d=>{FS.list=d.songs||[];if(view==="song")render()}).catch(e=>{FS.err=String(e.message||e);if(view==="song")render()})}
-const fsSongs=()=>(FS.list||[]).filter(s=>s.sub===FS.sub);
+// 画像問題の曲は、入っている分野（topics）のどの一覧にも並べる（2026-12-16 利用者の希望。別立てにしない）
+const fsIn=(s,sub)=>s.topics?s.topics.includes(sub):s.sub===sub;
+const fsSongs=()=>(FS.list||[]).filter(s=>fsIn(s,FS.sub));
 const fsCur=()=>FS.i>=0&&FS.list?FS.list[FS.i]:null;
-const fsLineAt=(s,t)=>{let k=-1;s.lines.forEach((l,i)=>{if(t>=l[0]-.15)k=i});return k};
+const fsLineAt=(s,t)=>{let k=-1;s.lines.forEach((l,i)=>{if(t>=l[0]-.05)k=i});return k};
 function fsHighlight(){const s=fsCur(),box=document.getElementById("fs-ly");if(!s)return;const k=fsLineAt(s,FA.currentTime);
-  const tt=document.getElementById("fs-time");if(tt)tt.textContent=fmtT(FA.currentTime)+" / "+fmtT(s.dur);
+  const tt=document.getElementById("fs-time");if(tt)tt.textContent=fmtT(FA.currentTime)+" / "+fmtT(s.dur);const ib=document.getElementById("fs-intro");if(ib)ib.disabled=!(fsIntroAt(s)>FA.currentTime);
   if(k===FS.line||!box)return;FS.line=k;box.querySelectorAll(".ly").forEach((e,i)=>e.classList.toggle("cur",i===k));
   const e=box.children[k];if(e)box.scrollTop=Math.max(0,e.offsetTop-box.offsetTop-box.clientHeight/3)}
 function fsSyncBtn(){const b=document.getElementById("fs-play");if(b)b.textContent=FA.paused?"▶ 再生":"⏸ 一時停止";document.querySelectorAll("[data-fsong]").forEach(x=>x.classList.toggle("on",+x.dataset.fsong===FS.i&&!FA.paused))}
-FA.addEventListener("timeupdate",fsHighlight);FA.addEventListener("play",fsSyncBtn);FA.addEventListener("pause",fsSyncBtn);
-FA.addEventListener("ended",()=>{const l=FS.list||[],n=l.findIndex((s,i)=>i>FS.i&&s.sub===FS.sub);if(n>=0)fsPlay(n);else fsSyncBtn()});  // 同じ分野の次の曲へ
+FA.addEventListener("timeupdate",fsHighlight);FA.addEventListener("timeupdate",fsTrack);FA.addEventListener("seeking",()=>{FS.lastT=null});FA.addEventListener("play",fsSyncBtn);FA.addEventListener("pause",fsSyncBtn);
+FA.addEventListener("ended",()=>{fsTrack();fsResetTrack();const l=FS.list||[],c=l[FS.i]||{},cs=c.topics?(c.topics.includes(FS.sub)?FS.sub:c.topics[0]):c.sub,n=l.findIndex((s,i)=>i>FS.i&&fsIn(s,cs));if(n>=0)fsPlay(n);else fsSyncBtn()});  // 流れていた曲と同じ分野の次の曲へ（2026-12-13 曲の途中で別の分野を選んでも、流れている曲の分野で続ける）
+function fsPrev(){const l=FS.list||[],same=l.map((s,i)=>i).filter(i=>fsIn(l[i],FS.sub));if(!same.length)return;const b=same.filter(i=>i<FS.i);fsPlay(b.length?b[b.length-1]:same[same.length-1])}  // 前の曲（同じ分野。最初の曲の前は最後へ）
+function fsNext(){const l=FS.list||[],same=l.map((s,i)=>i).filter(i=>fsIn(l[i],FS.sub));if(!same.length)return;const n=same.find(i=>i>FS.i);fsPlay(n!=null?n:same[0])}  // 次の曲（同じ分野。最後の曲の次は最初へ）
+// 前奏を飛ばす：1行目の歌い出しの少し前へ（2026-12-15 利用者の希望）。前奏が2秒未満の曲や、もう歌が始まっていれば押せない
+const fsIntroAt=s=>{const t=s&&s.lines[0]?s.lines[0][0]-.6:0;return t>=1.5?t:-1};
+function fsSkipIntro(){const s=fsCur(),t=fsIntroAt(s);if(s&&t>FA.currentTime)fsPlay(FS.i,t)}
 function fsPlay(i,at){const s=FS.list[i];if(!s)return;if(typeof P!=="undefined"&&P.on)pausePlay();
-  if(FS.i!==i){FS.i=i;FS.line=-1;FA.src="songs/"+s.file;if(view==="song")render()}
+  // 曲を替えるときは、前の曲を止めてから読み込み直す（iPhone で前の曲が鳴り続けて重なることがあったため。2026-12-13）
+  if(FS.i!==i){FA.pause();fsResetTrack();FS.i=i;FS.line=-1;FA.src="songs/"+s.file;FA.load();if(view==="song")render()}
   if(at!=null)FA.currentTime=at;FA.play().catch(()=>{})}
 function fsHTML(){
   if(!FS.list){fsLoad();return `<section class="panel" aria-label="完成曲"><h2>完成曲を聞く</h2><p class="note">${FS.err?"完成曲を読み込めませんでした。":"読み込み中…"}</p></section>`}
   if(!FS.list.length)return "";
-  const subs=SUBJECTS.filter(x=>FS.list.some(s=>s.sub===x)),s=fsCur();
+  const subs=SUBJECTS.filter(x=>FS.list.some(s=>fsIn(s,x))),s=fsCur();
   return `<section class="panel" aria-label="完成曲"><h2>完成曲を聞く</h2>
     <details class="field fold" id="fold-fsub" ${FOLD.fsub!==false?"open":""}><summary><span class="label">分野</span><span class="cur">${esc(FS.sub)}</span><span class="hint"></span></summary><div class="opts">${subs.map(x=>LOCKED()&&!FREE_SUBJ.includes(x)?`<button class="opt locked" data-fssub="${esc(x)}" aria-pressed="false" aria-label="${esc(x)}（購入すると使えます）">🔒 ${esc(x)}</button>`:`<button class="opt" data-fssub="${esc(x)}" aria-pressed="${x===FS.sub}">${esc(x)}</button>`).join("")}</div></details>
-    <details class="field fold" id="fold-fgenre" ${FOLD.fgenre!==false?"open":""}><summary><span class="label">ジャンル</span><span class="cur">${s&&s.sub===FS.sub?esc(s.genre):fsSongs().length+" 曲"}</span><span class="hint"></span></summary>
-    <ul class="fslist">${fsSongs().map(t=>{const i=FS.list.indexOf(t);return `<li><button class="fsitem${i===FS.i&&!FA.paused?" on":""}" data-fsong="${i}"><span class="num">${t.take}</span><span>${esc(t.genre)}</span><span class="num">${fmtT(t.dur)}</span></button></li>`}).join("")}</ul></details>
-    ${s&&s.sub===FS.sub?`<div class="transport"><button class="btn ghost" id="fs-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="fs-play">${FA.paused?"▶ 再生":"⏸ 一時停止"}</button><button class="btn ghost" id="fs-fwd" aria-label="10秒進む">10秒 ⏩</button><span class="num" id="fs-time">${fmtT(FA.currentTime)} / ${fmtT(s.dur)}</span></div>
+    <details class="field fold" id="fold-fgenre" ${FOLD.fgenre!==false?"open":""}><summary><span class="label">ジャンル</span><span class="cur">${s&&fsIn(s,FS.sub)?esc(s.genre):fsSongs().length+" 曲"}</span><span class="hint"></span></summary>
+    <div class="opts">${fsSongs().map(t=>{const i=FS.list.indexOf(t);return `<button class="opt fsitem${i===FS.i&&!FA.paused?" on":""}" data-fsong="${i}"><span class="num">${t.topics?"画像":t.take}</span> ${esc(t.topics?t.topics.join("・"):t.genre)}<span class="plays" aria-label="聴いた回数">${fsPlays(t)?"🎧"+fsPlays(t):""}</span></button>`}).join("")}</div>${fsSongs().some(t=>t.topics)?`<p class="note">「画像」の曲は、別冊の画像（X線・CT・エコー・顕微鏡など）の見え方を覚える曲です。歌詞の横の「▸解く」を押すと、問題と画像が出ます。</p>`:""}<p class="note" id="fs-plays">${fsPlaysNote()}</p></details>
+    ${s?`${!fsIn(s,FS.sub)?`<p class="note">再生中：${s.topics?"画像問題（"+esc(s.topics.join("・"))+"）":esc(s.sub)} ${s.take}曲目（${esc(s.genre)}）</p>`:""}<div class="transport"><button class="btn ghost" id="fs-prev" aria-label="前の曲">⏮ 前の曲</button><button class="btn ghost" id="fs-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="fs-play">${FA.paused?"▶ 再生":"⏸ 一時停止"}</button><button class="btn ghost" id="fs-intro" aria-label="前奏を飛ばす"${fsIntroAt(s)>FA.currentTime?"":" disabled"}>前奏を飛ばす ⏩</button><button class="btn ghost" id="fs-fwd" aria-label="10秒進む">10秒 ⏩</button><button class="btn ghost" id="fs-next" aria-label="次の曲">次の曲 ⏭</button><span class="num" id="fs-time">${fmtT(FA.currentTime)} / ${fmtT(s.dur)}</span></div>
     <div class="toggles"><button class="opt" id="fs-blank" aria-pressed="${!!SG.blank}">穴埋め</button></div>
     <div class="lyrics ${SG.blank?"blank":""}" id="fs-ly">${s.lines.map((l,i)=>`<div class="ly${i===FS.line?" cur":""}" data-fsat="${l[0]}"><span class="tx">${lyHTML(l[1])}${l[2]&&(i===0||s.lines[i-1][2]!==l[2])?`<button class="srcq" data-q="${esc(l[2])}" aria-label="この過去問を解く">第${esc(l[2].slice(0,3))}回 ${esc(l[2].slice(3,4))}-${esc(l[2].slice(4))} ▸解く</button>`:""}</span></div>`).join("")}</div>
-    <p class="note">歌詞の行を押すと、そこから流れます。歌詞は過去問から自動で作り、曲は AI（ACE-Step）で作っています。歌い方が歌詞とずれるところがあります。</p>`:`<p class="note">曲を選ぶと流れます。1曲が終わると、同じ分野の次の曲が流れます。</p>`}
+    <p class="note">歌詞は過去問から自動で作り、曲は AI（ACE-Step）で作っています。歌い方が歌詞とずれるところがあります。<button class="srcgo" data-gosrc>出典・参考文献</button></p>`:`<p class="note">曲を選ぶと流れます。1曲が終わると、同じ分野の次の曲が流れます。<button class="srcgo" data-gosrc>出典・参考文献</button></p>`}
   </section>`}
 function bindFS(){const q=s=>document.querySelectorAll(s);
   q("[data-fssub]").forEach(b=>b.onclick=()=>{const k=b.dataset.fssub;if(LOCKED()&&!FREE_SUBJ.includes(k)){STORE.open=true;STORE.msg="";FOLD.subj=true;render();const el=document.getElementById("store");if(el)el.scrollIntoView({behavior:"smooth",block:"center"});return}FS.sub=k;render()});
   q("[data-fsong]").forEach(b=>b.onclick=()=>{const i=+b.dataset.fsong;if(i===FS.i&&!FA.paused)FA.pause();else fsPlay(i)});
   q("[data-fsat]").forEach(b=>b.onclick=e=>{if(e.target.closest("button,mark"))return;fsPlay(FS.i,Math.max(0,+b.dataset.fsat-.3))});
   const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
-  on("fs-play",()=>FA.paused?fsPlay(FS.i):FA.pause());on("fs-back",()=>{FA.currentTime=Math.max(0,FA.currentTime-10)});on("fs-fwd",()=>{FA.currentTime=Math.min(FA.duration||1e9,FA.currentTime+10)});
+  on("fs-play",()=>FA.paused?fsPlay(FS.i):FA.pause());on("fs-back",()=>{FA.currentTime=Math.max(0,FA.currentTime-10)});on("fs-fwd",()=>{FA.currentTime=Math.min(FA.duration||1e9,FA.currentTime+10)});on("fs-next",fsNext);on("fs-intro",fsSkipIntro);on("fs-prev",fsPrev);
   on("fs-blank",()=>{SG.blank=!SG.blank;render()});
   const box=document.getElementById("fs-ly");if(box){FS.line=-1;fsHighlight()}}
 
@@ -2166,7 +2224,8 @@ function songHTML(){
   </section>
   <section class="panel" aria-label="このアプリについて">
     <p class="note">このアプリは医師国家試験の学習用です。実際の診療や医学的な判断には使わないでください。歌詞の内容は、教科書や公式の資料で確認してください。歌詞の一部は過去問から自動で作っているため、言い回しがぎこちない行があります。</p>
-    <p class="note">過去問の出典：厚生労働省ホームページ 各回「医師国家試験問題および正答について」（第106〜120回）を加工して作成（問題文・選択肢の文字起こしと正答の付記。別冊の画像は含まない）。このアプリは厚生労働省が作成したものではありません。</p>
+    <p class="note">過去問の出典：厚生労働省ホームページ 各回「医師国家試験問題および正答について」（第106〜120回）を加工して作成（問題文・選択肢の文字起こしと正答の付記。別冊の画像は、画像問題の曲に出た問題だけを、切り出し・回転・縮小して掲載）。このアプリは厚生労働省が作成したものではありません。</p>
+    ${srcListHTML()}
     <p class="note">クレジット：音声 VOICEVOX:あいえるたん（歌）、VOICEVOX:青山龍星（メッセージ）、VOICEVOX:ずんだもん、VOICEVOX:波音リツ（歌い方）（VOICEVOX を使用）／楽器の音 GeneralUser GS（S. Christian Collins）・tonejs-instruments（CC BY 3.0）・ドラム Virtuosity Drums（CC0）・ピアノ Salamander Grand Piano（Alexander Holm, CC BY 3.0）・エレピ jRhodes3d（Jeff Learman, CC BY）・弦・管・ハープ・マリンバ VSCO 2 Community Edition（CC0）・ウッドベース Karoryfer Meatbass（CC0）・そのほかの楽器 FluidR3 GM（Frank Wen、CC BY 3.0）</p>
   </section></div>`;
 }
@@ -2180,16 +2239,17 @@ function qmHTML(){const q=QM.q;if(!q)return `<div class="box"><p>${QM.src?"問�
   return `<div class="box" role="dialog" aria-label="過去問">
     <div class="row"><b>第${esc(QM.src.slice(0,3))}回 ${esc(QM.src.slice(3,4))}-${esc(QM.src.slice(4))}</b><button class="btn ghost" id="qm-close">閉じる</button></div>
     ${q.case?`<p class="stem case">${esc(q.case)}</p>`:""}<p class="stem">${esc(q.q)}</p>
-    ${q.img?`<p class="note">この問題は別冊の画像を見て解く問題です（画像はアプリに入っていません）。</p>`:""}
+    ${q.img?bessatsuHTML(QM.src.slice(0,3),QM.src.slice(3,4),q):""}
     ${q.num!=null?`<div class="row" style="justify-content:flex-start"><input type="text" id="qm-num" inputmode="numeric" style="width:8em" ${QM.done?"disabled":""} value="${esc(QM.ans)}"> ${esc(q.unit||"")}</div>`:
       q.c.map((c,i)=>`<button class="ch ${QM.done?(corr.includes(i)?"ok":QM.sel.includes(i)?"ng":""):QM.sel.includes(i)?"sel":""}" data-ch="${i}" ${QM.done?"disabled":""}>${"abcdefghijk"[i]}　${esc(c)}</button>`).join("")}
     ${QM.done?`<p class="qm-res"><b style="color:var(${ok?"--ok":"--ng"})">${ok?"正解":"不正解"}</b>　正答：${q.num!=null?esc(q.num)+" "+esc(q.unit||""):corr.map(i=>"abcdefghijk"[i]).join("、")}</p>`:`<div class="row"><span class="note">${need>1?need+"つ選びます":""}</span><button class="btn" id="qm-go">答える</button></div>`}
-    <p class="note">出典：厚生労働省「医師国家試験問題および正答について」を加工して作成</p></div>`}
+    ${pastSrc(QM.src.slice(0,3),QM.src.slice(3,4),QM.src.slice(4))}</div>`}
 function qmRender(){let el=document.getElementById("qmodal");if(!QM.open){if(el)el.remove();return}
   if(!el){el=document.createElement("div");el.id="qmodal";el.className="qmodal";document.body.appendChild(el);el.addEventListener("click",e=>{if(e.target===el){QM.open=false;qmRender()}})}
   const ob=el.querySelector(".box"),st=ob&&ob.dataset.src===QM.src?ob.scrollTop:0;  // 選択肢・答えるを押しても、窓の中のスクロール位置を保つ
   el.innerHTML=qmHTML();const q=QM.q,nb=el.querySelector(".box");if(nb){nb.dataset.src=QM.src;nb.scrollTop=st}
   el.querySelector("#qm-close").onclick=()=>{QM.open=false;qmRender()};
+  el.querySelectorAll("[data-bimg]").forEach(b=>b.onclick=()=>{const z=document.createElement("div");z.className="bzoom";z.innerHTML=`<button class="btn" type="button">閉じる</button><div><img src="${b.firstChild.getAttribute("src")}" alt="${esc(b.firstChild.alt)}"></div>`;z.onclick=e=>{if(e.target.tagName==="IMG")z.classList.toggle("big");else z.remove()};document.body.appendChild(z)});
   el.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>{const i=+b.dataset.ch,need=q&&q.num==null?(Array.isArray(q.a)?q.a.length:1):1;QM.sel=need>1?(QM.sel.includes(i)?QM.sel.filter(x=>x!==i):[...QM.sel,i].slice(-need)):[i];qmRender()});
   const go=el.querySelector("#qm-go");if(go)go.onclick=()=>{const n=el.querySelector("#qm-num");if(n)QM.ans=n.value;if(!QM.ans&&!QM.sel.length)return;QM.done=true;{const corr=q.num!=null?null:(Array.isArray(q.a)?q.a:[q.a]),ok=q.num!=null?String(QM.ans).trim()===String(q.num):corr.length===QM.sel.length&&corr.every(i=>QM.sel.includes(i));logAdd("q",1);if(ok)logAdd("ok",1);refreshStudy()}qmRender();const r=el.querySelector(".qm-res");if(r)r.scrollIntoView({block:"nearest"})};
 }

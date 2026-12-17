@@ -56,7 +56,7 @@ Mac がなくても、GitHub の Mac（GitHub Actions）で組み立てて App S
 
 ### 5. 審査に出す（あなたの作業。文面は下にある）
 - App Store Connect のアプリのページで、説明文・キーワード・スクリーンショット（`store/screenshots/`）・サポート URL・プライバシーポリシー URL を入れる。
-  - スクリーンショットは「iPhone 6.9インチ」の欄に、英語（en-US）は `en-1`〜`en-5`、日本語（ja）は `ja-1`〜`ja-5` を番号順に入れる（1 地球儀 → 2 国の画面 → 3 空気の質とワクチン → 4 ツアー → 5 空港と路線）。6.9インチを入れれば、ほかの大きさは自動で使われる。
+  - スクリーンショットは「iPhone 6.9インチ」の欄に、英語（en-US）は `en-1`〜`en-5`、日本語（ja）は `ja-1`〜`ja-5` を番号順に入れる（1 地球儀 → 2 国の画面 → 3 空気の質とワクチン → 4 ツアー → 5 空港と路線）。6.9インチを入れれば、ほかの大きさは自動で使われる。App Store Connect が「iPhone with Dynamic Island（medium display）」の欄しか出さないときは、`store/screenshots/6.3inch/`（1206×2622）を入れる。どちらも透明度なしの PNG（透明度があるとはじかれる）。
   - 日本語の欄を作るときは、右上の言語メニューから「日本語」を追加し、下の日本語の名前・説明を入れる。
 - 「App のプライバシー」は「データを収集しない」を選ぶ。
 - 年齢区分の質問に答え、「審査用メモ」に下の文を貼り、ビルドを選んで「審査に提出」。
@@ -104,6 +104,12 @@ News is collected automatically from media outlets and public-health agencies (W
 ニュースは報道機関や公的機関（WHO、CDC、ECDC など）から自動で集めたもので、誤りを含むことがあります。医療上の助言ではなく、政府や保健機関とは関係ありません。渡航や受診の判断は、必ず公的機関の情報を確認してください。
 ```
 
+**App Review Information（審査に必要な情報）の欄**
+- サインインが必要: **いいえ**（チェックを外す。ログインもアカウントもない）
+- 連絡先（姓・名・電話番号・メール）: 審査担当から連絡を受ける人を入れる（個人情報なのでこのファイルには書かない）
+- 添付ファイル: なし
+- メモ: 下の文を貼る（2026-12-13 更新。ここへ行く・旅の予約サイトへのリンク・日本の在外公館の地図を足した）
+
 **審査用メモ（App Review Information → Notes）**
 ```
 This app shows publicly available news headlines about health and disease outbreaks by country. Headlines are collected daily from public RSS feeds of news outlets and public-health agencies (WHO, CDC, ECDC) and from the YouTube Data API, and are only shown as headlines with links to the original sources. The app does not give medical advice, does not diagnose, and states clearly that it is unofficial and that users must check official sources.
@@ -112,7 +118,9 @@ Native features: local notifications for new outbreak news in countries the user
 
 How to try the notifications: tap any country → "Register for alerts" and allow notifications. Then close the country (×) and scroll down below the globe to "News alerts for your places", and tap "Send a test alert". A test notification appears within a few seconds. Real alerts are checked in the background by iOS (Background App Refresh), so their timing depends on the system.
 
-Other content sources: air quality from Open-Meteo (Copernicus CAMS, CC BY 4.0); vaccine guide summarised from the public CDC Yellow Book / TravelHealthPro pages with links to them (general travel information, not individual advice); national anthem recordings streamed from Wikimedia Commons (public domain or free licences); airport data from OurAirports (public domain); map data from Natural Earth.
+Other content sources: air quality from Open-Meteo (Copernicus CAMS, CC BY 4.0); vaccine guide summarised from the public CDC Yellow Book / TravelHealthPro pages with links to them (general travel information, not individual advice); national anthem recordings streamed from Wikimedia Commons (public domain or free licences); airport data from OurAirports (public domain); map data from Natural Earth; locations of Japanese embassies and consulates from the public website of the Ministry of Foreign Affairs of Japan.
+
+Travel links: on a country or embassy card, "Go here" picks the nearest airport and opens the "Airports & routes" tab. That tab shows plain search links to public flight and hotel sites (Google Flights, Skyscanner, Booking.com, Expedia, Agoda, Google Hotels, etc.) that open in Safari. There are no in-app purchases, no bookings or payments inside the app, and no affiliate or referral links.
 
 No account or login is required. No data is collected.
 ```

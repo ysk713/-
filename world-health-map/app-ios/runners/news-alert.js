@@ -65,19 +65,44 @@ function notify(n) {
 // 最後に確かめた結果を残す（画面の「通知のテスト」の欄に出す。バックグラウンドで動いたかの確認用）
 const record = (r) => { try { kvSet("alert-last", { at: new Date().toISOString(), ...r }); } catch (e) { /* 残せなくても続ける */ } };
 
-addEventListener("testNotify", (resolve, reject, args) => {
+// 通知をタップしたときに開くニュース（通知の extra に入れる。タップされると iPhone 側が "alert-tapped" に書き、画面が takeTap で受け取る）
+const tapInfo = (a2, n) => ({ a2, link: n.link || "", title: n.title || "", title_ja: n.title_ja || "", source: n.source || "", date: n.date || "", lang: n.lang || "" });
+
+addEventListener("testNotify", async (resolve, reject, args) => {
   try {
     const ja = args && args.lang === "ja";
+    // 登録した最初の場所の最新ニュースを添え、タップするとそのニュースを開けることも試せるようにする
+    let head = null, a2 = "";
+    try {
+      const cfg = kvGet("alert", null);
+      const e = cfg && cfg.entries && cfg.entries[0];
+      if (e) {
+        const d = await getJSON(BASE + e.a2 + ".json?t=" + Date.now());
+        head = (d.news || []).slice().sort((x, y) => (y.date || "").localeCompare(x.date || ""))[0] || null;
+        a2 = e.a2;
+      }
+    } catch (err) { /* ニュースが取れなくてもテストの通知は出す */ }
+    const shown = head ? (ja && head.title_ja ? head.title_ja : head.title) : "";
     notify({
       id: 999,
       title: ja ? "Health Map：通知のテスト" : "Health Map: test alert",
-      body: ja ? "通知はこのように届きます。登録した場所に新しいニュースが出たら知らせます。" : "Alerts will look like this. You will be told when there is new news for your places.",
+      body: head
+        ? (ja ? `タップすると、このニュースを開きます：${shown}` : `Tap to open this news: ${shown}`)
+        : (ja ? "通知はこのように届きます。登録した場所に新しいニュースが出たら知らせます。" : "Alerts will look like this. You will be told when there is new news for your places."),
       threadIdentifier: "whm-test",
+      ...(head ? { extra: tapInfo(a2, head) } : {}),
     });
     resolve({ ok: true });
   } catch (e) {
     reject(e);
   }
+});
+
+// 通知をタップしたときのニュースを画面に渡す（一度渡したら消す）
+addEventListener("takeTap", (resolve) => {
+  const t = kvGet("alert-tapped", null);
+  try { CapacitorKV.remove("alert-tapped"); } catch (e) { /* 消せなくても続ける */ }
+  resolve(t && t.a2 ? t : {});
 });
 
 addEventListener("alertStatus", (resolve) => {
@@ -169,7 +194,7 @@ addEventListener("checkNews", async (resolve, reject) => {
           title: tags.length ? (ja ? `${place}：${tags.join("・")}` : `${place}: ${tags.join(", ")}`) : (ja ? `${place}：新しいニュース` : `${place}: new news`),
           body: (ja && head.title_ja ? head.title_ja : head.title) + more,
           threadIdentifier: "whm-" + key,
-          extra: { a2: e.a2 },
+          extra: tapInfo(e.a2, head),
           });
           sent++;
         } catch (err) {

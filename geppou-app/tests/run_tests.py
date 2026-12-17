@@ -1747,6 +1747,7 @@ def t_gojuon(app):
 @test("AI分析：対象の地域は北米と中南米を分ける")
 def t_ai_regions(app):
     app.js("refreshMonths('2026-08')")
+    app.js("(savePref('aiPromptAll', true), 0)")   # 説明資料の群は「ほかの分析項目」の中
     app.tab("ai")
     regs = app.js("[...document.querySelectorAll('[data-aireg]')].map(b => b.textContent)")
     ok("北米" in regs and "中南米" in regs and not any("米州" in r for r in regs), f"地域のボタン: {regs}")
@@ -2182,6 +2183,7 @@ def t_ai_persona(browser, base):
         app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
         app.tab("ai"); app.page.wait_for_selector("#aiPersonas [data-persona]", timeout=20000)
         ok(app.page.locator("#aiPersonas [data-persona]").count() >= 4, "答える立場のボタンが足りない")
+        app.page.click("#aiPersonaMore"); app.page.click("#aiPromptMore")   # ほかの立場・ほかの分析項目も出す
         base_t = app.page.input_value("#aiPromptText")
         ok("【答える立場】" not in base_t, "指定なしなのに立場が入っている")
         for k, w in [("epi", "疫学者"), ("diplomat", "外交官"), ("ambassador", "大使"), ("datasci", "データサイエンティスト"), ("infect", "感染症専門医"), ("geopol", "地政学"), ("public", "やさしく")]:
@@ -2825,7 +2827,7 @@ def t_daily_1109(browser, base):
             const ov = (await periodBlocks('2026-08', 12, new Set(['overview']), { label: '', scope: '' })).map(e => e.textContent).join('\\n');
             return { cls, regs, rg, anyOld, lon: lay.lonaxis && lay.lonaxis.range, lat: lay.lataxis && lay.lataxis.range, ov, mapOpt: { ...mapOpt } };
         }""")
-        eq(r["cls"], ["検診・予防接種等(Z)"] * 4 + ["外傷・中毒", "感染症", "精神・行動", "消化器", "感染症", "呼吸器", "外傷・中毒", "感染症", "循環器", "症状・徴候", "皮膚", "外傷・中毒", "精神・行動", "感染症"], "分類")
+        eq(r["cls"], ["検診・予防接種等(Z)"] * 4 + ["外傷・中毒", "感染症", "精神・行動", "消化器", "感染症", "呼吸器", "外傷・中毒", "感染症", "循環器", "症状・徴候", "皮膚", "外傷・中毒", "精神・行動", "検診・予防接種等(Z)"], "分類")
         eq(r["regs"], ["アフリカ", "アジア", "大洋州", "ヨーロッパ", "中東", "北米", "中南米"], "地域が7つになっていない")
         eq(r["rg"], ["中南米", "大洋州", "北米"], "公館の地域")
         ok(not r["anyOld"], "月報の地域に米州・アジア・大洋州が残っている")
@@ -3277,6 +3279,185 @@ def t_daily_fix_1207(app):
     ok(not r[1] and "報告がありません" in r[2], f"報告なしの知らせが出ない: {r}")
     app.tab("dashboard")
 
+
+@test("12-08・12-09 の日替わりチェックの指摘：気分変調症・痤瘡・腰下肢痛の分類、原因の書かれていないけいれんは症状・徴候、目的のカードの見出しが1024でそろう、報告なしの知らせから全世界に広げる")
+def t_daily_fix_1209(app):
+    want = {"気分変調症": "精神", "気分変調性障害": "精神", "気分循環症": "精神", "尋常性痤瘡": "皮膚", "痤瘡": "皮膚", "面皰": "皮膚", "尋常性ざ瘡": "皮膚",
+            "腰下肢痛": "筋骨格", "腰殿部痛": "筋骨格", "下肢痛": "筋骨格", "慢性腰痛": "筋骨格", "痙攣発作": "症状", "けいれん": "症状", "こむら返り": "症状", "熱性けいれん": "症状",
+            "てんかん": "神経", "てんかん発作": "神経", "眼瞼痙攣": "神経", "顔面けいれん": "神経", "ジストニア": "神経"}
+    got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, classify(n)]))", list(want))
+    eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+    # 1024×768：ほかの目的のカードの見出しが1行に収まる（高さがそろう）
+    app.page.set_viewport_size({"width": 1024, "height": 768}); app.tab("dashboard"); app.tab("report")
+    hs = app.js("(() => { document.querySelectorAll('details.purmore').forEach((d) => (d.open = true)); return [...document.querySelectorAll('.purcard .purt')].map((e) => [e.textContent, Math.round(e.getBoundingClientRect().height)]); })()")
+    lines = {h for _, h in hs}
+    ok(len(hs) >= 10 and len(lines) == 1, f"目的のカードの見出しの高さがそろわない: {hs}")
+    app.page.set_viewport_size({"width": 1366, "height": 768})
+    # 報告のない範囲 → 「全世界に広げる」で全世界に戻り、知らせが消える
+    r = app.js("""async () => { const keep = loadPrefs(); const busy = new Set(casesOf(null).map((c) => c.post)); const P0 = [...new Set(Object.values(state.reports).map((x) => x.post))].find((p) => !busy.has(p));
+      savePref('reportPosts', [P0]); savePref('reportRegions', []); goPage('report'); await new Promise((r) => setTimeout(r, 300));
+      document.querySelectorAll('[data-rsec]').forEach((c) => (c.checked = ['evac', 'hogo'].includes(c.dataset.rsec))); document.querySelector('[data-rsec="evac"]').dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 50));
+      const b = document.querySelector('#mkWorld'), had = !!b; if (b) b.click(); await new Promise((r) => setTimeout(r, 50));
+      const out = [had, document.querySelector('#mkWhat').textContent, document.querySelector('#mkNone').hidden || !document.querySelector('#mkWorld'), loadPrefs().reportPosts];
+      savePref('reportPosts', keep.reportPosts); savePref('reportRegions', keep.reportRegions); return out; }""")
+    ok(r[0] and "全世界" in r[1] and r[2] and not r[3], f"全世界に広げる: {r}")   # 全世界にも報告がなければ知らせは残るが、ボタンは消える
+    app.tab("dashboard")
+
+
+@test("12-10 の日替わりチェックの指摘：中黒・空白の書き方の違いを読み直す、「〜ブロック」の処置は Z（心臓のブロックは循環器）、生活習慣・環境の要因・皮下腫瘤・新しい精神科の病名・シンスプリント・熱帯性潰瘍")
+def t_daily_fix_1210(app):
+    want = {"飲酒習慣": "Z", "PM2.5ばく露": "Z", "大気汚染": "Z", "感染症対策": "Z", "喫煙者": "Z",
+            "硬膜外ブロック": "Z", "仙骨ブロック": "Z", "腰神経叢ブロック": "Z", "トリガーポイント": "Z", "房室ブロック": "循環器", "右脚ブロック": "循環器",
+            "皮下腫瘤": "症状", "乳房腫瘤": "腎尿路", "脂肪腫": "新生物", "適応反応症": "精神", "ネット依存": "精神", "不登校": "精神", "適応障害": "精神",
+            "ド・ケルバン病": "筋骨格", "ド ケルバン病": "筋骨格", "シンスプリント": "筋骨格", "熱帯性潰瘍": "皮膚", "悪性腫瘍": "新生物"}
+    got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, classify(n)]))", list(want))
+    eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+    # Python（icd.py）も同じ
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+
+
+
+@test("12-11・12-12 の日替わりチェックの指摘：深在性真菌症・睡眠病・穿孔・気道異物・咽後膿瘍・神経根ブロック・術後痛・高ストレス・ツベルクリン反応・小児・精神・整形・眼・飲酒、ホームカードの最新月、邦人援護の要約、統計タブの分類不能")
+def t_daily_fix_1212(app):
+    want = {"咽後膿瘍": "呼吸器", "扁桃周囲膿瘍": "呼吸器", "気道異物": "外傷", "気管異物": "外傷", "コクシジオイデス症": "感染症", "ヒストプラズマ症": "感染症",
+            "皮膚爬行症": "感染症", "高ストレス": "Z", "高ストレス者": "Z", "ツベルクリン反応": "Z", "IGRA": "Z", "神経根ブロック": "Z", "房室ブロック": "循環器",
+            "慢性術後痛": "症状", "術後疼痛": "症状", "消化管穿孔": "消化器", "胃穿孔": "消化器", "鼓膜穿孔": "耳", "皮膚縫合": "Z",
+            "臍炎": "皮膚", "新生児黄疸": "症状", "体重増加不良": "症状", "広場恐怖症": "精神", "転換性障害": "精神", "睡眠病": "感染症",
+            "鵞足炎": "筋骨格", "モートン病": "神経", "睫毛乱生": "眼", "飲酒": "Z", "飲酒習慣": "Z", "飲酒問題": "精神"}
+    got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+    eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    # ホームカード：今月の月報がないとき、いちばん新しい月を添える
+    t = app.js("""(() => { const m = curMonth(); const r = reportsOf().find((x) => x.month < m); return r ? homeLatest(m, r.post) : '最新（なし）'; })()""")
+    ok("最新" in t, f"ホームカードに最新月がない：{t}")
+    # 邦人援護の要約の一文
+    t = app.js("hogoBreakdownText([{post: '架空国', kind: '事故'}, {post: '架空国', kind: '事故'}, {post: '別の国', kind: 'その他'}])")
+    ok("2公館" in t and "事故 2" in t and "架空国 2件" in t, f"邦人援護の要約：{t}")
+    # 統計タブの分類不能の一覧と「分類を選ぶ」
+    t = app.js("statsOtherNote([{name: '架空の病気', category: OTHER, count: 3}, {name: 'かぜ', category: '呼吸器系の疾患', count: 5}])")
+    ok("架空の病気 3" in t and "statsGoCls" in t and "かぜ" not in t, f"統計タブの分類不能：{t[:120]}")
+    eq(app.js("statsOtherNote([])"), "", "分類不能がないときは出さない")
+
+@test("12-13 の日替わりチェックとデザイン評価の指摘：単純疱疹・カルシウム・リンパ節炎・下肢潰瘍・喉頭けいれん、地図の同じ病名をまとめる、AI分析の選択肢を絞る、取り込みのボタン、タブの色、前月比の色とカンマ")
+def t_daily_fix_1213(browser, base):
+    want = {"単純疱疹": "感染症", "口唇疱疹": "感染症", "単純ヘルペス": "感染症", "高カルシウム血症": "内分泌", "低カルシウム血症": "内分泌", "高Ca血症": "内分泌",
+            "高マグネシウム血症": "内分泌", "リンパ節炎": "皮膚", "化膿性リンパ節炎": "皮膚", "頸部リンパ節炎": "皮膚", "菊池病": "皮膚", "結核性リンパ節炎": "感染症",
+            "下肢潰瘍": "皮膚", "静脈性潰瘍": "循環器", "糖尿病性足潰瘍": "内分泌", "喉頭けいれん": "呼吸器", "熱性けいれん": "症状", "けいれん": "症状"}
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.set_viewport_size({"width": 1366, "height": 768})
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+        eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        # 地図：近くの公館の同じ病名は「病名↑（N公館）」の1つの文字にまとめる（印は公館ごとに残す）
+        r = app.js("""(() => { const tr = outbreakTraces(outbreaksOf(curMonth()).filter((o) => o.trend !== '減少・終息'))[0];
+          const t = tr.text.filter(Boolean), base = t.map((x) => x.replace(/（[0-9]+公館）|…|＋ほか[0-9]+公館/g, '').split('・')[0]);
+          const near = []; tr.x.forEach((x, i) => tr.x.forEach((x2, j) => { if (i < j && tr.text[i] && tr.text[j] && Math.hypot(x - x2, tr.y[i] - tr.y[j]) < 18 && tr.text[i].split('・')[0].replace(/（.*|…|＋.*/g, '') === tr.text[j].split('・')[0].replace(/（.*|…|＋.*/g, '')) near.push(tr.text[i] + '／' + tr.text[j]); }));
+          return { grouped: t.filter((x) => /（[0-9]+公館）/.test(x)), near, marks: tr.x.length }; })()""")
+        ok(r["grouped"], f"同じ病名がまとまっていない: {r}")
+        eq(r["near"], [], "近くの公館で同じ病名の文字が並ぶ")
+        # ダッシュボード：3けたごとのカンマ、前月比は矢印と灰色（受診者が減っても赤にしない）
+        app.tab("dashboard")
+        v = app.js("[...document.querySelectorAll('.kpi .value')].map(e => e.textContent.trim())")
+        ok(any("," in x for x in v), f"受診者数にカンマがない: {v}")
+        d = app.js("[...document.querySelectorAll('.kpi-users .delta')].map(e => [e.className, e.textContent])")
+        ok(d and "trend" in d[0][0] and ("▲" in d[0][1] or "▼" in d[0][1]), f"受診者数の前月比: {d}")
+        # タブ：選んでいないタブの絵は灰色
+        bg = app.js("getComputedStyle(document.querySelector('#tabs button[data-page=stats] .tart')).backgroundImage")
+        ok("gradient" not in bg, f"選んでいないタブに色のタイルが残っている: {bg[:80]}")
+        ok("gradient" in app.js("getComputedStyle(document.querySelector('#tabs button.active .tart')).backgroundImage"), "今いるタブの色のタイルがない")
+        # 取り込み：「ファイルを選ぶ」はドロップ枠の中の主ボタン
+        app.tab("import"); app.page.wait_for_selector("#drop .drop-btns #pickFiles")
+        ok("primary" in app.js("document.querySelector('#pickFiles').className"), "ファイルを選ぶが主ボタンでない")
+        # AI分析：よく使う立場・分析項目だけを先に出し、「ほかの…」で開く
+        app.tab("ai"); app.page.wait_for_selector("#aiPersonas [data-persona]")
+        n1 = app.page.locator("#aiPersonas [data-persona]").count(); p1 = app.page.locator("#aiPrompts [data-pk]").count()
+        ok(n1 <= 6 and app.page.is_visible("#aiPersonaMore") and app.page.is_visible("#aiPromptMore"), f"はじめから立場が多い: {n1}")
+        app.page.click("#aiPersonaMore"); app.page.click("#aiPromptMore")
+        ok(app.page.locator("#aiPersonas [data-persona]").count() > n1 and app.page.locator("#aiPrompts [data-pk]").count() > p1, "ほかの立場・分析項目が開かない")
+        app.page.click('[data-persona="occ"]'); app.page.click("#aiPersonaMore")
+        ok(app.page.locator('[data-persona="occ"]').count() == 1, "選んだ立場が閉じると消える")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
+@test("12-14・12-15 の日替わりチェックの指摘：曝露後予防・潜在性結核は Z、思春期・自律神経失調症・肋軟骨炎・産後の乳房・ピル・運動不足・神経障害性疼痛、地図の「＋ほか」、AI分析の期間のボタン、1024 のタブ")
+def t_daily_fix_1215(browser, base):
+    want = {"狂犬病曝露後予防": "Z", "狂犬病暴露後予防": "Z", "HIV曝露後予防": "Z", "曝露後接種": "Z", "PEP": "Z", "狂犬病": "感染症", "HIV感染症": "感染症",
+            "動物咬傷（狂犬病曝露後予防）": "外傷", "潜在性結核感染症": "Z", "LTBI": "Z", "結核": "感染症", "思春期早発症": "内分泌", "思春期遅発症": "内分泌",
+            "自律神経失調症": "精神", "自律神経障害": "神経", "鼠径部膨隆": "症状", "肋軟骨炎": "筋骨格", "ティーツェ症候群": "筋骨格",
+            "産褥乳腺炎": "妊娠", "産後乳腺炎": "妊娠", "乳頭亀裂": "妊娠", "悪露停滞": "妊娠", "乳腺炎": "腎尿路", "低用量ピル": "Z", "低用量ピル処方": "Z",
+            "運動不足": "Z", "身体活動不足": "Z", "神経障害性疼痛": "神経", "神経痛": "神経"}
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.set_viewport_size({"width": 1024, "height": 768})
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+        eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        # 地図：別の病名の数は「＋ほか○公館」、同じ病名のまとめは「（○公館）」
+        t = app.js("outbreakTraces(outbreaksOf(curMonth()).filter((o) => o.trend !== '減少・終息'))[0].text.filter(Boolean)")
+        ok(not any("　ほか" in x for x in t), f"「　ほか」が残っている: {t}")
+        # 1024：タブの名前が縁に付かない（左右に6px以上）、タブは1行
+        app.tab("dashboard")
+        m = app.js("""[...document.querySelectorAll('#tabs button[data-page]')].filter(b => b.querySelector('.tlab') && b.offsetParent).map(b => { const r = b.getBoundingClientRect(), q = b.querySelector('.tlab').getBoundingClientRect(); return [b.dataset.page, Math.round(r.right - q.right), Math.round(r.top)]; })""")
+        ok(all(x[1] >= 6 for x in m), f"タブの名前が縁に付く: {m}")
+        eq(len({x[2] for x in m}), 1, "タブが1行に収まらない")
+        # 1024：AI分析の期間のボタンが1段
+        app.tab("ai"); app.page.wait_for_selector("[data-aiper]")
+        tops = app.js("[...document.querySelectorAll('[data-aiper]')].map(b => Math.round(b.getBoundingClientRect().top))")
+        eq(len(set(tops)), 1, f"AI分析の期間のボタンが2段に折れる: {tops}")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
+@test("12-16 の日替わりチェックの指摘：脂肪性肝疾患は消化器、好酸球増多症・カフェイン依存、邦人対応の地図のフィジー、邦人援護の区分の合計、記述統計の小数、要旨の空白、中の切り替えの上の空き")
+def t_daily_fix_1216(browser, base):
+    want = {"非アルコール性脂肪性肝疾患": "消化器", "非アルコール性脂肪肝炎": "消化器", "NAFLD": "消化器", "NASH": "消化器", "MASLD": "消化器", "MASH": "消化器",
+            "代謝機能障害関連脂肪性肝疾患": "消化器", "アルコール性脂肪肝": "消化器", "アルコール性膵炎": "消化器", "アルコール性肝障害": "消化器",
+            "アルコール依存症": "精神", "急性アルコール中毒": "精神", "好酸球増多症": "血液", "好酸球増加症": "血液", "カフェイン依存": "精神", "脂肪肝": "消化器"}
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+        eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        # 邦人対応の地図：日付変更線の近くの公館（フィジー）の印が 180 度を越えない
+        xs = app.js("caseTraces(casesOf(curMonth(), 'hogo'), 'hogo').flatMap((t) => t.x || [])")
+        ok(xs and all(-180 <= x <= 180 for x in xs), f"経度が -180〜180 の外: {xs}")
+        # 区分の合計＝件数（その他も載せる）
+        t = app.js("hogoBreakdownText([{kind:'病気',post:'A'},{kind:'病気',post:'A'},{kind:'事故',post:'B'},{kind:'その他',post:'C'},{kind:'',post:'D'}])")
+        ok("その他 2" in t, f"区分に「その他」がない: {t}")
+        # 記述統計：平均・標準偏差・四分位はいつも小数1けた
+        app.tab("stats"); app.page.wait_for_timeout(300)
+        cells = app.js("""(() => { const t = [...document.querySelectorAll('table.stats')].find((t) => /標準偏差/.test(t.textContent)); return [...t.querySelectorAll('tbody tr')].flatMap((r) => [3, 4, 6, 7, 8].map((i) => r.cells[i].textContent.trim())); })()""")
+        ok(cells and all(re.fullmatch(r"[\d,]+\.\d", c) for c in cells), f"小数1けたでない: {cells}")
+        # 中の切り替えの上の空き：帯の下から見出しまで 80px 未満
+        gap = app.js("(() => { const tb = document.querySelector('.topbar').getBoundingClientRect().bottom; const h = [...document.querySelectorAll('main > h2')].find((x) => x.offsetParent); return Math.round(h.getBoundingClientRect().top - tb); })()")
+        ok(gap < 80, f"見出しの上の空きが大きい: {gap}px")
+        # 要旨：「前の12か月 のデータなし」の空白がない
+        txt = app.js("(() => { const d = document.createElement('div'); keyPointBlocks(Object.keys(state.reports).map((k) => state.reports[k].month).filter((v, i, a) => a.indexOf(v) === i).sort().slice(-12), {}).forEach((e) => d.append(e)); return d.textContent; })()")
+        ok("のデータなし" in txt and "か月 のデータなし" not in txt, f"要旨の空白: {txt[:200]}")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
 
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):

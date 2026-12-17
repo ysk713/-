@@ -12,9 +12,9 @@ APP = os.path.dirname(os.path.dirname(HERE))
 RAW = os.path.join(HERE, "songs-raw")
 OUT = os.path.join(APP, "songs")
 SUBJECTS = ["必修", "循環器", "呼吸器", "消化器", "腎・泌尿器", "内分泌・代謝", "血液", "神経", "感染症", "小児",
-            "産婦人科", "精神", "公衆衛生", "整形外科", "眼科", "耳鼻咽喉科", "皮膚科"]
-GENRE_NAME = {"hiphop": "ヒップホップ", "lofi": "Lo-fi", "trap": "トラップ", "jazz": "ジャズ", "wa": "和風",
-              "jpop": "J-POP", "rock": "ロック", "edm": "EDM", "reggae": "レゲエ", "funk": "ファンク", "citypop": "シティポップ"}
+            "産婦人科", "精神", "公衆衛生", "整形外科", "眼科", "耳鼻咽喉科", "皮膚科",
+            "画像問題"]   # 画像問題（別冊の画像を見て解く問題）。ファイル名の番号を決めるためだけの分野で、画面では topics の分野に並ぶ
+GENRE_NAME = {"hiphop": "hip hop", "lofi": "lo-fi hip hop", "trap": "trap", "jazz": "jazz hip hop", "wa": "Japanese fusion hip hop", "jpop": "J-pop", "rock": "rock", "edm": "EDM pop", "reggae": "reggae", "funk": "funk pop", "citypop": "city pop", "duet": "duet (rap × ballad)"}   # 画面のジャンル名は英語（2026-12-09 利用者の希望）
 
 
 def fill(marks, n, dur):
@@ -30,6 +30,8 @@ def fill(marks, n, dur):
 
 def main():
     meta = json.load(open(os.path.join(RAW, "songs.json"), encoding="utf-8"))
+    sp = os.path.join(HERE, "sync.json")   # asr_sync.py が Whisper の聞き取りで合わせた各行の秒
+    sync = json.load(open(sp, encoding="utf-8")) if os.path.exists(sp) else {}
     os.makedirs(OUT, exist_ok=True)
     songs, keep = [], set()
     for key, v in sorted(meta.items(), key=lambda kv: (SUBJECTS.index(kv[1]["sub"]), kv[1]["take"])):
@@ -43,9 +45,13 @@ def main():
                                    capture_output=True, text=True).stdout.strip() or v["dur"])
         ls = v["lines"]
         ts = fill(v.get("marks") or [], len(ls), dur)
+        st = sync.get(name)
+        if st and len(st) == len(ls) and os.path.getmtime(sp) > os.path.getmtime(dst):
+            ts = st   # 曲を作り直したあとの古い合わせ方は使わない（asr_transcribe と asr_sync をやり直す）
         songs.append({"sub": v["sub"], "take": v["take"], "genre": GENRE_NAME.get(v["genre"], v["genre"]),
-                      "voice": "女性" if v["voice"] == "f" else "男性", "file": name, "dur": round(dur, 1),
-                      "lines": [[t, l["text"], l["qid"]] for t, l in zip(ts, ls)]})
+                      "voice": {"f": "女性", "m": "男性", "mf": "男女"}.get(v["voice"], "男性"), "file": name, "dur": round(dur, 1),
+                      "lines": [[t, l["text"], l["qid"]] for t, l in zip(ts, ls)],
+                      **({"topics": v["topics"]} if v.get("topics") else {})})   # topics：画像問題の曲に入っている分野（曲の一覧に出す）
     for f in os.listdir(OUT):
         if f.endswith(".m4a") and f not in keep:
             os.remove(os.path.join(OUT, f))
