@@ -34,7 +34,7 @@ Pages 版（`kokushi-app/index.html`）を [Capacitor](https://capacitorjs.com/)
 ## App Store に出すまで（2026-12-05 から準備）
 
 1. **審査に出す版を作る**：上の「TestFlight に送るには」と同じ。TestFlight で一通り動くことを確かめる（電波を切っても歌声が出るか、過去問が開くか）。
-2. **App Store Connect に文面と画像を入れる**（下の文面をそのまま使える。スクリーンショットは `store/screenshots/`）
+2. **App Store Connect に文面と画像を入れる**（下の文面をそのまま使える。スクリーンショットは `store/screenshots-6.3/` の6枚（1206×2622。いまの App Store Connect の iPhone 欄「medium display」用）。`store/screenshots/` は同じ6枚の6.9インチ用 1320×2868）
 3. **「App のプライバシー」**は「データを収集しない」を選ぶ。
 4. **年齢区分**：「医療または治療に関する情報」は「まれ／軽度」、ほかはすべて「なし」。
 5. **価格**：アプリは**無料**で、**App 内課金（買い切り 500円）**で必修以外の16分野が使えるようにする（2026-12-06 利用者が決定。下の「App 内課金」）。先に「ビジネス」で有料 App の契約・銀行口座・税金の情報を入れる（App 内課金にもこの契約が要る）。使っている声・音源・過去問はどれも有料でも使える（下の「権利の確認」）。**配信は日本だけ**（EU で売ると、登録した住所・電話がストアに出るため）。**Mac（Apple シリコン）での配信はしない**（「価格および配信状況」の「Make this app available」のチェックを外す）。
@@ -73,24 +73,40 @@ Pages 版（`kokushi-app/index.html`）を [Capacitor](https://capacitorjs.com/)
 ```
 （2026-12-18 見直し。いまの中心の「完成曲を聴いて、その場で解く」と 1.2 の画像問題を入れた。画像問題は 1.2 からなので、1.2 が公開されてから App Store Connect に入れる。それまでの文：「医師国家試験の過去問を、韻を踏んだ歌で覚える。分野とジャンルを選ぶだけで、毎回ちがう暗記ソングができます。必修は無料。電波がなくても使えます。」）
 
-**説明**
+**説明**（4000字まで。版ごとの項目なので、審査に出すときにしか変えられない。2026-12-18 見直し：完成曲を聴いて解く使い方を中心に、学習記録・画像問題を足し、「熱いメッセージ」を落ち着いた言い方に。次の版で入れる）
 ```
-医師国家試験（第106〜120回）の過去問を、韻を踏んだ歌詞にして歌で覚えるアプリです。
+医師国家試験（第106〜120回）の過去問を、韻を踏んだ歌詞にして、歌で覚えるアプリです。
+通学の電車や寝る前など、目と手がふさがっているときにも、聴きながら過去問に触れられます。
+
 必修は無料で使えます。ほかの16分野は、App 内課金（1回の購入、買い切り）で使えるようになります。月ごとの支払いはありません。
 
-・分野を選ぶだけで作曲：必修・循環器・呼吸器・消化器・腎泌尿器・内分泌代謝・血液・神経・感染症・小児・産婦人科・精神・公衆衛生から選ぶと、過去問から作った歌詞で1曲できあがります。
-・音楽のジャンル：Lo-fi、ヒップホップ、ロック、EDM、ジャズ、バラード、レゲエ、沖縄、和風など17種類。
-・症例問題は4行で：年齢と主訴、決め手の所見、問い、答えと覚え方の流れで歌います。
-・その場で解ける：歌詞に出てきた過去問は、タップするとその場で1問解けます（約6,600問）。
-・覚えた行に印：覚えた歌詞に印を付けて、残りを重点的に復習できます。
-・画像問題の曲：CT・MRI・心電図・眼底・皮膚などの別冊の画像を見て解く過去問も、歌で覚えられます。「解く」の画面に画像が出て、二本の指で大きくできます。
-・熱いメッセージ：曲の合間に、医師をめざす人への熱いメッセージが入ります。
-・電波がなくても使える：歌声・楽器の音・過去問はすべてアプリに入っています。
-・文字の大きさと着せ替えを選べます。
+【聴く】
+・完成曲：17分野・208曲（あわせて約5時間半）。ヒップホップ、シティポップ、Lo-fi、ジャズ、ロック、レゲエ、デュエットなど12の曲調で、歌声と伴奏の入った曲を聴けます。
+・歌っている行が光るので、歌詞を目で追えます。行を押すと、そこから聴き直せます。
+・1曲が終わると、同じ分野の次の曲が流れます。
 
-このアプリは学習用です。実際の診療や医学的な判断には使わないでください。歌詞の一部は過去問から自動で作っているため、誤りやぎこちない言い回しがあります。教科書や公式の資料で確認してください。
-過去問の出典：厚生労働省ホームページ「医師国家試験問題および正答について」を加工して作成。このアプリは厚生労働省が作成したものではありません。
-音声：VOICEVOX:あいえるたん、VOICEVOX:青山龍星、VOICEVOX:ずんだもん、VOICEVOX:波音リツ
+【解く】
+・歌詞に出てきた過去問は、横の「解く」を押すと、その場で1問解けます（約6,600問）。
+・画像問題の曲：CT・MRI・エックス線・眼底・皮膚などの写真を見て解く過去問も、歌で覚えられます。「解く」の画面に別冊の画像が出て、二本の指で広げると大きくなります。
+・症例問題は、年齢と主訴、決め手の所見、問い、答えの流れで歌います。
+
+【確かめる】
+・穴埋め：歌詞の答えを隠して聴き、覚えたか確かめられます。押すと答えが出ます。
+・覚えた歌詞に印を付けて、残りを重点的に復習できます。
+・学習記録：聴いた時間、解いた問題の数と正答率、続けている日数を、カレンダーで振り返れます。
+
+【作る】
+・分野と音楽のジャンル（17種類）を選ぶと、過去問から作った歌詞で、自分だけの暗記ソングができます。
+
+【そのほか】
+・曲のところどころに、医師をめざす人への短いメッセージが入っています。
+・電波がなくても使えます。曲・歌声・過去問・画像は、すべてアプリの中に入っています。
+・文字の大きさと着せ替えを選べます。
+・アカウントの登録はいりません。記録は端末の中だけに保存され、外へは送りません。
+
+このアプリは学習用です。実際の診療や医学的な判断には使わないでください。歌詞は過去問から自動で作っており、完成曲は AI（ACE-Step）で作曲・歌唱しています。歌い方が歌詞とずれるところや、ぎこちない言い回しがあります。内容は教科書や公式の資料で確認してください。
+過去問の出典：厚生労働省ホームページ「医師国家試験問題および正答について」を加工して作成（別冊の画像を含む）。このアプリは厚生労働省が作成したものではありません。
+音声（作る機能）：VOICEVOX:あいえるたん、VOICEVOX:青山龍星、VOICEVOX:ずんだもん、VOICEVOX:波音リツ
 ```
 
 **このバージョンの新機能（1.2）**（1.1 は 2026-12-17 に公開中を確認。1.2 は画像問題の曲が中心）
@@ -106,7 +122,7 @@ Pages 版（`kokushi-app/index.html`）を [Capacitor](https://capacitorjs.com/)
 ```
 This is a study app for the Japanese national medical licensing examination. It turns past exam questions into rhyming lyrics and plays them as songs with sung vocals and instruments, so students can memorize them.
 
-All content is bundled in the app and works offline: about 9,000 pre-generated singing voice clips (made with the VOICEVOX speech synthesis software, used under each voice's terms with credit), sampled instruments, and about 6,600 past exam questions (published by the Ministry of Health, Labour and Welfare of Japan, reused with attribution under its Public Data License). Tapping a question link in the lyrics opens the question so the user can answer it on the spot.
+All content is bundled in the app and works offline: about 19,000 pre-generated voice clips (made with the VOICEVOX speech synthesis software, used under each voice's terms with credit), sampled instruments, and about 6,600 past exam questions (published by the Ministry of Health, Labour and Welfare of Japan, reused with attribution under its Public Data License). Tapping a question link in the lyrics opens the question so the user can answer it on the spot.
 
 In-app purchase: the app is free. The 必修 (essential) subject is free; a one-time non-consumable purchase ("io.github.ysk713.kokushi.full") unlocks the other 16 subjects. Tap a locked subject (with a lock icon) in the 分野 (subject) list to see the purchase panel, which has a "購入を復元" (Restore Purchases) button.
 
