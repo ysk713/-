@@ -123,7 +123,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .song-title{font-family:var(--f-head);font-weight:900;font-size:1.25rem;margin:0;text-wrap:balance}
 .transport{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.transport .num{margin-left:auto;color:var(--muted,inherit);font-variant-numeric:tabular-nums}
 .playbtn{width:52px;height:52px;border-radius:50%;border:0;background:var(--accent);color:var(--bg);font-size:1.2rem;cursor:pointer;flex:none;display:grid;place-items:center}
-.toggles{display:flex;flex-wrap:wrap;gap:6px}
+.toggles{display:flex;flex-wrap:wrap;gap:6px}.toggles.speed{align-items:center;margin-bottom:6px}.toggles.speed .label{margin-right:4px}
 canvas#viz{width:100%;height:56px;display:block}
 .lyrics{display:flex;flex-direction:column;gap:2px;max-height:540px;overflow-y:auto;padding-right:4px}
 .ly{display:grid;grid-template-columns:1fr;gap:8px;padding:6px 8px;border-radius:8px;transition:background .15s}
@@ -2134,6 +2134,10 @@ const selOpts=(items,cur)=>Object.entries(items).map(([k,v])=>`<option value="${
 /* 完成曲：ACE-Step で作った歌つきの曲（songs/）を聞く。歌詞は歌に合わせて光り、行を押すとそこから流れる */
 const FS={list:null,err:"",sub:"必修",i:-1,line:-1};
 const FA=new Audio();FA.preload="none";
+// 完成曲の速さ（2026-12-18 利用者の希望。1・1.25・1.5・1.75・2倍。音の高さは変えない。選んだ速さは覚えておく）
+const FSPD=[1,1.25,1.5,1.75,2];let fsRate=1;try{const v=+localStorage.getItem("kokushi-rate");if(FSPD.includes(v))fsRate=v}catch(e){}
+function fsApplyRate(){FA.preservesPitch=true;FA.webkitPreservesPitch=true;FA.defaultPlaybackRate=fsRate;FA.playbackRate=fsRate}
+fsApplyRate();
 // 完成曲を聴いた回数（この機器の中だけに残す。2026-12-13）。実際に流れた時間が曲の長さの8割を超えたら1回と数える（早送り・とばした分は数えない）
 const PLAYKEY="kokushi-plays";let PLAYS={};try{PLAYS=JSON.parse(localStorage.getItem(PLAYKEY)||"{}")||{}}catch(e){}
 FS.heard=0;FS.lastT=null;FS.counted=false;
@@ -2164,7 +2168,7 @@ const fsIntroAt=s=>{const t=s&&s.lines[0]?s.lines[0][0]-.6:0;return t>=1.5?t:-1}
 function fsSkipIntro(){const s=fsCur(),t=fsIntroAt(s);if(s&&t>FA.currentTime)fsPlay(FS.i,t)}
 function fsPlay(i,at){const s=FS.list[i];if(!s)return;if(typeof P!=="undefined"&&P.on)pausePlay();
   // 曲を替えるときは、前の曲を止めてから読み込み直す（iPhone で前の曲が鳴り続けて重なることがあったため。2026-12-13）
-  if(FS.i!==i){FA.pause();fsResetTrack();FS.i=i;FS.line=-1;FA.src="songs/"+s.file;FA.load();if(view==="song")render()}
+  if(FS.i!==i){FA.pause();fsResetTrack();FS.i=i;FS.line=-1;FA.src="songs/"+s.file;FA.load();fsApplyRate();if(view==="song")render()}
   if(at!=null)FA.currentTime=at;FA.play().catch(()=>{})}
 function fsHTML(){
   if(!FS.list){fsLoad();return `<section class="panel" aria-label="完成曲"><h2>完成曲を聞く</h2><p class="note">${FS.err?"完成曲を読み込めませんでした。":"読み込み中…"}</p></section>`}
@@ -2175,6 +2179,7 @@ function fsHTML(){
     <details class="field fold" id="fold-fgenre" ${FOLD.fgenre!==false?"open":""}><summary><span class="label">ジャンル</span><span class="cur">${s&&fsIn(s,FS.sub)?esc(s.genre):fsSongs().length+" 曲"}</span><span class="hint"></span></summary>
     <div class="opts">${fsSongs().map(t=>{const i=FS.list.indexOf(t);return `<button class="opt fsitem${i===FS.i&&!FA.paused?" on":""}" data-fsong="${i}"><span class="num">${t.topics?"画像":t.take}</span> ${esc(t.topics?t.topics.join("・"):t.genre)}<span class="plays" aria-label="聴いた回数">${fsPlays(t)?"🎧"+fsPlays(t):""}</span></button>`}).join("")}</div>${fsSongs().some(t=>t.topics)?`<p class="note">「画像」の曲は、別冊の画像（X線・CT・エコー・顕微鏡など）の見え方を覚える曲です。歌詞の横の「▸解く」を押すと、問題と画像が出ます。</p>`:""}<p class="note" id="fs-plays">${fsPlaysNote()}</p></details>
     ${s?`${!fsIn(s,FS.sub)?`<p class="note">再生中：${s.topics?"画像問題（"+esc(s.topics.join("・"))+"）":esc(s.sub)} ${s.take}曲目（${esc(s.genre)}）</p>`:""}<div class="transport"><button class="btn ghost" id="fs-prev" aria-label="前の曲">⏮ 前の曲</button><button class="btn ghost" id="fs-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="fs-play">${FA.paused?"▶ 再生":"⏸ 一時停止"}</button><button class="btn ghost" id="fs-intro" aria-label="前奏を飛ばす"${fsIntroAt(s)>FA.currentTime?"":" disabled"}>前奏を飛ばす ⏩</button><button class="btn ghost" id="fs-fwd" aria-label="10秒進む">10秒 ⏩</button><button class="btn ghost" id="fs-next" aria-label="次の曲">次の曲 ⏭</button><span class="num" id="fs-time">${fmtT(FA.currentTime)} / ${fmtT(s.dur)}</span></div>
+    <div class="toggles speed" role="group" aria-label="曲の速さ"><span class="label">速さ</span>${FSPD.map(r=>`<button class="opt" data-fsrate="${r}" aria-pressed="${r===fsRate}">${r}倍</button>`).join("")}</div>
     <div class="toggles"><button class="opt" id="fs-blank" aria-pressed="${!!SG.blank}">穴埋め</button></div>
     <div class="lyrics ${SG.blank?"blank":""}" id="fs-ly">${s.lines.map((l,i)=>`<div class="ly${i===FS.line?" cur":""}" data-fsat="${l[0]}"><span class="tx">${lyHTML(l[1])}${l[2]&&(i===0||s.lines[i-1][2]!==l[2])?`<button class="srcq" data-q="${esc(l[2])}" aria-label="この過去問を解く">第${esc(l[2].slice(0,3))}回 ${esc(l[2].slice(3,4))}-${esc(l[2].slice(4))} ▸解く</button>`:""}</span></div>`).join("")}</div>
     <p class="note">歌詞は過去問から自動で作り、曲は AI（ACE-Step）で作っています。歌い方が歌詞とずれるところがあります。<button class="srcgo" data-gosrc>出典・参考文献</button></p>`:`<p class="note">曲を選ぶと流れます。1曲が終わると、同じ分野の次の曲が流れます。<button class="srcgo" data-gosrc>出典・参考文献</button></p>`}
@@ -2186,6 +2191,7 @@ function bindFS(){const q=s=>document.querySelectorAll(s);
   const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
   on("fs-play",()=>FA.paused?fsPlay(FS.i):FA.pause());on("fs-back",()=>{FA.currentTime=Math.max(0,FA.currentTime-10)});on("fs-fwd",()=>{FA.currentTime=Math.min(FA.duration||1e9,FA.currentTime+10)});on("fs-next",fsNext);on("fs-intro",fsSkipIntro);on("fs-prev",fsPrev);
   on("fs-blank",()=>{SG.blank=!SG.blank;render()});
+  q("[data-fsrate]").forEach(b=>b.onclick=()=>{fsRate=+b.dataset.fsrate;try{localStorage.setItem("kokushi-rate",String(fsRate))}catch(e){}fsApplyRate();q("[data-fsrate]").forEach(x=>x.setAttribute("aria-pressed",String(+x.dataset.fsrate===fsRate)))});
   const box=document.getElementById("fs-ly");if(box){FS.line=-1;fsHighlight()}}
 
 function songHTML(){
