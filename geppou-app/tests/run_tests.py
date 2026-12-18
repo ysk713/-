@@ -3485,6 +3485,39 @@ def t_daily_fix_1217(browser, base):
     finally:
         app.close()
 
+@test("12-18 の日替わりチェックの指摘：けいれん重積は神経、西ナイル熱・クリミア・コンゴ出血熱は感染症、健診の胸部X線・血圧高値は症状、レポートの表に3けた区切り、1024 の緊急移送のカード")
+def t_daily_fix_1218(browser, base):
+    want = {"痙攣重積": "神経", "けいれん重積": "神経", "痙攣重積状態": "神経", "てんかん重積": "神経", "痙攣発作": "症状", "熱性けいれん": "症状",
+            "西ナイル熱": "感染症", "ウエストナイル熱": "感染症", "クリミア・コンゴ出血熱": "感染症", "クリミアコンゴ出血熱": "感染症", "CCHF": "感染症",
+            "胸部X線異常": "症状", "胸部異常陰影": "症状", "血圧高値": "症状", "血圧上昇": "症状", "高血圧症": "循環器", "高血圧所見": "循環器"}
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.set_viewport_size({"width": 1024, "height": 768})
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+        eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        # レポートの表：4けた以上の整数だけ区切る。年・番号の列と小数・割合はそのまま
+        cells = app.js("[...rp.TABLE(['分類', 'アジア', '年', '割合'], [['呼吸器', '12178', '2025', '12.5%'], ['皮膚', 3494, '2026', '1234.5'], ['眼', '-1500', '2024', '+2000']]).querySelectorAll('td')].map((t) => t.textContent)")
+        eq(cells, ["呼吸器", "12,178", "2025", "12.5%", "皮膚", "3,494", "2026", "1234.5", "眼", "-1,500", "2024", "+2,000"], "表の数の書き方")
+        # 要旨の病名の件数も区切る（「7012件」ではなく「7,012件」）
+        kp = app.js("(() => { const ms = [...new Set(Object.values(state.reports).map((r) => r.month))].sort().slice(-12); const d = document.createElement('div'); keyPointBlocks(ms, {}).forEach((e) => d.append(e)); return d.textContent; })()")
+        ok(re.search(r"\d,\d{3}件", kp) and not re.search(r"(?<![\d,])\d{4,}件", kp), f"要旨の件数: {kp[:300]}")
+        # 1024×768：緊急移送の6枚のカードは3枚ずつ2段、見出しは1行
+        app.tab("evac"); app.page.wait_for_timeout(600)
+        k = app.js("[...document.querySelectorAll('main .kpis.six .kpi')].map((e) => [Math.round(e.getBoundingClientRect().top), Math.round(e.querySelector('.label').getBoundingClientRect().height)])")
+        eq(len(k), 6, "緊急移送のカードの数")
+        tops = sorted({t for t, _ in k})
+        eq(len(tops), 2, f"カードの段の数: {k}")
+        eq([sum(1 for t, _ in k if t == x) for x in tops], [3, 3], f"1段のカードの数: {k}")
+        ok(len({h for _, h in k}) == 1, f"見出しの高さがそろわない（折れている）: {k}")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")
