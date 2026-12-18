@@ -1373,14 +1373,20 @@ def check_template():
         problems.append("薄い例（例：…）が入っていない入力欄：" + "、".join(blank_inputs[:8]))
     if any(not ws[f"{c}{r}"].alignment.wrap_text or ws[f"{c}{r}"].alignment.shrink_to_fit for r in range(24, 34) for c in "D"):
         problems.append("服用薬の表の用法（D24〜D33）が折り返しになっていない（長い用法が小さくなる。2026-12-17 利用者）")
+    centered = [c.coordinate for row in ws.iter_rows() for c in row if type(c).__name__ != "MergedCell" and not c.protection.locked and c.alignment.horizontal in ("center", "centerContinuous", "distributed")]
+    if centered:
+        problems.append("入力欄が中央揃えになっている（Mac版Excelで入力中に入力枠が横いっぱいに広がる。2026-12-18 利用者）：" + "、".join(centered[:8]))
+    nissu = {str(d.sqref): d for d in ws.data_validations.dataValidation if str(d.sqref) in ("H21", "H24:H33")}
+    if len(nissu) != 2 or any(d.type != "decimal" or not d.showErrorMessage or d.imeMode != "halfAlpha" for d in nissu.values()):
+        problems.append("日数・回数の列（H21・H24:H33）が数字だけの入力規則になっていない（上の病名がオートコンプリートで入ってしまう。2026-12-18 利用者）")
     shrink = [c.coordinate for row in ws.iter_rows() for c in row if c.alignment.shrink_to_fit and not c.protection.locked]
     if shrink:
         problems.append("入力欄に「縮小して全体を表示」が残っている（Excelで入力中に入力枠が横いっぱいに広がる。2026-12-18 利用者）：" + "、".join(shrink[:8]))
     t1 = wb["指示書"]["A1"].value
     if type(t1).__name__ != "CellRichText" or "★写しを購送申込時に送付、" not in str(t1) or "☆原本は療養費または赴任者保険請求時に提出" not in str(t1) or not str(t1).endswith("指　　示　　書"):
         problems.append("指示書の表題の上の注意書き（★写しを購送申込時に送付、☆原本は療養費または赴任者保険請求時に提出。赤い字）がない（2026-12-18 利用者）")
-    if str(wb["診断書"]["D1"].font.color.rgb if wb["診断書"]["D1"].font.color else "") != "FFE02020" or str(wb["診断書"]["D1"].fill.fgColor.rgb) != "FFFFFF00":
-        problems.append("診断書のいちばん上（原本は…本省へ送付、写しは患者保管）が赤い字・黄色いマーカーになっていない（2026-12-18 利用者）")
+    if str(wb["診断書"]["D1"].font.color.rgb if wb["診断書"]["D1"].font.color else "") != "FFE02020" or wb["診断書"]["D1"].fill.fill_type is not None:
+        problems.append("診断書のいちばん上（原本は…本省へ送付、写しは患者保管）が赤い字になっていない、または黄色いマーカーが残っている（2026-12-18 利用者）")
     for sn, rows, cols in (("診断書", range(15, 25), "BCDEF"), ("指示書", range(13, 23), "BCDEFG")):
         if any(not wb[sn][f"{c}{r}"].alignment.wrap_text or wb[sn][f"{c}{r}"].alignment.shrink_to_fit for r in rows for c in cols):
             problems.append(f"{sn}の服用薬の欄が縮小表示になっている（印刷で文字が小さくなる。折り返しにする）")
