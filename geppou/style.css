@@ -1571,3 +1571,7 @@ main { max-width: min(1680px, 100%); }
 @media (max-width: 1280px) and (min-width: 761px) { .topbar .tabs button, .topbar .tabs button:not(.active) { gap: 4px; } }
 /* 12-16：中の切り替え（集計・分析／推移 など）の上の空きを詰め、見出しが上がるように（タブの真下に三角で指す形はそのまま） */
 main > .subnav { margin-top: -14px; margin-bottom: 12px; }
+/* 12-18：緊急移送の6枚のカードは、広い画面は1段に6枚、狭いノートPC（〜1280px）は3枚ずつの2段にそろえる（5枚と1枚に分かれないように）。見出しは折れないように */
+.kpis.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.kpis.six .kpi .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1280px) and (min-width: 761px) { .kpis.six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

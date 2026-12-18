@@ -8788,13 +8788,13 @@ async function pageCases(type) {
   main.innerHTML = `
     <h2>${def.title}（${casesAll ? "全期間" : fmtMonth(m)}）</h2>
     <div class="row"><label><input type="checkbox" id="call"${casesAll ? " checked" : ""}> 全期間を表示</label></div>
-    <div class="kpis">
+    <div class="kpis${type === "evac" ? " six" : ""}">
       <div class="kpi"><div class="label">件数</div><div class="value">${list.length}</div></div>
       <div class="kpi"><div class="label">対象</div><div class="delta">${cnt("who", true).map(([k, v]) => `<span class="kv">${esc(k)} ${v}</span>`).join("") || "―"}</div></div>
       ${type === "evac"
         ? `<div class="kpi"><div class="label">主な移送先</div><div class="delta">${cnt("dest").slice(0, 4).map(([k, v]) => `<span class="kv">${flagImg(k, "flag sm")}${esc(k)} ${v}</span>`).join("") || "―"}</div></div>
            <div class="kpi"><div class="label">転帰</div><div class="delta">${cnt("outcome", true).map(([k, v]) => `<span class="kv">${esc(k)} ${v}</span>`).join("") || "―"}</div></div>
-           <div class="kpi"><div class="label">理由（疾病分類）</div><div class="delta">${list.length ? evacBreakdown(list).reason.map(([k, v]) => `<span class="kv">${esc(k)} ${v}</span>`).join("") : "―"}</div></div>
+           <div class="kpi"><div class="label" title="移送の理由を疾病分類で数えたもの">理由（疾病分類）</div><div class="delta">${list.length ? evacBreakdown(list).reason.map(([k, v]) => `<span class="kv">${esc(k)} ${v}</span>`).join("") : "―"}</div></div>
            <div class="kpi"><div class="label">手段</div><div class="delta">${cnt("means", true).map(([k, v]) => `<span class="kv">${esc(k)} ${v}</span>`).join("") || "―"}</div></div>`
         : `<div class="kpi"><div class="label">区分</div><div class="delta">${cnt("kind").map(([k, v]) => `<span class="kv"><span class="dot" style="background:${KIND_COLORS[k]}"></span>${esc(k)} ${v}</span>`).join("") || "―"}</div></div>
            <div class="kpi"><div class="label">公館数</div><div class="value">${new Set(list.map((c) => c.post)).size}</div></div>`}
@@ -9507,6 +9507,13 @@ async function figUrl(traces, layout, width, height, config = {}) {
   return url;
 }
 
+// 表の件数・人数は、本文・グラフとそろえて3けた区切りで書く（「12178」→「12,178」。12-18）
+// 4けた以上の整数だけ。年・番号・コードの列（見出しが「年」「年度」、または「番号」「コード」「ID」を含む）はそのまま
+const tableNum = (v, h) => {
+  const t = typeof v === "number" && Number.isInteger(v) ? String(v) : String(v ?? "");
+  if (!/^[+\-]?\d{4,}$/.test(t) || /^(年|年度)$|番号|コード|ID/.test(String(h || ""))) return v;
+  const n = Number(t); return (t.startsWith("+") ? "+" : "") + n.toLocaleString("ja-JP");
+};
 // レポートの部品（DOM要素）。ページ割りは paginate() が行う
 const rp = {
   el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; },
@@ -9519,7 +9526,7 @@ const rp = {
     const t = rp.el("table", "rp-table");
     if (widths) t.innerHTML = `<colgroup>${widths.map((w) => `<col style="width:${w}%">`).join("")}</colgroup>`;
     t.insertAdjacentHTML("beforeend", `<thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${
-      rows.map((r, i) => r && r.full !== undefined ? `<tr class="rp-full"><td colspan="${head.length}">${esc(r.full)}</td></tr>` : `<tr${bold.has(i) ? ' class="b"' : ""}>${r.map((v) => `<td${typeof v === "number" || /^[+\-]?\d+(\.\d+)?$/.test(String(v ?? "")) ? ' class="num"' : ""}>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody>`);
+      rows.map((r, i) => r && r.full !== undefined ? `<tr class="rp-full"><td colspan="${head.length}">${esc(r.full)}</td></tr>` : `<tr${bold.has(i) ? ' class="b"' : ""}>${r.map((v, j) => `<td${typeof v === "number" || /^[+\-]?\d+(\.\d+)?$/.test(String(v ?? "")) ? ' class="num"' : ""}>${esc(tableNum(v, head[j]))}</td>`).join("")}</tr>`).join("")}</tbody>`);
     return t;
   },
   BREAK: "break",
@@ -10286,7 +10293,7 @@ function keyPointBlocks(ms, ai = {}) {
   const prep = pms.flatMap((mm) => reportsOf(mm)), ptot = sum(prep, (r) => r.total);
   const pc = (a, b) => (b ? `${a - b >= 0 ? "+" : ""}${Math.round((100 * (a - b)) / b)}%` : "―");
   const lab = ms.length === 1 ? "前月" : `前の${ms.length}か月`;
-  out.push(LI(`受診者数：延べ${tot.toLocaleString()}名（${lab}${prep.length ? ` ${ptot.toLocaleString()}名、${pc(tot, ptot)}` : "のデータなし"}）。月報 ${rep.length}件${ms.length > 1 ? `（${ms.length}か月）` : ""}。`));
+  out.push(LI(`受診者数：延べ${tot.toLocaleString()}名（${lab}${prep.length ? ` ${ptot.toLocaleString()}名、${pc(tot, ptot)}` : "のデータなし"}）。月報 ${rep.length.toLocaleString()}件${ms.length > 1 ? `（${ms.length}か月）` : ""}。`));
   const miss = missingPosts(m), ro = rosterFor(m);
   if (miss) out.push(LI(`提出（${fmtMonth(m)}）：${reportsOf(m).length}公館が提出、未提出 ${miss.length}公館${miss.length ? `（${miss.slice(0, 8).map((y) => y.post).join("、")}${miss.length > 8 ? " ほか" : ""}）` : ""}。${ro ? `医務官配置表の${ro.length}公館のうち、医務官がいない（空席・退避中など）${ro.filter((r) => !r.staffed).length}公館は対象外。` : ""}`));
   const ob = {};
@@ -10294,7 +10301,7 @@ function keyPointBlocks(ms, ai = {}) {
   const obs = Object.entries(ob).sort((a, b) => b[1].size - a[1].size).slice(0, 3);
   out.push(LI(obs.length ? `注意すべき流行（丙表で流行・増加の報告が多い順）：${obs.map(([n, ps]) => `${n}（${ps.size}公館）`).join("、")}。` : "注意すべき流行：丙表で流行・増加の報告はなし。"));
   const dis = ms.flatMap((mm) => diseasesOf(mm)), top = topDiseases(privDis(dis), 3);
-  if (top.length) out.push(LI(`主な病名（乙表、検診・予防接種を除く）：${top.map((t) => `${t.name} ${t.count}件`).join("、")}。`));
+  if (top.length) out.push(LI(`主な病名（乙表、検診・予防接種を除く）：${top.map((t) => `${t.name} ${t.count.toLocaleString()}件`).join("、")}。`));
   const ev = ms.flatMap((mm) => casesOf(mm, "evac")).length, hg = ms.flatMap((mm) => casesOf(mm, "hogo")).length, jk = ms.flatMap((mm) => junkaiOf(mm)).length, tr = transfers().filter((t) => ms.includes(t.month)).length;
   // 出来事は報告のあったものだけ（0件の項目は書かない）
   const evs2 = [["緊急移送", ev], ["邦人援護", hg], ["巡回健診", jk], ["医務官の交代", tr]].filter(([, n]) => n);
@@ -10436,7 +10443,7 @@ async function periodBlocks(m, span, sections, head) {
     <h1>医務官月報 統合レポート</h1>
     <p class="rp-cm">${head.label}</p>
     ${head.scope !== "全世界" ? `<p class="rp-cs">対象：${esc(head.scope)}</p>` : ""}
-    <p class="rp-cs">月報 ${repAll.length}件（${posts.length}公館・${ms.length}か月）</p>
+    <p class="rp-cs">月報 ${repAll.length.toLocaleString()}件（${posts.length}公館・${ms.length}か月）</p>
     <p class="rp-cn">本資料には在外公館職員・家族の健康情報が含まれます。<br>取扱いに注意し、関係者以外への開示・複製・転送をしないでください。</p>
     <p class="rp-cd">作成日：${fmtDate(Date.now())}</p>`));
   ch.push(BREAK);
@@ -10468,9 +10475,9 @@ async function periodBlocks(m, span, sections, head) {
     const cat = {};
     for (const d of dis) if (d.category !== Z) cat[d.category] = (cat[d.category] || 0) + d.count;
     const tc = Object.entries(cat).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    if (tc.length) ch.push(LI(`疾病分類（検診・予防接種を除く）は${jaList(tc.map(([c, v]) => `${catPhrase(c)}${v}件`))}の順に多かった（実患の合計${real(dis)}件${prevDis.length ? `、前の期間${real(prevDis)}件` : ""}）。`));
+    if (tc.length) ch.push(LI(`疾病分類（検診・予防接種を除く）は${jaList(tc.map(([c, v]) => `${catPhrase(c)}${v.toLocaleString()}件`))}の順に多かった（実患の合計${real(dis).toLocaleString()}件${prevDis.length ? `、前の期間${real(prevDis).toLocaleString()}件` : ""}）。`));
     const top = topDiseases(dis, 5);
-    if (top.length) ch.push(LI(`病名では${jaList(top.map((x) => `${x.name}${x.count}件`))}が多かった。`));
+    if (top.length) ch.push(LI(`病名では${jaList(top.map((x) => `${x.name}${x.count.toLocaleString()}件`))}が多かった。`));
     const ob = {};
     for (const mm of ms) for (const o of outbreaksOf(mm).filter((o) => o.trend === "流行・増加")) ((ob[o.name] ||= { posts: new Set(), months: new Set() }).posts.add(o.post), ob[o.name].months.add(mm));
     const obs = Object.entries(ob).sort((a, b) => b[1].posts.size - a[1].posts.size).slice(0, 6);
