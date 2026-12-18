@@ -17,11 +17,11 @@ SAMPLE = {"D3": "2026/11/20", "E5": "試験", "H5": "花子", "E6": "シケン",
           "B29": "ロキソプロフェンテープ", "C29": "100mg", "D29": "1日1回", "F29": "枚", "H29": 28,
           "B30": "フリウェル配合錠LD", "D30": "就寝前", "E30": 1, "F30": "錠", "H30": 63}
 
-wb = openpyxl.load_workbook(SRC)
+wb = openpyxl.load_workbook(SRC, rich_text=True)  # 指示書の注意書き（書式つきの字）を保つ
 PS.build(wb)
 wb.save(SRC)
 
-wb = openpyxl.load_workbook(SRC)
+wb = openpyxl.load_workbook(SRC, rich_text=True)  # 指示書の注意書き（書式つきの字）を保つ
 for k, v in SAMPLE.items():
     wb["入力"][k] = v
 a1 = wb["入力"]["A1"].value
@@ -30,7 +30,7 @@ wb.calculation.fullCalcOnLoad = True
 wb.properties.title = "購送書類アシスタント Excel版 見本（架空のデータ）"
 wb.save(D / "shindansho-shijisho_mihon.xlsx")
 
-wb = openpyxl.load_workbook(SRC)
+wb = openpyxl.load_workbook(SRC, rich_text=True)  # 指示書の注意書き（書式つきの字）を保つ
 wb.template = True          # 開くたびに新しいブックになる（原本を上書きしない）
 wb.save(D / "shindansho-shijisho.xltx")
 print("印刷用シート・見本・テンプレート形式（.xltx）を作り直しました")
