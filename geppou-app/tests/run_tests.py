@@ -3518,6 +3518,31 @@ def t_daily_fix_1218(browser, base):
     finally:
         app.close()
 
+@test("12-19 の日替わりチェックの指摘：低出生体重児・乳汁分泌不全は妊娠・出産、高BMI・過体重は内分泌・代謝、単身赴任は Z、レポートの内訳の見出しと主な病名に3けた区切り")
+def t_daily_fix_1219(browser, base):
+    want = {"低出生体重児": "妊娠", "未熟児": "妊娠", "早産児": "妊娠", "乳汁分泌不全": "妊娠", "母乳分泌不全": "妊娠", "乳腺炎": "腎尿路",
+            "高BMI": "内分泌", "BMI高値": "内分泌", "過体重": "内分泌", "肥満": "内分泌", "単身赴任": "Z", "家族と別居": "Z", "長時間労働": "Z"}
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+        eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        # レポートの「疾病分類の中の内訳」：見出しの件数と「主な病名」の数に区切り、病名と数のあいだにすき間
+        tx = app.js("(async () => { const ms = [...new Set(Object.values(state.reports).map((r) => r.month))].sort(); const bl = await statsBlocks(ms[ms.length - 1], 12, ['subcat']); const d = document.createElement('div'); bl.forEach((e) => e instanceof Node && d.append(e)); return [[...d.querySelectorAll('h3')].map((e) => e.textContent), [...d.querySelectorAll('td')].map((e) => e.textContent)]; })()")
+        heads, tds = tx
+        ok(heads and all(re.search(r"（[\d,]+件）$", h) for h in heads), f"内訳の見出し: {heads}")
+        ok(any(re.search(r"\d,\d{3}件）$", h) for h in heads) and not any(re.search(r"\d{4,}件）$", h) for h in heads), f"見出しの区切り: {heads}")
+        main = [t for t in tds if "、" in t or re.search(r"\D \d", t)]
+        ok(any(re.search(r" \d{1,3}(,\d{3})+", t) for t in main), f"主な病名の区切り: {main[:6]}")
+        ok(not any(re.search(r"[^\d, ]\d{4,}", t) for t in main), f"主な病名に区切りのない数: {main[:6]}")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")

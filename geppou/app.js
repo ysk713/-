@@ -10238,9 +10238,9 @@ async function statsBlocks(m, span, items, noteIds = null) {
       for (const f of facts) for (const d of f.dl) if (inCat(d)) { const sc = subcatOf(cat === SKIN_CAT ? SKIN_CAT : cat, d); tot[sc] = (tot[sc] || 0) + d.k; ((names[sc] ||= {})[groupOf(d.n)] = (names[sc][groupOf(d.n)] || 0) + d.k); }
       const all = sum(Object.values(tot), (v) => v);
       if (!all) continue;
-      out.push(H(`${cat === SKIN_CAT ? "皮膚（白癬・とびひなど皮膚の感染症、虫刺症を含む）" : shortCat(cat)}（${all}件）`, 3));
+      out.push(H(`${cat === SKIN_CAT ? "皮膚（白癬・とびひなど皮膚の感染症、虫刺症を含む）" : shortCat(cat)}（${all.toLocaleString()}件）`, 3));
       out.push(TABLE(["内訳", "件数", "割合", "主な病名"], Object.entries(tot).sort((a, b) => (a[0] === "その他") - (b[0] === "その他") || b[1] - a[1]).map(([sc, v]) =>
-        [sc, String(v), Math.round(100 * v / all) + "%", Object.entries(names[sc]).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, c]) => `${n}${c}`).join("、")]), { widths: [26, 9, 8, 57] }));
+        [sc, String(v), Math.round(100 * v / all) + "%", Object.entries(names[sc]).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, c]) => `${n} ${c.toLocaleString()}`).join("、")]), { widths: [26, 9, 8, 57] }));
     }
     out.push(P(`※病名に含まれる語で分けています。「その他」はどの内訳の語も含まない病名。皮膚には、分類が感染症の皮膚の感染症と、分類が外傷・中毒の虫刺症も入れているため、外傷・感染症の内訳と重なります。${mentalOk(facts) ? "" : `対象の公館が${MENTAL_MIN_POSTS}つ未満のため、こころ（精神・行動）の内訳は示しません。`}`, "rp-note"));
   }
