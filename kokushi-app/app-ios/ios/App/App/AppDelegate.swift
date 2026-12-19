@@ -8,8 +8,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // マナーモード（消音スイッチ）でも、暗記ソングや読み上げの音が鳴るようにする
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        // マナーモード（消音スイッチ）でも、暗記ソングや読み上げの音が鳴るようにする。
+        // 画面を消しても続け、ロック画面に曲名と ⏮ ⏯ ⏭ を出すため、ほかのアプリの音とは混ぜない（2026-12-19。.mixWithOthers を外した。Info.plist の UIBackgroundModes=audio とセット）
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         try? AVAudioSession.sharedInstance().setActive(true)
         return true
     }
