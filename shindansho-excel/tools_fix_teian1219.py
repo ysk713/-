@@ -57,7 +57,8 @@ for row in G.iter_rows():
             print("入力ガイドに略語の説明あり：", c.coordinate)
 
 # --- 31 ---
-D.row_dimensions[25].height = 40.6
+if (D.row_dimensions[25].height or 0) < 40.6:  # 第4回（12/20）で 46 に広げたので、それより低いときだけ
+    D.row_dimensions[25].height = 40.6
 assert D["A25"].alignment.vertical == "top"
 
 wb.save(SRC)
