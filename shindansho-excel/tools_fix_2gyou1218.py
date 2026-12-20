@@ -10,7 +10,7 @@ from pathlib import Path
 import openpyxl
 
 SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent / "shindansho-shijisho.xlsx"
-wb = openpyxl.load_workbook(SRC)
+wb = openpyxl.load_workbook(SRC, rich_text=True)
 done = []
 for sn, w in (("診断書", {"B": 41, "D": 41.5}), ("指示書", {"B": 35.5, "D": 38})):
     s = wb[sn]

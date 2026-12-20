@@ -24,7 +24,9 @@ for r in range(24, 34):
            f'COUNTIF(頻用薬!$A$2:$A$2500,"?*"&{t}&"*")>0,'
            f'COUNTIF(頻用薬!$A$2:$A$2500,{ns}&"*")+COUNTIF(頻用薬!$A$2:$A$2500,"?*"&{ns}&"*")=0),{t},{ns})')
     v = ws[f"AY{r}"].value
-    if v in (orig, v1):
+    if '"Na","ナトリウム"' in v:  # 第6回（12/20）でさらに直した形。そのままにする
+        pass
+    elif v in (orig, v1):
         ws[f"AY{r}"] = new
         n += 1
     else:
@@ -43,7 +45,7 @@ for r in range(13, 21):
     v = sj[f"C{r}"].value
     old9 = f'IF(AND(LEN({x})>=9,RIGHT({x},3)="JAU",ISERROR(FIND(" ",{x}))),SUBSTITUTE({x},"JAU"," JAU"),{x})'
     new = f'IF(AND(RIGHT({x},3)="JAU",ISERROR(FIND(" ",{x}))),SUBSTITUTE({x},"JAU"," JAU"),{x})'
-    if new in v:
+    if new in v or "TEXT(--" in v:  # 第6回（12/20）で数字の形にそろえる式に直した
         continue
     if old9 in v:
         v = v.replace(old9, x)

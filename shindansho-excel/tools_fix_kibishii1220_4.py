@@ -19,7 +19,7 @@ for r in range(24, 34):
     old = f"COUNTIF({rng},{a})>0"
     new = f'COUNTIF({rng},{a})+COUNTIF({rng},{z})+COUNTIF({rng},{z}&"（*")>0'
     v = ws[f"CD{r}"].value
-    if new in v:
+    if new in v or (new[:-2] in v and "JAU" in v):  # 第6回（12/20）で JAU の確かめを足した形もそのまま
         continue
     assert v.count(old) == 1, (r, v)
     ws[f"CD{r}"] = v.replace(old, new)
