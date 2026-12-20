@@ -10295,7 +10295,9 @@ function keyPointBlocks(ms, ai = {}) {
   const lab = ms.length === 1 ? "前月" : `前の${ms.length}か月`;
   out.push(LI(`受診者数：延べ${tot.toLocaleString()}名（${lab}${prep.length ? ` ${ptot.toLocaleString()}名、${pc(tot, ptot)}` : "のデータなし"}）。月報 ${rep.length.toLocaleString()}件${ms.length > 1 ? `（${ms.length}か月）` : ""}。`));
   const miss = missingPosts(m), ro = rosterFor(m);
-  if (miss) out.push(LI(`提出（${fmtMonth(m)}）：${reportsOf(m).length}公館が提出、未提出 ${miss.length}公館${miss.length ? `（${miss.slice(0, 8).map((y) => y.post).join("、")}${miss.length > 8 ? " ほか" : ""}）` : ""}。${ro ? `医務官配置表の${ro.length}公館のうち、医務官がいない（空席・退避中など）${ro.filter((r) => !r.staffed).length}公館は対象外。` : ""}`));
+  // 対象が1公館だけのときは「提出済み／未提出」の1文（配置表の公館数・対象外の数は1公館では意味がないので出さない）
+  if (miss && (ro ? ro.length : reportsOf(m).length + miss.length) === 1) out.push(LI(`提出（${fmtMonth(m)}）：${miss.length ? "未提出" : "提出済み"}。`));
+  else if (miss) out.push(LI(`提出（${fmtMonth(m)}）：${reportsOf(m).length}公館が提出、未提出 ${miss.length}公館${miss.length ? `（${miss.slice(0, 8).map((y) => y.post).join("、")}${miss.length > 8 ? " ほか" : ""}）` : ""}。${ro ? `医務官配置表の${ro.length}公館のうち、医務官がいない（空席・退避中など）${ro.filter((r) => !r.staffed).length}公館は対象外。` : ""}`));
   const ob = {};
   for (const mm of ms) for (const o of outbreaksOf(mm)) if (o.trend === "流行・増加") (ob[o.name] ||= new Set()).add(o.post);
   const obs = Object.entries(ob).sort((a, b) => b[1].size - a[1].size).slice(0, 3);
@@ -10484,7 +10486,7 @@ async function periodBlocks(m, span, sections, head) {
     // 報告のあった月：1年以内は月を並べ、それより長い期間は月数と最初・最後の月
     const obMonths = (set) => { const xs = [...set].sort(); return ms.length > 12 ? `${xs.length}か月・${fmtMonth(xs[0])}${xs.length > 1 ? "〜" + fmtMonth(xs[xs.length - 1]) : ""}` : xs.map(mlab).join("・"); };
     if (obs.length) ch.push(LI(`丙表で流行・増加が報告された感染症：${obs.map(([nm, o]) => `${nm}（${[...o.posts].slice(0, 4).join("・")}${o.posts.size > 4 ? `ほか${o.posts.size - 4}` : ""}／${obMonths(o.months)}）`).join("、")}。`));
-    if (evs.length || hgs.length) { const both = bothCount(evs, hgs); ch.push(LI(`緊急移送${evs.length}件、邦人援護${hgs.length}件の報告があった${both ? `（うち${both}件は、緊急移送と邦人援護の両方に当たる同じ出来事。出来事としては${evs.length + hgs.length - both}件）` : ""}。`)); }
+    if (evs.length || hgs.length) { const both = bothCount(evs, hgs); ch.push(LI(`${[["緊急移送", evs], ["邦人援護", hgs]].filter(([t, xs]) => xs.length || !(noCaseLine || "").includes(t)).map(([t, xs]) => `${t}${xs.length}件`).join("、")}の報告があった${both ? `（うち${both}件は、緊急移送と邦人援護の両方に当たる同じ出来事。出来事としては${evs.length + hgs.length - both}件）` : ""}。`)); }
     if (noCaseLine) ch.push(LI(noCaseLine));
     if (jk.length || tr.length) ch.push(LI(`巡回健診${jk.length}件、医務官の交代${tr.length}件があった。`));
   }
