@@ -18,7 +18,7 @@ Pages 版（`kokushi-app/index.html`）を [Capacitor](https://capacitorjs.com/)
 | `build-www.mjs` | Pages 版から、アプリに入れるファイル一式（`www/`）を作る |
 | `capacitor.config.json` | アプリの ID と名前 |
 | `ios/` | Xcode のプロジェクト（世界医療情報マップのものを元に、通知・位置情報を外し、ID・名前・アイコン・起動画面を変えた） |
-| `resources/icon.svg` | アイコンの元の絵（聴診器のチューブが音符になっている） |
+| `resources/icon.svg` | アイコンの元の絵（暗い紺の地に、青く光る聴診器。チューブが音符になり、左に音の波形。2026-12-20 に今の絵へ） |
 | `../../.github/workflows/kokushi-app-ios.yml` | GitHub の Mac で組み立てる手順 |
 
 アプリの中身を変えたいときは、`kokushi-app/src/app.html` を直して `python3 kokushi-app/build.py` で Pages 版を作り直す（アプリはそこから作られる）。
