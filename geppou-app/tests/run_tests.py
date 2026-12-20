@@ -3543,6 +3543,37 @@ def t_daily_fix_1219(browser, base):
     finally:
         app.close()
 
+@test("12-20 の日替わりチェックの指摘：アタマジラミ・ケジラミは感染症、1公館だけのレポートの要旨の提出の行と全体概況の緊急移送・邦人援護の行")
+def t_daily_fix_1220(browser, base):
+    want = {"アタマジラミ": "感染症", "頭じらみ": "感染症", "頭ジラミ": "感染症", "アタマジラミ症": "感染症", "ケジラミ": "感染症", "毛じらみ": "感染症", "体じらみ": "感染症",
+            "シラミ症": "感染症", "疥癬": "感染症", "発疹チフス（シラミ媒介）": "感染症"}
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+        eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        # 1公館（タイ）だけ：要旨の提出は1文、配置表の文は出さない
+        kp = app.js("async () => (await withRegions([], async () => keyPointBlocks(spanMonths('2026-08', 12)), ['タイ'])).map((e) => e.textContent).join('\\n')")
+        ok("提出（2026年8月）：提出済み。" in kp, f"1公館の提出の行: {kp[:400]}")
+        ok("医務官配置表の" not in kp and "未提出 0公館" not in kp, f"1公館の要旨に配置表の文: {kp[:400]}")
+        # 全公館では今までどおり
+        kpa = app.js("() => keyPointBlocks(spanMonths('2026-08', 12)).map((e) => e.textContent).join('\\n')")
+        ok(re.search(r"提出（2026年8月）：\d+公館が提出、未提出 \d+公館", kpa), f"全公館の提出の行: {kpa[:400]}")
+        # 全体概況：緊急移送の報告がなく章を省くときは「緊急移送0件」を書かない（同じことを2回書かない）
+        ov = app.js("async () => (await withRegions([], () => periodBlocks('2026-08', 12, new Set(['overview', 'evac', 'hogo']), { label: '', scope: '' }), ['タイ'])).map((e) => e.textContent).join('\\n')")
+        ok("邦人援護1件の報告があった" in ov and "緊急移送0件" not in ov, f"全体概況の緊急移送・邦人援護の行: {ov[-500:]}")
+        ok("緊急移送の報告はなかった（そのため緊急移送の章は省いた）" in ov, f"章を省いた行: {ov[-500:]}")
+        # 緊急移送の章を選ばないときは、0件も書く（省いた行がないので）
+        ov2 = app.js("async () => (await withRegions([], () => periodBlocks('2026-08', 12, new Set(['overview', 'hogo']), { label: '', scope: '' }), ['タイ'])).map((e) => e.textContent).join('\\n')")
+        ok("緊急移送0件、邦人援護1件の報告があった" in ov2, f"緊急移送の章なし: {ov2[-500:]}")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")
