@@ -1447,6 +1447,9 @@ def check_template():
         problems.append("薄い例（例：…）が入っていない入力欄：" + "、".join(blank_inputs[:8]))
     if any(not ws[f"{c}{r}"].alignment.wrap_text or ws[f"{c}{r}"].alignment.shrink_to_fit for r in range(24, 34) for c in "D"):
         problems.append("服用薬の表の用法（D24〜D33）が折り返しになっていない（長い用法が小さくなる。2026-12-17 利用者）")
+    nowrap = [c.coordinate for row in ws.iter_rows() for c in row if type(c).__name__ != "MergedCell" and not c.protection.locked and not c.alignment.wrap_text]
+    if nowrap:
+        problems.append(f"入力シートの入力欄に折り返しのない欄がある（Excel で入力中に枠が右どなりまで広がる。2026-12-21 利用者）：{nowrap[:5]}")
     centered = [c.coordinate for row in ws.iter_rows() for c in row if type(c).__name__ != "MergedCell" and not c.protection.locked and c.alignment.horizontal in ("center", "centerContinuous", "distributed")]
     if centered:
         problems.append("入力欄が中央揃えになっている（Mac版Excelで入力中に入力枠が横いっぱいに広がる。2026-12-18 利用者）：" + "、".join(centered[:8]))
