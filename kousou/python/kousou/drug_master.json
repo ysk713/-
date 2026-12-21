@@ -93,6 +93,9 @@
     {"names": ["ポラプレジンク", "プロマックD", "プロマック"], "unit": "mg", "strengths": [75], "max_daily": 150, "psych": false, "old_limit": 0, "indications": ["胃潰瘍"]},
     {"names": ["エペリゾン塩酸塩", "ミオナール"], "unit": "mg", "strengths": [50], "max_daily": 150, "psych": false, "old_limit": 0, "indications": ["頸肩腕症候群", "肩関節周囲炎", "腰痛", "痙性麻痺", "頸部脊椎症", "脳血管障害", "痙性脊髄麻痺", "脊髄血管障害", "術後後遺症", "外傷後遺症", "筋萎縮性側索硬化症", "脳性小児麻痺", "脊髄小脳変性症", "脊髄損傷"]},
     {"names": ["ビソプロロールフマル酸塩", "メインテート"], "unit": "mg", "strengths": [0.625, 2.5, 5], "max_daily": 5, "psych": false, "old_limit": 0, "indications": ["高血圧", "狭心症", "心室性期外収縮", "心不全", "頻脈性心房細動"]},
-    {"names": ["デスロラタジン", "デザレックス"], "unit": "mg", "strengths": [5], "max_daily": 5, "psych": false, "old_limit": 0, "indications": ["アレルギー性鼻炎", "蕁麻疹", "湿疹", "皮膚炎", "皮膚そう痒", "皮膚掻痒"]}
+    {"names": ["デスロラタジン", "デザレックス"], "unit": "mg", "strengths": [5], "max_daily": 5, "psych": false, "old_limit": 0, "indications": ["アレルギー性鼻炎", "蕁麻疹", "湿疹", "皮膚炎", "皮膚そう痒", "皮膚掻痒"]},
+    {"names": ["シベンゾリンコハク酸塩", "シベノール", "シベンゾリン"], "unit": "mg", "strengths": [50, 100], "max_daily": 450, "psych": false, "old_limit": 0, "indications": ["不整脈", "期外収縮", "頻拍", "心房細動", "心房粗動"]},
+    {"names": ["カルボシステイン", "ムコダイン"], "unit": "mg", "strengths": [250, 500], "max_daily": 1500, "psych": false, "old_limit": 0, "indications": ["上気道炎", "気管支炎", "気管支喘息", "気管支拡張症", "肺結核", "副鼻腔炎", "中耳炎"]},
+    {"names": ["エレトリプタン", "レルパックス"], "unit": "mg", "strengths": [20], "max_daily": 40, "psych": false, "old_limit": 0, "indications": ["片頭痛", "偏頭痛"]}
   ]
 }
