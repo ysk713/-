@@ -3574,6 +3574,26 @@ def t_daily_fix_1220(browser, base):
     finally:
         app.close()
 
+@test("12-21 の日替わりチェックの指摘：ダニ媒介脳炎・類鼻疽・ヨーズ・トラコーマ・鼠咬症は感染症、中皮腫は新生物、高地肺水腫は外傷・中毒、脊椎麻酔後頭痛は神経")
+def t_daily_fix_1221(browser, base):
+    want = {"ダニ媒介脳炎": "感染症", "ダニ脳炎": "感染症", "日本脳炎": "感染症", "脳炎": "神経", "メリオイドーシス": "感染症", "類鼻疽": "感染症",
+            "ヨーズ": "感染症", "フランベジア": "感染症", "トラコーマ": "感染症", "鼠咬症": "感染症",
+            "中皮腫": "新生物", "悪性中皮腫": "新生物", "石綿肺": "呼吸器",
+            "高山病性肺水腫": "外傷", "高地肺水腫": "外傷", "高山病": "外傷", "肺水腫": "呼吸器",
+            "腰椎麻酔後頭痛": "神経", "脊椎麻酔後頭痛": "神経", "硬膜穿刺後頭痛": "神経", "硬膜外麻酔": "Z"}
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+        eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")
