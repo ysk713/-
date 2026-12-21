@@ -134,7 +134,7 @@ def build(wb):
 
 
 if __name__ == "__main__":
-    wb = openpyxl.load_workbook(P)
+    wb = openpyxl.load_workbook(P, rich_text=True)
     build(wb)
     wb.save(P)
     print("印刷用シートを作り直しました")

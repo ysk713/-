@@ -3518,6 +3518,82 @@ def t_daily_fix_1218(browser, base):
     finally:
         app.close()
 
+@test("12-19 の日替わりチェックの指摘：低出生体重児・乳汁分泌不全は妊娠・出産、高BMI・過体重は内分泌・代謝、単身赴任は Z、レポートの内訳の見出しと主な病名に3けた区切り")
+def t_daily_fix_1219(browser, base):
+    want = {"低出生体重児": "妊娠", "未熟児": "妊娠", "早産児": "妊娠", "乳汁分泌不全": "妊娠", "母乳分泌不全": "妊娠", "乳腺炎": "腎尿路",
+            "高BMI": "内分泌", "BMI高値": "内分泌", "過体重": "内分泌", "肥満": "内分泌", "単身赴任": "Z", "家族と別居": "Z", "長時間労働": "Z"}
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+        eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        # レポートの「疾病分類の中の内訳」：見出しの件数と「主な病名」の数に区切り、病名と数のあいだにすき間
+        tx = app.js("(async () => { const ms = [...new Set(Object.values(state.reports).map((r) => r.month))].sort(); const bl = await statsBlocks(ms[ms.length - 1], 12, ['subcat']); const d = document.createElement('div'); bl.forEach((e) => e instanceof Node && d.append(e)); return [[...d.querySelectorAll('h3')].map((e) => e.textContent), [...d.querySelectorAll('td')].map((e) => e.textContent)]; })()")
+        heads, tds = tx
+        ok(heads and all(re.search(r"（[\d,]+件）$", h) for h in heads), f"内訳の見出し: {heads}")
+        ok(any(re.search(r"\d,\d{3}件）$", h) for h in heads) and not any(re.search(r"\d{4,}件）$", h) for h in heads), f"見出しの区切り: {heads}")
+        main = [t for t in tds if "、" in t or re.search(r"\D \d", t)]
+        ok(any(re.search(r" \d{1,3}(,\d{3})+", t) for t in main), f"主な病名の区切り: {main[:6]}")
+        ok(not any(re.search(r"[^\d, ]\d{4,}", t) for t in main), f"主な病名に区切りのない数: {main[:6]}")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
+@test("12-20 の日替わりチェックの指摘：アタマジラミ・ケジラミは感染症、1公館だけのレポートの要旨の提出の行と全体概況の緊急移送・邦人援護の行")
+def t_daily_fix_1220(browser, base):
+    want = {"アタマジラミ": "感染症", "頭じらみ": "感染症", "頭ジラミ": "感染症", "アタマジラミ症": "感染症", "ケジラミ": "感染症", "毛じらみ": "感染症", "体じらみ": "感染症",
+            "シラミ症": "感染症", "疥癬": "感染症", "発疹チフス（シラミ媒介）": "感染症"}
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+        eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        # 1公館（タイ）だけ：要旨の提出は1文、配置表の文は出さない
+        kp = app.js("async () => (await withRegions([], async () => keyPointBlocks(spanMonths('2026-08', 12)), ['タイ'])).map((e) => e.textContent).join('\\n')")
+        ok("提出（2026年8月）：提出済み。" in kp, f"1公館の提出の行: {kp[:400]}")
+        ok("医務官配置表の" not in kp and "未提出 0公館" not in kp, f"1公館の要旨に配置表の文: {kp[:400]}")
+        # 全公館では今までどおり
+        kpa = app.js("() => keyPointBlocks(spanMonths('2026-08', 12)).map((e) => e.textContent).join('\\n')")
+        ok(re.search(r"提出（2026年8月）：\d+公館が提出、未提出 \d+公館", kpa), f"全公館の提出の行: {kpa[:400]}")
+        # 全体概況：緊急移送の報告がなく章を省くときは「緊急移送0件」を書かない（同じことを2回書かない）
+        ov = app.js("async () => (await withRegions([], () => periodBlocks('2026-08', 12, new Set(['overview', 'evac', 'hogo']), { label: '', scope: '' }), ['タイ'])).map((e) => e.textContent).join('\\n')")
+        ok("邦人援護1件の報告があった" in ov and "緊急移送0件" not in ov, f"全体概況の緊急移送・邦人援護の行: {ov[-500:]}")
+        ok("緊急移送の報告はなかった（そのため緊急移送の章は省いた）" in ov, f"章を省いた行: {ov[-500:]}")
+        # 緊急移送の章を選ばないときは、0件も書く（省いた行がないので）
+        ov2 = app.js("async () => (await withRegions([], () => periodBlocks('2026-08', 12, new Set(['overview', 'hogo']), { label: '', scope: '' }), ['タイ'])).map((e) => e.textContent).join('\\n')")
+        ok("緊急移送0件、邦人援護1件の報告があった" in ov2, f"緊急移送の章なし: {ov2[-500:]}")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
+@test("12-21 の日替わりチェックの指摘：ダニ媒介脳炎・類鼻疽・ヨーズ・トラコーマ・鼠咬症は感染症、中皮腫は新生物、高地肺水腫は外傷・中毒、脊椎麻酔後頭痛は神経")
+def t_daily_fix_1221(browser, base):
+    want = {"ダニ媒介脳炎": "感染症", "ダニ脳炎": "感染症", "日本脳炎": "感染症", "脳炎": "神経", "メリオイドーシス": "感染症", "類鼻疽": "感染症",
+            "ヨーズ": "感染症", "フランベジア": "感染症", "トラコーマ": "感染症", "鼠咬症": "感染症",
+            "中皮腫": "新生物", "悪性中皮腫": "新生物", "石綿肺": "呼吸器",
+            "高山病性肺水腫": "外傷", "高地肺水腫": "外傷", "高山病": "外傷", "肺水腫": "呼吸器",
+            "腰椎麻酔後頭痛": "神経", "脊椎麻酔後頭痛": "神経", "硬膜穿刺後頭痛": "神経", "硬膜外麻酔": "Z"}
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+        eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")

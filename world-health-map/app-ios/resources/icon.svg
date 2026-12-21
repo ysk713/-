@@ -1,35 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <!-- 世界医療情報マップのアイコン: 地球儀（記事の多い国を暖色で）と医療の十字 -->
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0d7f9e"/><stop offset="1" stop-color="#0a4f66"/>
-    </linearGradient>
-    <radialGradient id="sea" cx="0.38" cy="0.32" r="0.8">
-      <stop offset="0" stop-color="#e3f1f7"/><stop offset="1" stop-color="#a9cfdf"/>
-    </radialGradient>
-    <clipPath id="globe"><circle cx="512" cy="540" r="330"/></clipPath>
-  </defs>
-  <rect width="1024" height="1024" fill="url(#bg)"/>
-  <circle cx="512" cy="540" r="352" fill="#ffffff" opacity="0.12"/>
-  <circle cx="512" cy="540" r="330" fill="url(#sea)"/>
-  <g clip-path="url(#globe)">
-    <!-- 大陸（簡略） -->
-    <path d="M250 330 C320 280 420 290 470 340 C500 370 470 420 420 430 C380 440 360 480 330 520 C300 560 240 540 220 490 C200 440 200 370 250 330 Z" fill="#f4a261"/>
-    <path d="M520 300 C600 270 720 290 780 350 C820 390 800 450 740 460 C690 470 650 440 610 450 C570 460 530 420 520 380 C512 350 505 320 520 300 Z" fill="#e76f51"/>
-    <path d="M560 500 C620 480 690 510 700 570 C710 640 660 720 610 760 C580 785 540 760 540 720 C540 680 520 640 520 600 C520 550 530 515 560 500 Z" fill="#e9c46a"/>
-    <path d="M330 600 C380 590 430 620 440 670 C450 720 420 790 380 820 C350 840 320 810 320 770 C320 730 300 700 300 660 C300 630 310 605 330 600 Z" fill="#f4a261"/>
-    <g fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="5">
-      <ellipse cx="512" cy="540" rx="330" ry="110"/>
-      <ellipse cx="512" cy="540" rx="120" ry="330"/>
-      <ellipse cx="512" cy="540" rx="240" ry="330"/>
-      <line x1="182" y1="540" x2="842" y2="540"/>
-    </g>
-  </g>
-  <circle cx="512" cy="540" r="330" fill="none" stroke="#ffffff" stroke-width="10" stroke-opacity="0.9"/>
-  <!-- 医療の十字 -->
-  <g transform="translate(704 250)">
-    <circle r="132" fill="#ffffff"/>
-    <circle r="132" fill="none" stroke="#0a4f66" stroke-opacity="0.15" stroke-width="6"/>
-    <path d="M-30 -86 H30 V-30 H86 V30 H30 V86 H-30 V30 H-86 V-30 H-30 Z" fill="#d62f3a"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14a08a"/><stop offset=".5" stop-color="#1874a6"/><stop offset="1" stop-color="#2147c9"/></linearGradient>
+<radialGradient id="glass" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#d9fff6" stop-opacity=".55"/><stop offset=".55" stop-color="#7fd6e0" stop-opacity=".28"/><stop offset="1" stop-color="#2a6fb8" stop-opacity=".35"/></radialGradient>
+<linearGradient id="land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bff3e0"/><stop offset="1" stop-color="#6cc9c9"/></linearGradient>
+<clipPath id="g"><circle cx="470" cy="560" r="270"/></clipPath>
+<filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0a2a5a" flood-opacity=".35"/></filter>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<g filter="url(#sh)">
+<circle cx="470" cy="560" r="270" fill="url(#glass)" stroke="#dffaf4" stroke-opacity=".7" stroke-width="10"/>
+<g clip-path="url(#g)">
+ <g fill="url(#land)" opacity=".92">
+  <path d="M250 400c40-40 110-50 150-30 30 15 20 50 50 60 35 12 40 55 10 75-30 20-70 5-85 40-15 35-5 80-35 95-30 15-60-20-70-60-10-40-55-50-60-95-5-35 15-60 40-85z"/>
+  <path d="M360 640c30-10 60 10 70 45s-5 75-25 105-40 40-50 20c-12-25 5-55-5-85-8-30-20-75 10-85z"/>
+  <path d="M520 360c40-25 110-30 160-5 40 20 70 50 60 85-10 30-50 25-70 50-20 25 0 60-25 80-30 25-80 0-95-35-12-30-50-25-55-60-5-40-5-90 25-115z"/>
+  <path d="M600 600c35-15 80 5 95 40s0 80-30 100c-30 20-70 5-80-30-10-30-20-95 15-110z"/>
+ </g>
+ <g fill="none" stroke="#e9fffb" stroke-opacity=".55" stroke-width="5">
+  <ellipse cx="470" cy="560" rx="110" ry="270"/><ellipse cx="470" cy="560" rx="210" ry="270"/><path d="M470 290V830"/>
+  <path d="M200 560H740"/><path d="M220 450Q470 410 720 450"/><path d="M220 670Q470 710 720 670"/>
+ </g>
+</g>
+<ellipse cx="380" cy="420" rx="90" ry="45" fill="#fff" opacity=".18" transform="rotate(-30 380 420)"/>
+</g>
+<g filter="url(#sh)">
+<path d="M712 470c-75-80-130-125-130-195a130 130 0 0 1 260 0c0 70-55 115-130 195z" fill="#fff"/>
+<rect x="682" y="200" width="60" height="150" rx="10" fill="#e5383b"/><rect x="637" y="245" width="150" height="60" rx="10" fill="#e5383b"/>
+</g>
 </svg>
