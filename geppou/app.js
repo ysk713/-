@@ -8208,10 +8208,11 @@ function pageSummary() {
       <span class="seg" title="行数を変えると、自動作成のサマリーをその場で作り直します（手で書き換えたものはそのまま）">${SUMMARY_SIZES.map((k) => `<button data-slines="${k}" class="${k === summaryLines() ? "on" : ""}">${k}行</button>`).join("")}</span>
       <label>地域 <select id="sreg"><option value="">すべて</option>${loadPrefs().homePost ? `<option value="@home">🏠 自分の公館（${esc(loadPrefs().homePost)}）</option>` : ""}${REGIONS.map((r) => `<option>${r}</option>`).join("")}</select></label>
       <button id="regenAll">全公館を自動作成し直す</button>
-      <button class="primary" id="saveAllSum" title="下に表示している公館のサマリー（書き換えたものも）を、まとめて保存します">💾 表示中のサマリーをすべて保存</button>
+      <button id="saveAllSum" disabled title="手で書き換えたサマリーを、まとめて保存します（書き換えると押せるようになります）">💾 書き換えたサマリーを保存<span id="sumDirty"></span></button>
       <button id="sumDocx" title="いま選んでいる地域の全公館のサマリーを、1つの Word 文書（.docx）にまとめて保存します（書き換えた内容も先に保存します）">📄 全公館のサマリーを Word で保存</button>
     </div>
-    <p class="muted">${summaryLabels().join("／")} の${summaryLines()}行を月報データから自動で作成します。自由に書き換えて保存できます。行数は公館カードにも反映されます（レポートの行数は、レポートのタブで選びます。はじめは5行）。</p>
+    <p class="muted">${summaryLabels().join("／")} の${summaryLines()}行を月報データから自動で作成します。自由に書き換えて保存できます。行数は公館カードにも反映されます。</p>
+    <p class="okbox" style="margin:4px 0 10px"><b>保存について：</b>自動作成の文と、AIの回答から取り込んだ文は、<b>そのまま保存されています</b>（押す必要はありません）。<b>手で書き換えたときだけ</b>「💾 書き換えたサマリーを保存」（または各公館の「保存」）を押してください。書き換えて保存していない公館には「未保存」と出ます。<br>保存したサマリーをレポートに入れるには、レポートのタブで目的「📝 公館別サマリーを配る」を選びます（期間は1か月）。</p>
     <details class="card aisum" id="aisum">
       <summary><b><span class="stepno">1</span> 公館ごとのサマリーを AI で書き直す</b> <span class="muted">― 先にこちら。各公館の文を整えてから概況を作ると、概況の精度が上がります</span></summary>
       <ol class="muted" style="margin:6px 0 10px">
@@ -8330,7 +8331,7 @@ function pageSummary() {
     const g = $("#sreg").value;
     $("#slist").innerHTML = reportsOf(m).filter((r) => inRegSel(r, g)).map((r) => `
       <div class="card sumcard" data-post="${esc(r.post)}">
-        <h4>${esc(r.post)} <span class="muted">${esc(r.region)}　医務官：${esc(r.officer || "―")}　受診者数：${n(r.total)}</span>${r.summaryAI ? ' <span class="badge">🤖 AI作成</span>' : ""}</h4>
+        <h4>${esc(r.post)} <span class="muted">${esc(r.region)}　医務官：${esc(r.officer || "―")}　受診者数：${n(r.total)}</span>${r.summaryAI ? ' <span class="badge">🤖 AI作成</span>' : ""}<span class="badge warn sumdirty" hidden>未保存</span></h4>
         <textarea rows="${summaryLines()}">${esc(r.summary || ruleSummary(m, r.post))}</textarea>
         <div class="row"><button class="primary" data-act="save">保存</button><button data-act="regen">自動作成し直す</button></div>
         ${lazyFullHtml(r)}
@@ -8399,26 +8400,35 @@ function pageSummary() {
       } catch (e) { console.error(e); toast("Word の作成に失敗しました: " + e.message); }
       finally { host.remove(); }
     };
+    // 書き換えて保存していない公館に「未保存」を出し、まとめて保存のボタンに件数を出す（書き換えがなければ押せない）
+    const savedText = (post) => { const r = getReport(m, post); return r ? r.summary || ruleSummary(m, post) : ""; };
+    const markDirty = () => {
+      let k = 0;
+      document.querySelectorAll(".sumcard").forEach((c) => { const d = $("textarea", c).value !== savedText(c.dataset.post); $(".sumdirty", c).hidden = !d; if (d) k++; });
+      $("#saveAllSum").disabled = !k; $("#saveAllSum").classList.toggle("primary", !!k);
+      $("#sumDirty").textContent = k ? `（${k}件）` : "";
+    };
+    $("#slist").oninput = markDirty;
+    markDirty();
     $("#saveAllSum").onclick = async () => {
-      const cards = [...document.querySelectorAll(".sumcard")];
-      if (!cards.length) { toast("保存するサマリーがありません"); return; }
-      let changed = 0;
-      for (const card of cards) if (putSummary(card.dataset.post, $("textarea", card))) changed++;
-      await saveState();
-      toast(`${cards.length}公館のサマリーを保存しました${changed ? `（書き換えたもの ${changed}件）` : ""}`);
+      const cards = [...document.querySelectorAll(".sumcard")].filter((c) => $("textarea", c).value !== savedText(c.dataset.post));
+      if (!cards.length) { toast("書き換えたサマリーはありません（自動作成・AIで取り込んだ文は保存済みです）"); return; }
+      for (const card of cards) putSummary(card.dataset.post, $("textarea", card));
+      await saveState(); markDirty();
+      toast(`書き換えた${cards.length}公館のサマリーを保存しました（${cards.slice(0, 5).map((c) => c.dataset.post).join("、")}${cards.length > 5 ? " ほか" : ""}）`);
     };
     document.querySelectorAll(".sumcard").forEach((card) => {
       const post = card.dataset.post, ta = $("textarea", card);
       $("[data-act=save]", card).onclick = async () => {
         putSummary(post, ta);
-        await saveState(); toast(`${post} を保存しました`);
+        await saveState(); markDirty(); toast(`${post} を保存しました`);
       };
       $("[data-act=regen]", card).onclick = async () => {
         const r = getReport(m, post), before = ta.value, t = ruleSummary(m, post);
         // 今の文（手で書いたもの・AIで作ったもの）が消えるときは確かめる
         if (before.trim() && before !== t && !await askConfirm(`${post} の今のサマリーは消えて、月報の内容から作り直した文に置き換わります（元には戻せません）。よろしいですか？`)) return;
         ta.value = r.summary = t; r.summaryAuto = true; r.summaryManual = false; delete r.summaryAI;
-        await saveState();
+        await saveState(); markDirty();
         // 押したことが分かるように、欄を光らせてお知らせする（作り直しても同じ文面のことがある）
         flash(ta);
         toast(before === t ? `${post}：自動作成し直しました（月報の内容から作ると、今の文面と同じでした）` : `${post}：月報の内容から自動作成し直しました`);

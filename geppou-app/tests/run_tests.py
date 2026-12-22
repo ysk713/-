@@ -2019,9 +2019,17 @@ def t_summary_save_all(app):
     cards.nth(0).locator("details.pcfull summary").click()
     app.page.wait_for_function("(p) => !!document.querySelector(`.sumcard[data-post='${p}'] .pcfull-body`)", arg=posts[0])
     keep = app.js("(ps) => ps.map(p => { const r = getReport(curMonth(), p); return [r.summary, r.summaryManual, r.summaryAuto]; })", posts)
+    # 書き換えがないうちは押せない（自動作成・AIで取り込んだ文は保存済み）。保存についての説明がある
+    ok(app.js("document.querySelector('#saveAllSum').disabled"), "書き換えがないのに保存ボタンが押せる")
+    ok(app.js("document.querySelectorAll('.sumcard .sumdirty:not([hidden])').length") == 0, "書き換えていないのに未保存が出る")
+    ok("手で書き換えたときだけ" in app.page.inner_text("#main") and "公館別サマリーを配る" in app.page.inner_text("#main"), "保存についての説明がない")
     for i in range(2):
         cards.nth(i).locator("textarea").fill(f"受診者数：まとめて保存テスト{i}")
+    ok(not app.js("document.querySelector('#saveAllSum').disabled") and "（2件）" in app.page.inner_text("#saveAllSum"), "書き換えた件数がボタンに出ない")
+    eq(app.js("[...document.querySelectorAll('.sumcard')].filter(c => !c.querySelector('.sumdirty').hidden).map(c => c.dataset.post)"), posts, "未保存の印")
     app.page.click("#saveAllSum")
+    app.page.wait_for_function("document.querySelector('#saveAllSum').disabled")
+    ok(app.js("document.querySelectorAll('.sumcard .sumdirty:not([hidden])').length") == 0, "保存しても未保存が消えない")
     app.page.wait_for_function("(ps) => ps.every((p, i) => (getReport(curMonth(), p).summary || '').includes('まとめて保存テスト' + i))", arg=posts)
     ok(all(app.js("(ps) => ps.map(p => getReport(curMonth(), p).summaryManual)", posts)), "書き換えたサマリーが手書きとして残らない")
     app.js("([ps, k]) => { ps.forEach((p, i) => { const r = getReport(curMonth(), p); [r.summary, r.summaryManual, r.summaryAuto] = k[i]; }); return saveState(); }", [posts, keep])
