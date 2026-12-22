@@ -103,7 +103,7 @@ def regression_cases():
             **drug(24, "アムロジピン錠\n", " 5mg", "分1 朝食後", 1, "錠", "錠剤", 30)},
          "expect": {"入力!Q24": "=（1）アムロジピン錠5mg　分1 朝食後　1回1錠（1日1錠）　30日分", "指示書!B13": "!\n", "指示書!C13": "=5mg", "診断書!C5": "=12345"}},
         {"title": "頻用薬にない薬の単位・剤形の空欄、日数「1ヶ月」は整合性チェック④で知らせる", "input": {**base,
-            **drug(24, "テストB錠", "100mg", "分2 朝夕食後", 1, "", "", "1ヶ月")},
+            **drug(24, "テストB液", "100mg", "分2 朝夕食後", 1, "", "", "1ヶ月")},
          "expect": {"入力!E39": "（1）単位（空欄）・剤形（空欄）・日数は日の数で（3か月なら90）", "入力!A43": "⚠"}},
         {"title": "発行日が今日より14日以上先ならチェック1で知らせる（提案23。②は OK のまま）", "input": {**BASE, "D3": "__DATE__2099-01-01",
             **drug(24, "アムロジピン錠", "5mg", "分1 朝食後", 1, "錠", "錠剤", 30)},
@@ -228,7 +228,7 @@ def regression_cases():
             "D11": "在ケニア日本国大使館", "D12": "ニューヨーク",
             **drug(24, "アムロジピン錠", "5mg", "分1 朝食後", 1, "錠", "錠剤", 30)},
          "expect": {"診断書!C7": "=1980年4月1日", "診断書!C8": "=在ケニア大使館", "指示書!D2": "=在ニューヨーク総領事館", "入力!E36": "=OK"}},
-        {"title": "抜けが多い行は④で「未入力の欄が多い」と短く示す", "input": {**base, "B24": "テスト薬1号錠", "B25": "テスト薬2号錠"},
+        {"title": "抜けが多い行は④で「未入力の欄が多い」と短く示す", "input": {**base, "B24": "テスト薬1号", "B25": "テスト薬2号"},
          "expect": {"入力!E39": "（1）未入力の欄が多い（6か所）　（2）未入力の欄が多い（6か所）"}},
         {"title": "職員コードの先頭の0（01234）をそのまま印刷", "input": {**base, "E8": "01234", "H8": "配偶者", "E9": "試験", "H9": "職員",
             **drug(24, "アムロジピン錠", "5mg", "分1 朝食後", 1, "錠", "錠剤", 30)},
@@ -774,6 +774,9 @@ def regression_cases():
             **drug(26, "ボルタレンサポ50mg", "50mg", "頓服（疼痛時）", 1, "個", "", 10),
             **drug(27, "テスト薬J", "5mg", "朝食後", 1, "本", "", 90)},
          "expect": {"入力!AE24": "塗り薬", "入力!AC24": "!剤形", "入力!AC25": "!剤形", "入力!AC26": "!剤形", "入力!AC27": "剤形"}},
+        {"title": "12/22 頻用薬に見つからない薬も、名前の「錠」「カプセル」「顆粒」「テープ」から単位と剤形が自動で入る（会社名を「」で続けたときも）。打ち直した単位はそのまま使う", "input": {**base,
+            "B24": "ブロチゾラムOD錠「サワイ」", "B25": "テストゾウカプセル", "B26": "テストゾウ顆粒", "B27": "テストゾウテープ", "B28": "テストゾウ錠", "F28": "個", "B29": "テストゾウ液"},
+         "expect": {"入力!F24": "=錠", "入力!G24": "=錠剤", "入力!F25": "=カプセル", "入力!G25": "=カプセル", "入力!F26": "=包", "入力!G26": "=顆粒", "入力!F27": "=枚", "入力!G27": "=", "入力!F28": "=個", "入力!F29": "="}},
         {"title": "夜3：一般名＋会社名の欄＋変更不可は【会社変更不可】、単位「T」「Cap」は錠・カプセル", "input": {**base,
             **drug(24, "アピキサバン錠5mg", "5mg", "朝夕食後", 1, "錠", "", 90), "DG24": "サワイ", "I24": "✓",
             **drug(25, "ソリフェナシン", "5mg", "朝食後", 1, "錠", "", 90),
@@ -1370,7 +1373,8 @@ def check_template():
     import re as _re
     ok_funcs = {"AND", "ASC", "CHAR", "CLEAN", "COUNT", "COUNTA", "COUNTIF", "COUNTIFS", "DATE", "DAY", "EDATE", "FALSE", "FIND", "IF", "IFERROR", "INDEX", "INT", "ISERROR", "ISNUMBER", "ISTEXT",
                 "LEFT", "LEN", "MATCH", "MAX", "MID", "MIN", "MOD", "MONTH", "N", "NA", "NOT", "OR", "RIGHT", "ROUND", "SEARCH", "SUBSTITUTE", "SUM", "SUMPRODUCT", "TEXT", "TODAY", "TRIM",
-                "UPPER", "VALUE", "VLOOKUP", "YEAR", "TRUE", "LOOKUP", "ROUNDUP", "OFFSET"}
+                "UPPER", "VALUE", "VLOOKUP", "YEAR", "TRUE", "LOOKUP", "ROUNDUP", "OFFSET",
+                "PHONETIC"}  # PHONETIC は Excel だけの関数（フリガナの自動入力。LibreOffice では IFERROR で空になる）
     bad = set()
     for sh in wb:
         for row in sh.iter_rows():
@@ -1441,8 +1445,10 @@ def check_template():
         problems.append("21行目の右の案内が長い、または折り返さない（Excel で切れる）")
     if "入力値" not in wb.sheetnames or wb["入力値"].sheet_state != "hidden":
         problems.append("例を空欄として扱う非表示シート「入力値」がない")
+    if any("PHONETIC(" + n + ")" not in str(ws[c].value) or "IFERROR" not in str(ws[c].value) for c, n in (("E6", "E5"), ("H6", "H5"))) or any((ws.row_dimensions[r].height or 0) < 30 for r in (5, 6, 9)):
+        problems.append("フリガナが氏名から自動で入らない、または氏名の行が低い（長い名前が切れる。2026-12-22 利用者）")
     blank_inputs = [c.coordinate for row in ws.iter_rows(min_row=1, max_row=21, max_col=16) for c in row
-                    if type(c).__name__ != "MergedCell" and str(c.fill.fgColor.rgb).upper().endswith("FFFF99") and not str(c.value or "").startswith("例：") and c.coordinate not in ("D3", "D7")]
+                    if type(c).__name__ != "MergedCell" and str(c.fill.fgColor.rgb).upper().endswith("FFFF99") and not str(c.value or "").startswith("例：") and not (c.coordinate in ("E6", "H6") and "例：" in str(c.value or "")) and c.coordinate not in ("D3", "D7")]
     if blank_inputs:
         problems.append("薄い例（例：…）が入っていない入力欄：" + "、".join(blank_inputs[:8]))
     if any(not ws[f"{c}{r}"].alignment.wrap_text or ws[f"{c}{r}"].alignment.shrink_to_fit for r in range(24, 34) for c in "D"):
@@ -1558,47 +1564,124 @@ def fill(case, path):
     wb.save(path)
 
 
-def soffice(args, cwd):
-    subprocess.run(["soffice", "--headless", "--calc", *args], cwd=cwd, check=True,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
+WORKERS = max(1, min(4, int(os.environ.get("EXCEL_TEST_WORKERS", os.cpu_count() or 1))))  # 同時に動かす LibreOffice の数
 
 
-def pdf_for_paper(calc_xlsx, paper, outdir):
-    """診断書・指示書だけを残し、用紙を指定して PDF にする。ページ数と PDF のパスを返す。"""
+def soffice(args, cwd, profile=None):
+    # profile：LibreOffice を同時にいくつか動かすとき、設定フォルダを分ける（同じフォルダだと2つ目が動かない）
+    env = [f"-env:UserInstallation=file://{profile}"] if profile else []
+    subprocess.run(["soffice", *env, "--headless", "--calc", *args], cwd=cwd, check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900)
+
+
+def soffice_many(batches, cwd, work):
+    """いくつかのまとまりを、LibreOffice を WORKERS 個まで同時に動かして変換する（結果は1つずつ動かしたときと同じ）。"""
+    from concurrent.futures import ThreadPoolExecutor
+    lanes = [batches[n::WORKERS] for n in range(WORKERS)]
+
+    def lane(n):
+        for args in lanes[n]:
+            soffice(args, cwd, profile=work / f"profile{n}")
+    with ThreadPoolExecutor(WORKERS) as ex:
+        list(ex.map(lane, range(WORKERS)))
+
+
+def papers_for(calc_xlsx, outdir):
+    """診断書・指示書だけを残し、用紙（A4・Letter）ごとのファイルを作る。ファイル名を返す。"""
     # 計算済みの値だけで開き（数式は使わない）、診断書・指示書以外のシートを消す（隠すだけでは PDF に出ることがある）
     wb = openpyxl.load_workbook(calc_xlsx, data_only=True, rich_text=True)
     for ws in list(wb.worksheets):
-        if ws.title in PRINT_SHEETS:
-            ws.page_setup.paperSize = PAPERS[paper]
-        else:
+        if ws.title not in PRINT_SHEETS:
             wb.remove(ws)
     wb.active = 0
-    name = Path(calc_xlsx).stem + f"_{paper}.xlsx"
-    p = Path(outdir) / name
-    wb.save(p)
-    return p
+    names = []
+    for paper in PAPERS:
+        for ws in wb.worksheets:
+            ws.page_setup.paperSize = PAPERS[paper]
+        name = Path(calc_xlsx).stem + f"_{paper}.xlsx"
+        wb.save(Path(outdir) / name)
+        names.append(name)
+    return names
+
+
+def _paper_job(job):
+    return papers_for(*job)
+
+
+def _fill_job(job):
+    fill(*job)
+
+
+def _eval_job(job):
+    return eval_case(*job)
+
+
+def eval_case(i, c, work, fname, png_dir):
+    """計算済みの1件を読み、期待した表示・エラーの有無・印刷のページ数を確かめる。"""
+    wb = openpyxl.load_workbook(work / "calc" / fname, data_only=True)
+    problems, shown = [], {}
+    for sheet in ["入力", *PRINT_SHEETS]:
+        for row in wb[sheet].iter_rows():
+            for cell in row:
+                # 入力した値そのもの（8桁の生年月日など）を openpyxl が日付として読めずエラー扱いにするのは除く
+                if sheet == "入力" and cell.coordinate in c["input"]:
+                    continue
+                if isinstance(cell.value, str) and ERR.match(cell.value):
+                    problems.append(f"{sheet}!{cell.coordinate} が {cell.value}")
+    for ref, want in (c.get("expect") or {}).items():
+        sheet, cell = ref.split("!")
+        got = wb[sheet][cell].value
+        got = "" if got is None else str(got)
+        shown[ref] = got
+        ok = (got == want[1:]) if want.startswith("=") else (want[1:] not in got) if want.startswith("!") else (want in got)
+        if not ok:
+            problems.append(f"{ref}：期待「{want}」／実際「{got}」")
+    pages = {}
+    for paper in PAPERS:
+        pdf = work / "pdf" / (Path(fname).stem + f"_{paper}.pdf")
+        info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True).stdout
+        n = int(re.search(r"Pages:\s+(\d+)", info).group(1))
+        pages[paper] = n
+        if n != PAGES_EXPECTED:
+            problems.append(f"{paper} で {n} ページ（診断書・指示書・印刷用で4ページのはず）")
+        if png_dir:
+            Path(png_dir).mkdir(parents=True, exist_ok=True)
+            subprocess.run(["pdftoppm", "-png", "-r", os.environ.get("PNG_DPI", "60"), str(pdf), str(Path(png_dir) / f"case{i:02d}_{paper}")], check=True)
+    summary = {"診断書": [str(wb["診断書"][r].value) for r in ("A15", "A16", "A26")]}
+    detail = []
+    for r in range(24, 34):
+        if wb["入力"][f"B{r}"].value and not str(wb["入力"][f"B{r}"].value).startswith("例："):
+            n = r - 23
+            ins = wb["指示書"]
+            detail.append(f"診断書：{wb['入力'][f'Q{23 + n}'].value}")
+            detail.append(f"指示書：{ins[f'A{12 + n}'].value}　{ins[f'B{12 + n}'].value or ''}｜{ins[f'C{12 + n}'].value or ''}｜{ins[f'D{12 + n}'].value or ''}｜{ins[f'F{12 + n}'].value or ''}")
+    detail.append(f"指示書の通信欄：{wb['指示書']['A23'].value or ''}")
+    detail.append(f"診断書の結び：{wb['診断書']['A26'].value}")
+    for r in range(36, 41):
+        v = str(wb["入力"][f"E{r}"].value)
+        if not v.startswith("OK"):
+            detail.append(f"整合性チェック{r - 35}：{v}")
+    return {"title": c["title"], "problems": problems, "pages": pages, "shown": shown, "detail": detail,
+                    "check": wb["入力"]["A43"].value, "診断書": summary["診断書"]}
 
 
 def run(cases, png_dir=None):
     work = Path(tempfile.mkdtemp(prefix="excel-test-"))
     try:
-        files = []
-        for i, c in enumerate(cases):
-            f = work / f"case{i:02d}.xlsx"
-            fill(c, f)
-            files.append(f.name)
+        from concurrent.futures import ProcessPoolExecutor
+        files = [f"case{i:02d}.xlsx" for i, _ in enumerate(cases)]
+        with ProcessPoolExecutor(WORKERS) as ex:
+            list(ex.map(_fill_job, [(c, work / f) for c, f in zip(cases, files)]))
         (work / "calc").mkdir()
-        for k in range(0, len(files), 40):  # まとめすぎると LibreOffice が時間切れになるので40件ずつ
-            soffice(["--convert-to", "xlsx:Calc MS Excel 2007 XML", "--outdir", "calc", *files[k:k + 40]], work)
+        # まとめすぎると LibreOffice が時間切れになるので20件ずつ
+        soffice_many([["--convert-to", "xlsx:Calc MS Excel 2007 XML", "--outdir", "calc", *files[k:k + 20]] for k in range(0, len(files), 20)], work, work)
         # 印刷のページ数（A4・Letter）
         (work / "paper").mkdir()
-        papers = []
-        for i, _ in enumerate(cases):
-            for paper in PAPERS:
-                papers.append(pdf_for_paper(work / "calc" / files[i], paper, work / "paper").name)
+        jobs = [(work / "calc" / files[i], work / "paper") for i, _ in enumerate(cases)]
+        with ProcessPoolExecutor(WORKERS) as ex:
+            papers = [n for names in ex.map(_paper_job, jobs) for n in names]
         (work / "pdf").mkdir()
-        for k in range(0, len(papers), 80):
-            soffice(["--convert-to", "pdf", "--outdir", "../pdf", *papers[k:k + 80]], work / "paper")
+        soffice_many([["--convert-to", "pdf", "--outdir", "../pdf", *papers[k:k + 40]] for k in range(0, len(papers), 40)], work / "paper", work)
         # LibreOffice がまとめて変換したとき、ときどき PDF ができないことがあるので、できなかったものだけ作り直す
         for _ in range(2):
             missing = [x for x in papers if not (work / "pdf" / (Path(x).stem + ".pdf")).exists()]
@@ -1606,53 +1689,8 @@ def run(cases, png_dir=None):
                 break
             soffice(["--convert-to", "pdf", "--outdir", "../pdf", *missing], work / "paper")
 
-        results = []
-        for i, c in enumerate(cases):
-            wb = openpyxl.load_workbook(work / "calc" / files[i], data_only=True)
-            problems, shown = [], {}
-            for sheet in ["入力", *PRINT_SHEETS]:
-                for row in wb[sheet].iter_rows():
-                    for cell in row:
-                        # 入力した値そのもの（8桁の生年月日など）を openpyxl が日付として読めずエラー扱いにするのは除く
-                        if sheet == "入力" and cell.coordinate in c["input"]:
-                            continue
-                        if isinstance(cell.value, str) and ERR.match(cell.value):
-                            problems.append(f"{sheet}!{cell.coordinate} が {cell.value}")
-            for ref, want in (c.get("expect") or {}).items():
-                sheet, cell = ref.split("!")
-                got = wb[sheet][cell].value
-                got = "" if got is None else str(got)
-                shown[ref] = got
-                ok = (got == want[1:]) if want.startswith("=") else (want[1:] not in got) if want.startswith("!") else (want in got)
-                if not ok:
-                    problems.append(f"{ref}：期待「{want}」／実際「{got}」")
-            pages = {}
-            for paper in PAPERS:
-                pdf = work / "pdf" / (Path(files[i]).stem + f"_{paper}.pdf")
-                info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True).stdout
-                n = int(re.search(r"Pages:\s+(\d+)", info).group(1))
-                pages[paper] = n
-                if n != PAGES_EXPECTED:
-                    problems.append(f"{paper} で {n} ページ（診断書・指示書・印刷用で4ページのはず）")
-                if png_dir:
-                    Path(png_dir).mkdir(parents=True, exist_ok=True)
-                    subprocess.run(["pdftoppm", "-png", "-r", os.environ.get("PNG_DPI", "60"), str(pdf), str(Path(png_dir) / f"case{i:02d}_{paper}")], check=True)
-            summary = {"診断書": [str(wb["診断書"][r].value) for r in ("A15", "A16", "A26")]}
-            detail = []
-            for r in range(24, 34):
-                if wb["入力"][f"B{r}"].value and not str(wb["入力"][f"B{r}"].value).startswith("例："):
-                    n = r - 23
-                    ins = wb["指示書"]
-                    detail.append(f"診断書：{wb['入力'][f'Q{23 + n}'].value}")
-                    detail.append(f"指示書：{ins[f'A{12 + n}'].value}　{ins[f'B{12 + n}'].value or ''}｜{ins[f'C{12 + n}'].value or ''}｜{ins[f'D{12 + n}'].value or ''}｜{ins[f'F{12 + n}'].value or ''}")
-            detail.append(f"指示書の通信欄：{wb['指示書']['A23'].value or ''}")
-            detail.append(f"診断書の結び：{wb['診断書']['A26'].value}")
-            for r in range(36, 41):
-                v = str(wb["入力"][f"E{r}"].value)
-                if not v.startswith("OK"):
-                    detail.append(f"整合性チェック{r - 35}：{v}")
-            results.append({"title": c["title"], "problems": problems, "pages": pages, "shown": shown, "detail": detail,
-                            "check": wb["入力"]["A43"].value, "診断書": summary["診断書"]})
+        with ProcessPoolExecutor(WORKERS) as ex:
+            results = list(ex.map(_eval_job, [(i, c, work, files[i], png_dir) for i, c in enumerate(cases)]))
         return results
     finally:
         shutil.rmtree(work, ignore_errors=True)
