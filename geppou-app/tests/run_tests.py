@@ -3677,7 +3677,7 @@ def t_report_tab_summary(browser, base):
         eq(app.js("chosenSecsForTest = [...document.querySelectorAll('[data-rsec]')].filter(c => c.checked).map(c => c.dataset.rsec)"), ["overview", "summary"], "選ばれる項目")
         ok(app.js("document.querySelector('[data-rsum].on').dataset.rsum") == "10", "行数がサマリーのタブと同じ10行にならない")
         ok(app.js("document.querySelector('[data-rspan=\"1\"]').classList.contains('on')"), "期間が直近1か月にならない")
-        ok("直近1か月" in app.page.inner_text("#rpurNote"), "期間を変えた知らせ")
+        ok("1か月にしました" in app.page.inner_text("#rpurNote"), "期間を変えた知らせ")
         ok(app.js("document.querySelector('#rsumNote').hidden"), "1か月なのに長い期間の知らせが出る")
         # 1か月のレポートに、書き換えた10行の文が載る
         txt = app.js(f"(async () => (await reportBlocks('{m}', new Set(['summary']), {{ label: '', scope: '', sumLines: 10 }})).map(e => e.textContent).join('\\n'))()")
@@ -3692,6 +3692,50 @@ def t_report_tab_summary(browser, base):
         ok(not app.js("document.querySelector('#rsumNote').hidden") and "10行サマリー" in app.page.inner_text("#rsumNote"), "長い期間の知らせが出ない")
         app.page.click("#rsumOne"); app.page.wait_for_timeout(200)
         ok(app.js("document.querySelector('[data-rspan=\"1\"]').classList.contains('on')") and app.js("document.querySelector('#rsumNote').hidden"), "ボタンで1か月に戻らない")
+        # 「レポートに入れるAIの回答」の欄にも、保存した公館別サマリーが月ごとに出る。前の月のものを選ぶと、その月だけの期間になる
+        prev = app.js(f"prevMonth('{m}')")
+        post2 = app.js(f"reportsOf('{prev}')[0].post")
+        app.js(f"(() => {{ const r = getReport('{prev}', '{post2}'); r.summaryManual = true; r.summaryAI = new Date().toISOString(); r.summary = summaryLabels(10).map((l, i) => `${{l}}：前月の文${{i + 1}}`).join('\\n'); }})()")
+        app.tab("dashboard"); app.tab("report"); app.page.wait_for_timeout(400)
+        ok(app.page.locator(f'[data-rsumm="{prev}"]').count() == 1 and app.page.locator(f'[data-rsumm="{m}"]').count() == 1, "AIの回答の欄に公館別サマリーが出ない")
+        ok("AIで作成 1公館" in app.page.inner_text(f'label:has([data-rsumm="{prev}"])'), "公館別サマリーの行の中身")
+        app.page.check(f'[data-rsumm="{prev}"]'); app.page.wait_for_timeout(300)
+        ok(app.js("document.querySelector('[data-rsec=\"summary\"]').checked"), "公館別サマリーの章に入らない")
+        ok(app.js("document.querySelector('[data-rspan=\"custom\"]').classList.contains('on')") and fmt_month_in(app.page.inner_text("#rspanLab"), app.js(f"fmtMonth('{prev}')")), "期間がその月にならない")
+        ok(app.js(f"document.querySelector('[data-rsumm=\"{prev}\"]').checked"), "選んだ公館別サマリーにチェックが残らない")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
+def fmt_month_in(text, mon):
+    return mon in text
+
+@test("サマリー：自動分類アプリの結果のExcelを取り込むと、公館ごとのラベルがカードに出て、レポートのAIの回答から選べる")
+def t_autoclass_import(browser, base):
+    import openpyxl, tempfile
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        m = app.js("curMonth()")
+        posts = app.js(f"reportsOf('{m}').slice(0, 3).map(r => r.post)")
+        wb = openpyxl.Workbook(); ws = wb.active; ws.title = "結果"
+        ws.append(["text_id", "原文テキスト", "ラベル付(AI)", "ラベルの出所", "label_id"])
+        ws.append([posts[0], "x", "邦人援護があった", "human", "L12"])
+        ws.append([posts[1], "x", "邦人援護があった", "human", "L12"])
+        ws.append([posts[2], "x", "{架空の新しいラベル}", "ai", "ai_01"])
+        ws.append(["医務班動向", "x", "邦人援護があった", "human", "L12"])
+        f = tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False); wb.save(f.name)
+        app.tab("summary"); app.page.wait_for_timeout(300)
+        app.page.set_input_files("#aisLabelFile", f.name)
+        app.page.wait_for_function("!!document.querySelector('#aisLabelRes table')")
+        res = app.js("document.querySelector('#aisLabelRes').textContent")
+        ok("3公館" in res and "ラベル 2種" in res and "AIが足したラベル" in res, f"取り込んだ結果の表: {res[:200]}")
+        h4 = app.js(f"document.querySelector(\".sumcard[data-post='{posts[0]}'] h4\")?.textContent || ''")
+        ok("邦人援護" in h4, f"カードにラベルが出ない: {h4}")
+        note = app.js(f"autoClassNote('{m}')")
+        ok(note and note["labels"][posts[2]] == ["架空の新しいラベル"] and "※" in note["text"], "保存した結果")
+        app.tab("report"); app.page.wait_for_timeout(300)
+        ok(f"{note['title']}" in app.page.inner_text("#raiPick"), "レポートのAIの回答に出ない")
         eq(app.errors, [], "画面のエラー")
     finally:
         app.close()
