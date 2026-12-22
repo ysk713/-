@@ -3614,6 +3614,25 @@ def t_daily_fix_1222(browser, base):
     finally:
         app.close()
 
+@test("婦人科・泌尿器・皮膚・胆道のがんは新生物（臓器の分類にしない）。がん検診・ワクチンは Z のまま")
+def t_daily_fix_1222b(browser, base):
+    want = {"子宮頸がん": "新生物", "子宮体がん": "新生物", "子宮がん": "新生物", "卵巣がん": "新生物", "卵巣腫瘍": "新生物", "前立腺がん": "新生物",
+            "膀胱癌": "新生物", "腎細胞がん": "新生物", "精巣腫瘍": "新生物", "皮膚がん": "新生物", "胆管がん": "新生物", "メラノーマ": "新生物",
+            "乳がん": "新生物", "胃がん": "新生物", "子宮頸がん検診": "Z", "前立腺がん検診": "Z", "子宮頸がんワクチン": "Z",
+            "卵巣嚢腫": "腎尿路", "子宮筋腫": "新生物", "子宮頸部異形成": "腎尿路", "膀胱炎": "腎尿路", "皮膚炎": "皮膚"}
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+        eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")
