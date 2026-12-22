@@ -1504,6 +1504,26 @@ def t_ais_split(browser, base):
         eq(data[0], ["組", "公館", "地域", "AIに渡す内容"], "公館データの見出し")
         eq(sorted(r[1] for r in data[1:]), sorted(posts), "公館データに全公館（1行1公館）")
         ok(all("受診者数" in (r[3] or "") for r in data[1:]), "各公館の内容")
+        # 「大量のテキストの自動分類」用：原文（text_id・text、1行1公館）とラベル定義（label_id・label）の2ファイル、コンテキスト情報
+        dls = []
+        app.page.on("download", dls.append)
+        app.page.click("#aisLabel")
+        for _ in range(100):
+            if len(dls) >= 2: break
+            app.page.wait_for_timeout(100)
+        eq(len(dls), 2, "自動分類アプリ用のファイルの数")
+        got = {}
+        for d in dls:
+            xp2 = os.path.join(tempfile.mkdtemp(prefix="geppou_lbl_"), d.suggested_filename); d.save_as(xp2)
+            got[d.suggested_filename] = [[c.value for c in r] for r in openpyxl.load_workbook(xp2).worksheets[0].iter_rows()]
+        src = next(v for k, v in got.items() if k.endswith("_原文.xlsx")); lab = next(v for k, v in got.items() if k.endswith("_ラベル定義.xlsx"))
+        eq(src[0], ["text_id", "text"], "原文データの見出し")
+        eq(sorted(r[0] for r in src[1:]), sorted(posts), "原文データに全公館（text_id は公館名、重なりなし）")
+        ok(all(r[1].startswith(f"【{r[0]}】") and "受診者数" in r[1] for r in src[1:]), "原文データの text")
+        eq(lab[0], ["label_id", "label"], "ラベル定義の見出し")
+        ok(len(lab) > 10 and len({r[0] for r in lab[1:]}) == len(lab) - 1 and all(r[1] for r in lab[1:]), "ラベル定義の中身（label_id が一意）")
+        ctx = app.page.input_value("#aisLabelCtx")
+        ok(app.js("!document.querySelector('#aisLabelBox').hidden") and "管理番号：AI-" in ctx and "text_id" in ctx, f"コンテキスト情報: {ctx[:120]}")
         # CSVで書き出す：はじめに依頼の行、続いて1行1公館
         with app.page.expect_download() as dl2:
             app.page.click("#aisCsv")
