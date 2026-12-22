@@ -8986,6 +8986,7 @@ const WATERMARK = "取扱注意";
 // 分析の目的 → それに要る章（secs）と統計（stats）。期間が短すぎるときは minSpan か月にする（時系列は1年以上）
 const REPORT_PURPOSES = [
   { k: "exec", t: "📋 幹部への定期報告（要点）", d: "全体概況・地図・受診者数・疾病分類・緊急移送・邦人援護・公館別5行サマリー", secs: ["aisum", "overview", "map", "visits", "diseases", "evac", "hogo", "summary"], stats: [], sumLines: 5 },
+  { k: "summary", t: "📝 公館別サマリーを配る", d: "サマリーのタブで作った公館別サマリー（手で直した文・AIで作った文はそのまま。行数もサマリーのタブと同じ）と全体概況。1か月分（期間は「直近1か月」にします）", secs: ["overview", "summary"], stats: [], sumLines: "tab", oneMonth: true },
   { k: "trend", t: "📈 時系列の傾向を知る", d: "月ごとの推移・増減の傾向・前年同月との比較・いつもより多い病名・感染症の推移（期間は1年以上にします）", secs: ["overview", "visits", "diseases", "stats"], stats: ["trend", "yoy", "excess", "infect", "heatdis", "change"], minSpan: 12 },
   { k: "infect", t: "🦠 感染症の流行を監視する", d: "世界地図・いつもより多い病名・主な感染症の推移・病名×月・前年同月", secs: ["overview", "map", "diseases", "stats"], stats: ["excess", "infect", "watch", "spread", "heatdis", "yoy"] },
   { k: "region", t: "🌏 地域を比べる", d: "地図・受診者数と疾病分類の地域別・ばらつき・構成比・疾病分類×地域", secs: ["map", "visits", "diseases", "stats"], stats: ["desc", "box", "share", "heatcat"] },
@@ -9034,7 +9035,7 @@ function pageReport() {
       ${(() => {
         // よく使う4つを上に大きく、残りは「ほかの目的」にまとめる（選んでいるものがあれば開いておく）
         const card = (x) => `<label class="purcard" title="${esc(x.d)}"><input type="checkbox" data-rpur="${x.k}"${(loadPrefs().reportPurposes || []).includes(x.k) ? " checked" : ""}><span class="pure">${x.t.split(" ")[0]}</span><span class="purt">${x.t.replace(/^\S+\s/, "")}</span></label>`;
-        const main4 = ["exec", "infect", "hogo", "quality"], rest = REPORT_PURPOSES.filter((x) => !main4.includes(x.k));
+        const main4 = ["exec", "summary", "infect", "hogo", "quality"], rest = REPORT_PURPOSES.filter((x) => !main4.includes(x.k));
         const openRest = rest.some((x) => (loadPrefs().reportPurposes || []).includes(x.k));
         return `<div class="purgrid rpurpose purmain">${main4.map((k) => card(REPORT_PURPOSES.find((x) => x.k === k))).join("")}</div>
           <details class="purmore"${openRest ? " open" : ""}><summary>ほかの目的（${rest.length}）― 時系列・地域の比較・疫学・産業保健・専門科・統計 など</summary><div class="purgrid rpurpose">${rest.map(card).join("")}</div></details>`;
@@ -9052,7 +9053,8 @@ function pageReport() {
       <div id="raiPick" class="secpick-sub"></div>
       <div class="secpick-sub"><label><input type="checkbox" id="rpriv"${loadPrefs().reportPrivMental === false ? "" : " checked"}> 🔒 <b>精神・行動、妊娠・出産の病名を公館別に載せない</b></label> <span class="muted">（件数の少ない公館では個人が特定されやすいため。公館別サマリーの「主な疾病」などから外し、地域別・全体の集計には含めます）</span></div>
       <div id="rsumPick" class="secpick-sub"><b>公館別サマリーの行数</b> <span class="seg">${SUMMARY_SIZES.map((k) => `<button data-rsum="${k}">${k}行</button>`).join("")}</span>
-        <span class="muted">（「特記なし」の行は載せません。手で書いたサマリー・AIで作ったサマリーはその文のまま）</span></div>
+        <span class="muted">（「特記なし」の行は載せません。手で書いたサマリー・AIで作ったサマリーはその文のまま）</span>
+        <p class="okbox" id="rsumNote" style="margin:6px 0 0" hidden></p></div>
       </details>
     </div>
     <div class="card step mkcard">
@@ -9109,7 +9111,7 @@ function pageReport() {
   };
   main.addEventListener("change", (e) => { if (e.target.matches && e.target.matches("[data-rsec], [data-rpur]")) setTimeout(mkNoneNote, 0); });
   main.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-rpur], #secAll, #secNone")) setTimeout(mkNoneNote, 0); });
-  const periodChanged = () => { recompute(); showOpts(); if ($("#raiPick")) { drawStatNotePick(); drawAiPick(); } };
+  const periodChanged = () => { recompute(); showOpts(); if ($("#raiPick")) { drawStatNotePick(); drawAiPick(); } if ($("#rsumNote")) sumNote(); };
   document.querySelectorAll("[data-rspan]").forEach((b) => (b.onclick = () => {
     if (b.dataset.rspan === "custom") mode = "custom";
     else { mode = "recent"; recentSpan = Number(b.dataset.rspan); savePref("reportSpan", recentSpan); }
@@ -9196,11 +9198,21 @@ function pageReport() {
     syncAi();
   };
   // 公館別サマリーの行数（はじめは5行。選んだ行数は覚える）
-  let sumLines = pdfSumLines(loadPrefs().reportSumLines);
+  let sumLines = pdfSumLines(loadPrefs().reportSumLines ?? summaryLines());
   const markSum = () => document.querySelectorAll("[data-rsum]").forEach((b) => b.classList.toggle("on", Number(b.dataset.rsum) === sumLines));
-  document.querySelectorAll("[data-rsum]").forEach((b) => (b.onclick = () => { sumLines = Number(b.dataset.rsum); savePref("reportSumLines", sumLines); markSum(); }));
+  document.querySelectorAll("[data-rsum]").forEach((b) => (b.onclick = () => { sumLines = Number(b.dataset.rsum); savePref("reportSumLines", sumLines); markSum(); sumNote(); }));
   markSum();
-  const showStatPick = () => { $("#rstatPick").hidden = !chosen().includes("stats"); $("#rsumPick").hidden = !chosen().includes("summary"); drawStatNotePick(); drawAiPick(); };
+  const showStatPick = () => { $("#rstatPick").hidden = !chosen().includes("stats"); $("#rsumPick").hidden = !chosen().includes("summary"); sumNote(); drawStatNotePick(); drawAiPick(); };
+  // 期間が1か月でないときは、サマリーのタブで作った文ではなく「期間のまとめ」が載ることを知らせる（1か月に切り替えるボタン付き）
+  function sumNote() {
+    const el = $("#rsumNote"); if (!el) return;
+    const one = span === 1, made = summaryLines(), fewer = one && sumLines < made && spanMonths(m, 1).some((mm) => reportsOf(mm).some((r) => r.summaryManual && r.summary));
+    el.hidden = (one && !fewer) || !chosen().includes("summary");
+    el.innerHTML = fewer ? `サマリーのタブで作った${made}行の文は、${sumLines}行にすると、入りきらない行が自動の文に置き換わります。作った文のまま載せるには <button class="linklike" id="rsumSame">${made}行にする</button>`
+      : one ? "" : `いまの期間（${esc(reportLabel(m, span))}）では、公館ごとの「期間のまとめ」（受診者数・主な疾病）を載せます。サマリーのタブで作った${summaryLines()}行サマリーを載せるには、期間を1か月にしてください。 <button class="linklike" id="rsumOne">期間を「直近1か月」にする</button>`;
+    const s2 = $("#rsumSame"); if (s2) s2.onclick = () => { sumLines = made; savePref("reportSumLines", sumLines); markSum(); sumNote(); };
+    const b = $("#rsumOne"); if (b) b.onclick = () => { mode = "recent"; recentSpan = 1; savePref("reportMode", mode); savePref("reportSpan", 1); periodChanged(); };
+  }
   document.querySelectorAll("[data-rstat]").forEach((c) => (c.onchange = () => savePref("reportStats2", statsChosen())));
   $("#rstatAll").onclick = () => { document.querySelectorAll("[data-rstat]").forEach((c) => (c.checked = true)); savePref("reportStats2", statsChosen()); };
   $("#rstatNone").onclick = () => { document.querySelectorAll("[data-rstat]").forEach((c) => (c.checked = false)); savePref("reportStats2", statsChosen()); };
@@ -9233,11 +9245,13 @@ function pageReport() {
     document.querySelectorAll("[data-rsec]").forEach((c) => (c.checked = secs.has(c.dataset.rsec)));
     document.querySelectorAll("[data-rstat]").forEach((c) => (c.checked = stats.has(c.dataset.rstat)));
     savePref("reportSecs", chosen()); savePref("reportStats2", statsChosen());
-    const sl = ps.map((x) => x.sumLines).find(Boolean);
+    const sl = ps.map((x) => (x.sumLines === "tab" ? summaryLines() : x.sumLines)).find(Boolean);
     if (sl && secs.has("summary")) { sumLines = sl; savePref("reportSumLines", sumLines); markSum(); }
     // 時系列の傾向は1年以上の期間で見る
     const need = Math.max(0, ...ps.map((x) => x.minSpan || 0));
     let note = `「${ps.map((x) => x.t.replace(/^\S+\s/, "")).join("」「")}」に合わせて、レポートの項目を${secs.size}個${stats.size && secs.has("stats") ? `、統計を${stats.size}個` : ""}選びました。`;
+    // 公館別サマリー（サマリーのタブで作った文）は1か月ごとなので、期間を「直近1か月」にする
+    if (ps.some((x) => x.oneMonth) && (mode !== "recent" || span !== 1)) { mode = "recent"; recentSpan = 1; savePref("reportMode", mode); savePref("reportSpan", 1); periodChanged(); note += `公館別サマリーは1か月ごとの文なので、期間を「直近1か月」（${fmtMonth(m)}）にしました。`; }
     if (need && mode === "recent" && span && span < need) { recentSpan = need; savePref("reportSpan", recentSpan); periodChanged(); note += `傾向を見るため、期間を「直近${need}か月」にしました。`; }
     $("#rpurNote").textContent = note;
     showStatPick();
