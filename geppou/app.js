@@ -8224,8 +8224,13 @@ function pageSummary() {
       <div class="row"><button id="aisMake">① AIに渡す文章を作る</button><span class="muted" id="aisLen"></span></div>
       <div id="aisParts" class="aisparts"></div>
       <label class="row"><input type="checkbox" id="aisOk"> <span id="aisOkL">内容を確認し、個人が特定される記載がないことを確かめた</span></label>
-      <div class="row"><button id="aisCsv" disabled title="上の窓の文章（直した内容も）を、CSV（はじめに依頼の行、続いて1行1公館の公館データ）にして保存します。AIに読ませやすい形です">📄 CSVで書き出す（AIに読ませる用）</button><button id="aisXlsx" disabled title="上の窓の文章（直した内容も）を、Excel（依頼文のシートと、1行1公館の公館データのシート）にして保存します">📊 Excelで書き出す</button>
+      <div class="row"><button id="aisCsv" disabled title="上の窓の文章（直した内容も）を、CSV（はじめに依頼の行、続いて1行1公館の公館データ）にして保存します。AIに読ませやすい形です">📄 CSVで書き出す（AIに読ませる用）</button><button id="aisXlsx" disabled title="上の窓の文章（直した内容も）を、Excel（依頼文のシートと、1行1公館の公館データのシート）にして保存します">📊 Excelで書き出す</button><button id="aisLabel" disabled title="「大量のテキストの自動分類」のアプリに合わせて、原文データ（text_id・text）とラベル定義（label_id・label）の2つのExcelを保存し、コンテキスト情報の文を下に出します">自動分類アプリ用（2ファイル）</button>
         <span class="muted">GaiXer／源内にファイルとして添付して読ませるとき用。個人情報の点検が済み、確認のチェックを入れると押せます。保存したファイルは医務官のみがアクセスできるフォルダに。</span></div>
+      <div id="aisLabelBox" hidden>
+        <p class="muted" style="margin:6px 0 4px">「大量のテキストの自動分類」の「アプリ実行」で、<b>原文データファイル</b>に「…_原文.xlsx」、<b>分類（ラベル）定義ファイル</b>に「…_ラベル定義.xlsx」を選び、<b>コンテキスト情報</b>に下の文を貼り付けて「実行」を押します。結果のExcelは、公館（text_id）ごとに付いたラベルで並べ替えて、概況を書くときの材料にします（AIの付けたラベルは必ず見直してください）。</p>
+        <textarea id="aisLabelCtx" rows="5" readonly></textarea>
+        <div class="row"><button id="aisLabelCopy">コンテキスト情報をコピー</button></div>
+      </div>
       <h4 style="margin:12px 0 4px">③ AIの回答を貼り付けて取り込む</h4>
       <textarea id="aisAnswer" rows="8" placeholder="【ケニア】&#10;受診者数：…&#10;主な疾病：…&#10;（分けて送ったときは、すべての窓の回答を続けて貼り付けて一度に読み取れます）"></textarea>
       <div class="row"><button id="aisParse">読み取る</button></div>
@@ -8445,7 +8450,7 @@ function pageSummary() {
     }
     $("#aisLen").textContent = total ? `計 ${total.toLocaleString()}文字` : "";
     const allOk = nParts() && [...Array(nParts()).keys()].every((i) => taOf(i).value.trim()) && !document.querySelector("#aisParts .ai-warn.pv") && $("#aisOk").checked;
-    $("#aisXlsx").disabled = $("#aisCsv").disabled = !allOk;
+    $("#aisXlsx").disabled = $("#aisCsv").disabled = $("#aisLabel").disabled = !allOk;
   };
   // Excelで書き出す：「依頼文」のシート（注意書き・管理番号・依頼）と「公館データ」のシート（1行1公館）
   // 窓の文章を、依頼の行と1行1公館のデータに分ける（Excel・CSV で共通）
@@ -8498,6 +8503,21 @@ function pageSummary() {
     XLSX.writeFile(wb, `サマリー_AI用_${m.replace("-", "")}_${id}.xlsx`);
     toast(`Excel（公館 ${rows.length}件・管理番号 ${id}）を書き出しました。GaiXer／源内に添付して「依頼文のシートのとおりにサマリーを作ってください」と送り、回答を下に貼り付けてください`);
   };
+  // 「大量のテキストの自動分類」（政府のAIアプリ）用：原文データ（text_id・text、1行1公館）とラベル定義（label_id・label）の2つのExcel。
+  // text_id は公館名（結果を公館で突き合わせられる）。ラベルは月報の概況でよく使う観点
+  $("#aisLabel").onclick = async () => {
+    await needLib("xlsx");
+    const { id, rows } = await aisTable("自動分類アプリ用");
+    const mm = m.replace("-", ""), seen = new Set();
+    const txt = rows.filter(([, post]) => !seen.has(post) && seen.add(post)).map(([, post, , body]) => [post, `【${post}】\n${body}`]);
+    const book = (aoa, sheet, cols) => { const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(aoa); ws["!cols"] = cols; XLSX.utils.book_append_sheet(wb, ws, sheet); return wb; };
+    XLSX.writeFile(book([["text_id", "text"], ...txt], "原文データ", [{ wch: 20 }, { wch: 120 }]), `サマリー_自動分類_${mm}_${id}_原文.xlsx`);
+    XLSX.writeFile(book([["label_id", "label"], ...AUTO_CLASS_LABELS.map((l, i) => [`L${String(i + 1).padStart(2, "0")}`, l])], "ラベル定義", [{ wch: 10 }, { wch: 90 }]), `サマリー_自動分類_${mm}_${id}_ラベル定義.xlsx`);
+    $("#aisLabelCtx").value = `在外公館の医務官が毎月提出する月報（${fmtMonth(m)}）を、公館ごとにまとめたデータです（管理番号：${id}）。1行が1公館で、text_id は公館名、text には受診者数（前月との比較）、主な疾病分類と病名、丙表に書かれた感染症の流行、緊急移送・邦人援護、医療事情の特記事項が入っています。個人が特定される記載は除いてあります。各公館の今月の状況として、最もよく当てはまるラベルを選んでください。数値や病名は text に書かれていることだけで判断し、書かれていないことは推測しないでください。`;
+    $("#aisLabelBox").hidden = false;
+    toast(`自動分類アプリ用のExcelを2つ（原文：公館 ${txt.length}件・ラベル ${AUTO_CLASS_LABELS.length}件、管理番号 ${id}）保存しました。下のコンテキスト情報も貼り付けてください`);
+  };
+  $("#aisLabelCopy").onclick = async () => { if (await copyText($("#aisLabelCtx").value)) toast("コンテキスト情報をコピーしました"); };
   const drawParts = (texts) => {
     const bs = aisBatches(), many = bs.length > 1;
     $("#aisParts").classList.toggle("many", many);
@@ -11602,6 +11622,27 @@ function privacyIssues(text) {
   for (const [re, label] of pats) { const mt = text.match(re); if (mt) out.push(`${label}：「${mt[0]}」`); }
   return out;
 }
+// 「大量のテキストの自動分類」に渡すラベル（公館の今月の状況。概況を書くときの観点）
+const AUTO_CLASS_LABELS = [
+  "感染症の流行・増加の報告がある（丙表で流行・増加とされた感染症がある）",
+  "これまでにない感染症・まれな感染症が新しく報告された",
+  "蚊が媒介する感染症（デング熱・マラリア・チクングニア熱など）の受診が目立つ",
+  "呼吸器の感染症（かぜ・インフルエンザ・新型コロナ）の受診が中心",
+  "消化器の感染症（胃腸炎・下痢症・食中毒・腸チフスなど）の受診が目立つ",
+  "熱中症・暑さによる体調不良の受診が目立つ",
+  "けが・事故（交通事故・転倒・咬傷など）の受診が目立つ",
+  "こころの不調（不眠・抑うつ・ストレス・不安）の相談がある",
+  "生活習慣病（高血圧・脂質異常症・糖尿病など）の管理の受診が中心",
+  "健康診断・予防接種・健康相談が中心",
+  "緊急移送（国外・本邦への医療搬送）があった",
+  "邦人援護（旅行者・在留邦人の病気・事故・事件への対応）があった",
+  "受診者数が前月より大きく増えた",
+  "受診者数が前月より大きく減った",
+  "治安の悪化・災害・停電・断水など、生活や医療を取り巻く状況に変化がある",
+  "現地の医療機関・医薬品の入手に問題がある",
+  "特に変わったことはない（例月どおり）",
+];
+
 async function copyText(t) {
   try { await navigator.clipboard.writeText(t); return true; } catch {
     const ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;left:-9999px"; document.body.appendChild(ta); ta.select();
