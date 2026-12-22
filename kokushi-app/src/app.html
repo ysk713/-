@@ -135,6 +135,16 @@ canvas#viz{width:100%;height:56px;display:block}
 .fsresume{display:flex;align-items:center;gap:10px;width:100%;border-radius:12px;padding:10px 14px;border-color:var(--accent);text-align:left}.fsresume b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fsresume .label{font-size:.8em;opacity:.75;white-space:nowrap}
 .ly.cur{background:var(--accent-soft)}
 .ly.cur .tx{font-weight:700}
+/* 完成曲の歌詞：いまの1行だけを大きく（予備試験と同じ形。2026-12-22） */
+.lyrics.fs-stage{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;max-height:none;overflow:visible;min-height:190px;margin:12px 0 6px;padding:28px 18px 30px;border:1px solid var(--line);border-radius:14px;background:var(--surface);cursor:pointer;-webkit-user-select:none;user-select:none}
+.fs-stage .fs-line{display:flex;flex-direction:column;align-items:center;gap:10px}
+.fs-stage .tx{font-family:var(--f-head,inherit);font-size:1.3rem;line-height:1.8;font-weight:700;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+.fs-stage .fs-from{margin:0;font-size:.75rem}
+.fs-stage .fs-idle{color:var(--muted);font-weight:600}
+.fs-stage .fs-pos{position:absolute;right:12px;bottom:8px;font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.fs-stage.pulse{animation:fsPulse .3s ease-out}
+@keyframes fsPulse{from{opacity:.35;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.fs-stage.pulse{animation:none}}
 .ly.chorus .sec{color:var(--accent)}
 /* 長い URL などが画面の右にはみ出さないよう折り返す */
 p,li,.note,.alert,.point,.stem,.panel,.err{overflow-wrap:anywhere;word-break:normal}
@@ -2210,11 +2220,16 @@ const fsIn=(s,sub)=>s.topics?s.topics.includes(sub):s.sub===sub;
 const fsSongs=()=>(FS.list||[]).filter(s=>fsIn(s,FS.sub));
 const fsCur=()=>FS.i>=0&&FS.list?FS.list[FS.i]:null;
 const fsLineAt=(s,t)=>{let k=-1;s.lines.forEach((l,i)=>{if(t>=l[0]-.05)k=i});return k};
-function fsHighlight(){const s=fsCur(),box=document.getElementById("fs-ly");if(!s)return;const k=fsLineAt(s,fsT());
-  const tt=document.getElementById("fs-time");if(tt)tt.textContent=fmtT(fsT())+" / "+fmtT(s.dur);
-  if(k===FS.line||!box)return;FS.line=k;box.querySelectorAll(".ly").forEach((e,i)=>e.classList.toggle("cur",i===k));
-  const e=box.children[k];if(e)box.scrollTop=Math.max(0,e.offsetTop-box.offsetTop-box.clientHeight/3)}
-function fsSyncBtn(){const b=document.getElementById("fs-play");if(b)b.textContent=FA.paused?"▶ 再生":"⏸ 一時停止";document.querySelectorAll("[data-fsong]").forEach(x=>x.classList.toggle("on",+x.dataset.fsong===FS.i&&!FA.paused))}
+// 歌詞は、いま歌っている1行だけを大きく出し、歌に合わせて自動で切り替える（2026-12-22 利用者「歌詞は勝手に表示される形式に。ラップで予備試験と同じ感じにして」）。
+// 歌い出す前は「♪ 前奏」など。過去問の番号（▸解く）はその行の上に。歌詞のところを押すと一時停止／再開
+function fsStageInner(s,k){if(k<0){const t=FA.paused?(fsT()>.5?"一時停止中":"▶ を押すと曲が始まります"):"♪ 前奏";return `<span class="fs-idle">${t}</span>`}
+  const l=s.lines[k];return `<div class="fs-line">${l[2]?`<button class="srcq fs-from" data-q="${esc(l[2])}" aria-label="この過去問を解く">第${esc(l[2].slice(0,3))}回 ${esc(l[2].slice(3,4))}-${esc(l[2].slice(4))} ▸解く</button>`:""}<span class="tx">${lyHTML(l[1])}</span></div><span class="fs-pos num">${k+1} / ${s.lines.length}</span>`}
+function fsStage(force){const s=fsCur(),box=document.getElementById("fs-ly");if(!s||!box)return;const k=fsLineAt(s,fsT());
+  if(!force&&k===FS.line)return;const moved=k!==FS.line;FS.line=k;box.innerHTML=fsStageInner(s,k);
+  if(moved&&k>=0){box.classList.remove("pulse");void box.offsetWidth;box.classList.add("pulse")}}
+function fsHighlight(){const s=fsCur();if(!s)return;
+  const tt=document.getElementById("fs-time");if(tt)tt.textContent=fmtT(fsT())+" / "+fmtT(s.dur);fsStage(false)}
+function fsSyncBtn(){if(FS.line<0)fsStage(true);const b=document.getElementById("fs-play");if(b)b.textContent=FA.paused?"▶ 再生":"⏸ 一時停止";document.querySelectorAll("[data-fsong]").forEach(x=>x.classList.toggle("on",+x.dataset.fsong===FS.i&&!FA.paused))}
 FA.addEventListener("timeupdate",fsHighlight);FA.addEventListener("timeupdate",fsTrack);FA.addEventListener("seeking",()=>{FS.lastT=null});FA.addEventListener("play",fsSyncBtn);FA.addEventListener("pause",fsSyncBtn);
 FA.addEventListener("ended",()=>{fsTrack();fsCount();fsResetTrack();if(fsRep&&FS.i>=0){FA.currentTime=fsIntroStart(fsCur());FS.heard=fsIntroStart(fsCur());FA.play().catch(()=>{});return}if(!fsAuto){fsSyncBtn();return}const l=FS.list||[],c=l[FS.i]||{},cs=c.topics?(c.topics.includes(FS.sub)?FS.sub:c.topics[0]):c.sub,n=l.findIndex((s,i)=>i>FS.i&&fsIn(s,cs));if(n>=0)fsPlay(n);else fsSyncBtn()});  // 流れていた曲と同じ分野の次の曲へ（2026-12-13 曲の途中で別の分野を選んでも、流れている曲の分野で続ける）
 // ロック画面・コントロールセンターに曲名と ⏮ ⏯ ⏭ を出す（2026-12-19。裏で再生中も操作できる）
@@ -2266,10 +2281,10 @@ function fsHTML(){
   // 2026-12-19 2つの画面に分けた：①一覧（分野・曲・聞いた数）②曲の画面（再生・歌詞）。曲を押すと②、‹ か右スワイプで①へ（再生は止める）
   if(FS.scr==="cal")return ltCalHTML();
   if(FS.scr==="play"&&s)return `<section class="panel" id="fs-panel" aria-label="曲"><div class="row" style="justify-content:flex-start;flex-wrap:nowrap"><button class="btn ghost" id="fs-home" aria-label="曲の一覧に戻る" style="flex:none;font-size:1.4em;line-height:1;padding:4px 14px">‹</button><h2 style="flex:1;min-width:0;margin:0">${s.topics?"画像問題（"+esc(s.topics.join("・"))+"）":esc(s.sub)} ${s.take}曲目<small class="note" style="font-weight:normal">（${esc(s.genre)}）</small> <span id="fs-cur">${fsCurNote()}</span></h2></div>
+<div class="lyrics fs-stage ${SG.blank?"blank":""}" id="fs-ly" aria-live="polite">${fsStageInner(s,FS.line)}</div>
 <div class="transport"><button class="btn ghost" id="fs-prev" aria-label="前の曲">⏮ 前の曲</button><button class="btn ghost" id="fs-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="fs-b3" aria-label="3秒戻る">⏪ 3秒</button><button class="btn ghost" id="fs-play">${FA.paused?"▶ 再生":"⏸ 一時停止"}</button><button class="btn ghost" id="fs-f3" aria-label="3秒進む">3秒 ⏩</button><button class="btn ghost" id="fs-fwd" aria-label="10秒進む">10秒 ⏩</button><button class="btn ghost" id="fs-next" aria-label="次の曲">次の曲 ⏭</button><span class="num" id="fs-time">${fmtT(fsT())} / ${fmtT(s.dur)}</span></div>
     <div class="toggles speed" role="group" aria-label="曲の速さ"><span class="label">速さ</span>${FSPD.map(r=>`<button class="opt" data-fsrate="${r}" aria-pressed="${r===fsRate}">${r}倍</button>`).join("")}</div>
     <div class="toggles"><button class="opt" id="fs-rep" aria-pressed="${fsRep}">🔁 繰り返し</button><button class="opt" id="fs-auto" aria-pressed="${fsAuto}">自動で次の曲へ</button><button class="opt" id="fs-intro" aria-pressed="${fsIntroOn}">⏩ 前奏とばし</button><button class="opt" id="fs-blank" aria-pressed="${!!SG.blank}">穴埋め</button></div>
-    <div class="lyrics ${SG.blank?"blank":""}" id="fs-ly">${s.lines.map((l,i)=>`<div class="ly${i===FS.line?" cur":""}" data-fsat="${l[0]}"><span class="tx">${lyHTML(l[1])}${l[2]&&(i===0||s.lines[i-1][2]!==l[2])?`<button class="srcq" data-q="${esc(l[2])}" aria-label="この過去問を解く">第${esc(l[2].slice(0,3))}回 ${esc(l[2].slice(3,4))}-${esc(l[2].slice(4))} ▸解く</button>`:""}</span></div>`).join("")}</div>
     <p class="note">歌詞は過去問から自動で作り、曲は AI（ACE-Step）で作っています。歌い方が歌詞とずれるところがあります。<button class="srcgo" data-gosrc>出典・参考文献</button></p>
   </section>`;
   return `<section class="panel" id="fs-panel" aria-label="完成曲">${fsResumeHTML()}<div class="row"><h2>完成曲を聞く</h2><span class="note" id="fs-total">${fsTotalHTML()}</span></div>
@@ -2284,7 +2299,6 @@ function bindFS(){const q=s=>document.querySelectorAll(s),on0=(id,f)=>{const e=d
   q("[data-fsong]").forEach(b=>b.onclick=()=>{const i=+b.dataset.fsong;FS.listY=window.scrollY;FS.scr="play";if(i!==FS.i||FA.paused)fsPlay(i,i!==FS.i||FS.fresh?fposAt(FS.list[i])??undefined:undefined);render();const p=document.getElementById("fs-panel");if(p)p.scrollIntoView({block:"start"})});
   on0("fs-home",fsHome);on0("lt-btn",ltOpen);on0("fs-resume",fsResumeGo);
   const lmv=n=>{const nw=new Date();let y=LCAL.y,m=LCAL.m+n;if(m<0){m=11;y--}if(m>11){m=0;y++}if(y>nw.getFullYear()||(y===nw.getFullYear()&&m>nw.getMonth()))return;LCAL.y=y;LCAL.m=m;render()};on0("lt-prev",()=>lmv(-1));on0("lt-next",()=>lmv(1));
-  q("[data-fsat]").forEach(b=>b.onclick=e=>{if(e.target.closest("button,mark"))return;fsPlay(FS.i,Math.max(0,+b.dataset.fsat-.3))});
   const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
   const seek=d=>{if(FS.i<0)return;fsSeekTo(Math.max(0,Math.min((FA.duration||(fsCur()||{}).dur||1e9)-.1,fsT()+d)));fsHighlight()};
   on("fs-play",()=>FA.paused?fsPlay(FS.i):FA.pause());on("fs-back",()=>seek(-10));on("fs-fwd",()=>seek(10));on("fs-next",fsNext);on("fs-intro",()=>{fsIntroOn=!fsIntroOn;try{localStorage.setItem("kokushi-intro",fsIntroOn?"1":"0")}catch(e){}const b=document.getElementById("fs-intro");if(b)b.setAttribute("aria-pressed",String(fsIntroOn));const c=fsCur();if(fsIntroOn&&c&&!FA.paused&&fsT()<fsIntroStart(c)-.3)fsSeekTo(fsIntroStart(c))});on("fs-prev",fsPrev);
@@ -2293,7 +2307,8 @@ function bindFS(){const q=s=>document.querySelectorAll(s),on0=(id,f)=>{const e=d
   const syncRA=()=>{const r=document.getElementById("fs-rep"),a=document.getElementById("fs-auto");if(r)r.setAttribute("aria-pressed",String(fsRep));if(a)a.setAttribute("aria-pressed",String(fsAuto));fsSaveRA()};
   on("fs-rep",()=>{fsRep=!fsRep;if(fsRep)fsAuto=false;syncRA()});on("fs-auto",()=>{fsAuto=!fsAuto;if(fsAuto)fsRep=false;syncRA()});
   q("[data-fsrate]").forEach(b=>b.onclick=()=>{fsRate=+b.dataset.fsrate;try{localStorage.setItem("kokushi-rate",String(fsRate))}catch(e){}fsApplyRate();q("[data-fsrate]").forEach(x=>x.setAttribute("aria-pressed",String(+x.dataset.fsrate===fsRate)))});
-  const box=document.getElementById("fs-ly");if(box){FS.line=-1;fsHighlight()}resSave()}
+  const box=document.getElementById("fs-ly");if(box){FS.line=-2;fsHighlight();
+    box.onclick=e=>{const qb=e.target.closest("[data-q]");if(qb){e.stopPropagation();openPastQ(qb.dataset.q);return}const m=e.target.closest(".blank mark.kw");if(m){m.classList.toggle("shown");return}if(e.target.closest("button,a"))return;if(FS.i<0)return;FA.paused?fsPlay(FS.i):FA.pause()}}resSave()}
 
 function songHTML(){
   const s=SG.song,subjItems=Object.fromEntries(SUBJECTS.map(x=>[x,x]));
