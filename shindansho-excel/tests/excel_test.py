@@ -961,14 +961,18 @@ def regression_cases():
             **drug(27, "ロスバスタチン錠", "2.5mg", "夕食後", 1, "錠", "", " ")},
          "expect": {"入力!P24": "=90錠", "入力!AC24": "=", "入力!P25": "=540錠", "入力!AC25": "=",
                     "入力!AC26": "!頓用の分", "入力!AC27": "日数"}},
-        {"title": "12/18 印刷は2行まで：用法は全角26字くらいまで、薬品名は25字くらいまで（変更不可の行は12字）を超えると④で知らせる。カタカナの濁音を2字に数えない", "input": {**base,
+        {"title": "12/22 提案32：変更不可の行の薬品名は14字ぶんまで「3行になる」と知らせない、15字ぶんは知らせる", "input": {**base,
+            **drug(24, "ブロチゾラムOD錠「サワイ」", "0.25mg", "就寝前", 1, "錠", "錠剤", 30), "I24": "✓",
+            **drug(25, "フェキソフェナジン錠「サワイ」", "60mg", "朝夕食後", 1, "錠", "錠剤", 90), "I25": "✓"},
+         "expect": {"入力!AC24": "!3行になる", "入力!AC25": "薬品名が長く、印刷で3行になる（2行までに。全角14字くらいまで"}},
+        {"title": "12/18 印刷は2行まで：用法は全角26字くらいまで、薬品名は25字くらいまで（変更不可の行は14字）を超えると④で知らせる。カタカナの濁音を2字に数えない", "input": {**base,
             **drug(24, "テストA錠", "5mg", "1日3回 毎食後（食事をとらないときは飲まないでください）", 1, "錠", "", 90),
             **drug(25, "テストB錠", "5mg", "1日1回 朝食後（血圧が100未満のときは飲まない）", 1, "錠", "", 90),
             **drug(26, "レボノルゲストレル・エチニルエストラジオール錠", "配合", "1日1回 朝食後", 1, "錠", "", 90),
             **drug(27, "アムロジピンベシル酸塩口腔内崩壊錠", "5mg", "1日1回 朝食後", 1, "錠", "", 90), "I27": "✓",
             **drug(28, "ノルバスク錠", "5mg", "朝食後", 1, "錠", "", 90), "I28": "✓"},
          "expect": {"入力!AC24": "用法が長く、印刷で3行になる（2行までに。全角26字くらいまで", "入力!AC25": "!用法が長く",
-                    "入力!AC26": "!薬品名が長く", "入力!AC27": "薬品名が長く、印刷で3行になる（2行までに。全角12字くらいまで", "入力!AC28": "!薬品名が長く",
+                    "入力!AC26": "!薬品名が長く", "入力!AC27": "薬品名が長く、印刷で3行になる（2行までに。全角14字くらいまで", "入力!AC28": "!薬品名が長く",
                     "指示書!D13": "=1日3回 毎食後（食事をとらないときは飲まないでください）"}},
         {"title": "提案25（12/18）：病名を全角の空白で区切って並べても1つずつの病名として扱う", "input": {**base,
             "D18": "変形性膝関節症　腰部脊柱管狭窄症", "F18": "高血圧症　"},
@@ -1604,8 +1608,43 @@ def papers_for(calc_xlsx, outdir):
     return names
 
 
+def slim(path, keep):
+    """計算し終えたファイルから、確かめに使わないシート（薬の大きな一覧など）の中身を抜いて、読み込みを速くする。
+    計算は全シートで済んでいて、ここから先は計算済みの値だけを読むので、結果は変わらない。"""
+    import zipfile
+    from xml.etree import ElementTree as ET
+    tmp = Path(str(path) + ".slim")
+    with zipfile.ZipFile(path) as zin:
+        rid = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+        rels = {r.get("Id"): r.get("Target") for r in ET.fromstring(zin.read("xl/_rels/workbook.xml.rels"))}
+        drop = {"xl/" + rels[e.get(rid)] for e in ET.fromstring(zin.read("xl/workbook.xml")).iter() if e.tag.endswith("}sheet") and e.get("name") not in keep}
+        # 残すシートが使っている文字の番号。使っていない文字は、番号をずらさず空にする（1件12秒 → 1秒ほど）
+        used = set()
+        for x in zin.namelist():
+            if x.startswith("xl/worksheets/sheet") and x not in drop:
+                raw = zin.read(x)
+                found = re.findall(rb'<c [^>]*t="s"[^>]*>(?:<f[^>]*/>|<f.*?</f>)?<v>(\d+)</v>', raw, re.S)
+                if len(found) != len(re.findall(rb'<c [^>]*t="s"', raw)):  # 1つでも読み落とすと「空」と見間違えるので止める
+                    raise RuntimeError(f"{path} の {x}：文字の番号を読み落とした")
+                used |= {int(n) for n in found}
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as zout:
+            for item in zin.infolist():
+                data = zin.read(item.filename)
+                if item.filename in drop:
+                    a, b = data.find(b"<sheetData>"), data.rfind(b"</sheetData>")
+                    if a >= 0 and b > a:
+                        data = data[:a] + b"<sheetData/>" + data[b + len(b"</sheetData>"):]
+                elif item.filename == "xl/sharedStrings.xml":
+                    seq = iter(range(10 ** 9))
+                    data = re.sub(rb"<si>.*?</si>|<si/>", lambda m: m.group(0) if next(seq) in used else b"<si><t></t></si>", data, flags=re.S)
+                zout.writestr(item.filename, data)
+    tmp.replace(path)
+
+
 def _paper_job(job):
-    return papers_for(*job)
+    calc_xlsx, outdir, keep = job
+    slim(calc_xlsx, keep)
+    return papers_for(calc_xlsx, outdir)
 
 
 def _fill_job(job):
@@ -1677,7 +1716,7 @@ def run(cases, png_dir=None):
         soffice_many([["--convert-to", "xlsx:Calc MS Excel 2007 XML", "--outdir", "calc", *files[k:k + 20]] for k in range(0, len(files), 20)], work, work)
         # 印刷のページ数（A4・Letter）
         (work / "paper").mkdir()
-        jobs = [(work / "calc" / files[i], work / "paper") for i, _ in enumerate(cases)]
+        jobs = [(work / "calc" / files[i], work / "paper", {"入力", *PRINT_SHEETS, *(ref.split("!")[0] for ref in (c.get("expect") or {}))}) for i, c in enumerate(cases)]
         with ProcessPoolExecutor(WORKERS) as ex:
             papers = [n for names in ex.map(_paper_job, jobs) for n in names]
         (work / "pdf").mkdir()
