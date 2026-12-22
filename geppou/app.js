@@ -8225,8 +8225,9 @@ function pageSummary() {
       <div class="row"><button id="aisMake">① AIに渡す文章を作る</button><span class="muted" id="aisLen"></span></div>
       <div id="aisParts" class="aisparts"></div>
       <label class="row"><input type="checkbox" id="aisOk"> <span id="aisOkL">内容を確認し、個人が特定される記載がないことを確かめた</span></label>
-      <div class="row"><button id="aisCsv" disabled title="上の窓の文章（直した内容も）を、CSV（はじめに依頼の行、続いて1行1公館の公館データ）にして保存します。AIに読ませやすい形です">📄 CSVで書き出す（AIに読ませる用）</button><button id="aisXlsx" disabled title="上の窓の文章（直した内容も）を、Excel（依頼文のシートと、1行1公館の公館データのシート）にして保存します">📊 Excelで書き出す</button><button id="aisLabel" disabled title="「大量のテキストの自動分類」のアプリに合わせて、原文データ（text_id・text）とラベル定義（label_id・label）の2つのExcelを保存し、コンテキスト情報の文を下に出します">自動分類アプリ用（2ファイル）</button>
+      <div class="row"><button id="aisCsv" disabled title="上の窓の文章（直した内容も）を、CSV（はじめに依頼の行、続いて1行1公館の公館データ）にして保存します。AIに読ませやすい形です">📄 CSVで書き出す（AIに読ませる用）</button><button id="aisXlsx" disabled title="上の窓の文章（直した内容も）を、Excel（依頼文のシートと、1行1公館の公館データのシート）にして保存します">📊 Excelで書き出す</button><button id="aisLabel" disabled title="「大量のテキストの自動分類」のアプリに合わせて、原文データ（text_id・text）とラベル定義（label_id・label）の2つのExcelを保存し、コンテキスト情報の文を下に出します">自動分類アプリ用（2ファイル）</button><button id="aisLabelIn" title="「大量のテキストの自動分類」のアプリでできた結果のExcel（text_id とラベルの列があるもの）を取り込みます。公館ごとのラベルをサマリーのカードに出し、レポートの「AIの回答」から選べるように保存します">📥 自動分類の結果を取り込む</button><input type="file" id="aisLabelFile" accept=".xlsx,.xls,.csv" hidden>
         <span class="muted">GaiXer／源内にファイルとして添付して読ませるとき用。個人情報の点検が済み、確認のチェックを入れると押せます。保存したファイルは医務官のみがアクセスできるフォルダに。</span></div>
+      <div id="aisLabelRes"></div>
       <div id="aisLabelBox" hidden>
         <p class="muted" style="margin:6px 0 4px">「大量のテキストの自動分類」の「アプリ実行」で、<b>原文データファイル</b>に「…_原文.xlsx」、<b>分類（ラベル）定義ファイル</b>に「…_ラベル定義.xlsx」を選び、<b>コンテキスト情報</b>に下の文を貼り付けて「実行」を押します。結果のExcelは、公館（text_id）ごとに付いたラベルで並べ替えて、概況を書くときの材料にします（AIの付けたラベルは必ず見直してください）。</p>
         <textarea id="aisLabelCtx" rows="5" readonly></textarea>
@@ -8331,7 +8332,7 @@ function pageSummary() {
     const g = $("#sreg").value;
     $("#slist").innerHTML = reportsOf(m).filter((r) => inRegSel(r, g)).map((r) => `
       <div class="card sumcard" data-post="${esc(r.post)}">
-        <h4>${esc(r.post)} <span class="muted">${esc(r.region)}　医務官：${esc(r.officer || "―")}　受診者数：${n(r.total)}</span>${r.summaryAI ? ' <span class="badge">🤖 AI作成</span>' : ""}<span class="badge warn sumdirty" hidden>未保存</span></h4>
+        <h4>${esc(r.post)} <span class="muted">${esc(r.region)}　医務官：${esc(r.officer || "―")}　受診者数：${n(r.total)}</span>${r.summaryAI ? ' <span class="badge">🤖 AI作成</span>' : ""}<span class="badge warn sumdirty" hidden>未保存</span>${((autoClassNote(m) || {}).labels || {})[r.post] ? ` ${autoClassNote(m).labels[r.post].map((l) => `<span class="badge" title="${esc(l)}">🏷 ${esc(shortLabel(l))}</span>`).join(" ")}` : ""}</h4>
         <textarea rows="${summaryLines()}">${esc(r.summary || ruleSummary(m, r.post))}</textarea>
         <div class="row"><button class="primary" data-act="save">保存</button><button data-act="regen">自動作成し直す</button></div>
         ${lazyFullHtml(r)}
@@ -8528,6 +8529,38 @@ function pageSummary() {
     toast(`自動分類アプリ用のExcelを2つ（原文：公館 ${txt.length}件・ラベル ${AUTO_CLASS_LABELS.length}件、管理番号 ${id}）保存しました。下のコンテキスト情報も貼り付けてください`);
   };
   $("#aisLabelCopy").onclick = async () => { if (await copyText($("#aisLabelCtx").value)) toast("コンテキスト情報をコピーしました"); };
+  // 自動分類アプリの結果（text_id＝公館名・ラベル）を取り込む。その月の「自動分類の結果」としてAIの回答に保存する（同じ月の前の結果は置き換える）
+  const drawAutoClass = () => {
+    const nt = autoClassNote(m), el = $("#aisLabelRes");
+    if (!nt) { el.innerHTML = ""; return; }
+    const g = autoClassGroups(nt.labels, nt.aiLabels);
+    el.innerHTML = `<div class="okbox" style="margin:8px 0"><b>🏷 取り込んだ自動分類の結果（${esc(fmtMonth(m))}・${Object.keys(nt.labels).length}公館・ラベル ${g.length}種・${esc(new Date(nt.at).toLocaleDateString("ja-JP"))}）</b>
+      <span class="muted">公館ごとのラベルは下のサマリーのカードに出ます。レポートには、レポートのタブ③「レポートに入れるAIの回答」で「${esc(nt.title)}」を選ぶと入ります。</span>
+      <div class="scrolltbl" style="max-height:260px;margin-top:6px"><table><thead><tr><th>ラベル</th><th>公館数</th><th>公館</th></tr></thead><tbody>${g.map(([l, ps, ai]) => `<tr><td>${esc(l)}${ai ? ' <span class="muted">（AIが足したラベル）</span>' : ""}</td><td class="num">${ps.length}</td><td>${esc(ps.join("、"))}</td></tr>`).join("")}</tbody></table></div>
+      <div class="row" style="margin:6px 0 0"><button id="aisLabelDel">この結果を消す</button></div></div>`;
+    $("#aisLabelDel").onclick = async () => {
+      if (!await askConfirm(`${fmtMonth(m)}の自動分類の結果を消します（レポートの「AIの回答」からも消えます）。よろしいですか？`)) return;
+      state.aiNotes = (state.aiNotes || []).filter((x) => x !== nt); await saveState(); draw(); drawAutoClass(); toast("自動分類の結果を消しました");
+    };
+  };
+  $("#aisLabelIn").onclick = () => $("#aisLabelFile").click();
+  $("#aisLabelFile").onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    try {
+      await needLib("xlsx");
+      const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: "array" });
+      const sheets = wb.SheetNames.map((n) => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: "" }));
+      const got = parseAutoClass(sheets, reportsOf(m).map((r) => r.post));
+      if (!got.n) { toast("text_id とラベルの列が見つからないか、この月の公館と合う行がありません（自動分類アプリの結果のExcelを選んでください）"); return; }
+      const old = autoClassNote(m);
+      if (old && !await askConfirm(`${fmtMonth(m)}の自動分類の結果は、もう取り込んであります。新しい結果に置き換えますか？`)) return;
+      state.aiNotes = (state.aiNotes || []).filter((x) => x !== old);
+      (state.aiNotes ||= []).unshift({ id: `N${Date.now().toString(36)}`, at: new Date().toISOString(), month: m, periodLabel: fmtMonth(m), title: `${fmtMonth(m)}の自動分類（公館ごとのラベル）`, scope: "全世界", kind: "autoclass", labels: got.labels, aiLabels: got.aiLabels, text: autoClassText(got.labels, got.aiLabels) });
+      await saveState(); draw(); drawAutoClass();
+      toast(`自動分類の結果を取り込みました（${got.n}公館・ラベル ${autoClassGroups(got.labels).length}種）${got.skip.length ? `。この月の公館と合わなかった行：${got.skip.slice(0, 5).join("、")}${got.skip.length > 5 ? " ほか" : ""}` : ""}`);
+    } catch (err) { toast("自動分類の結果を読めませんでした: " + err.message); }
+  };
+  drawAutoClass();
   const drawParts = (texts) => {
     const bs = aisBatches(), many = bs.length > 1;
     $("#aisParts").classList.toggle("many", many);
@@ -9122,6 +9155,14 @@ function pageReport() {
   main.addEventListener("change", (e) => { if (e.target.matches && e.target.matches("[data-rsec], [data-rpur]")) setTimeout(mkNoneNote, 0); });
   main.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-rpur], #secAll, #secNone")) setTimeout(mkNoneNote, 0); });
   const periodChanged = () => { recompute(); showOpts(); if ($("#raiPick")) { drawStatNotePick(); drawAiPick(); } if ($("#rsumNote")) sumNote(); };
+  // サマリーのタブで保存した公館別サマリー（手で書いた・AIで作った）のある月（新しい順）と、その月の公館数
+  const sumMonths = () => { const c = {}; for (const r of Object.values(state.reports)) if (r.summaryManual && r.summary) (c[r.month] ||= { n: 0, ai: 0 }), c[r.month].n++, r.summaryAI && c[r.month].ai++; return Object.entries(c).sort((a, b) => b[0].localeCompare(a[0])); };
+  // 期間を1か月（mo）にする：最新の月なら「直近1か月」、それより前なら「期間を指定」でその月だけ
+  const setOneMonth = (mo) => {
+    if (mo === latest) { mode = "recent"; recentSpan = 1; savePref("reportSpan", 1); }
+    else { mode = "custom"; range = { from: mo, to: mo }; savePref("reportRange", range); for (const id of ["#rfrom", "#rto"]) { const el = $(id); if (el) { el.value = fmtMonth(mo); el.dataset.ym = mo; } } }
+    savePref("reportMode", mode); periodChanged();
+  };
   document.querySelectorAll("[data-rspan]").forEach((b) => (b.onclick = () => {
     if (b.dataset.rspan === "custom") mode = "custom";
     else { mode = "recent"; recentSpan = Number(b.dataset.rspan); savePref("reportSpan", recentSpan); }
@@ -9189,9 +9230,12 @@ function pageReport() {
   // AIの回答は、AI分析の章を選んでいなくても常に選べる（回答を選ぶと AI分析の章にもチェックが入る）
   const drawAiPick = () => {
     const box = $("#raiPick");
+    // サマリーのタブで保存した公館別サマリーも、ここに並べる（選ぶと「公館別サマリー」の章に、その月・サマリーのタブの行数で入る）
+    const sm = sumMonths(), sumOn = chosen().includes("summary") && span === 1;
+    const sumRows = sm.map(([mo, c]) => `<label><input type="checkbox" data-rsumm="${mo}"${sumOn && m === mo ? " checked" : ""}> <span class="badge">公館別サマリー</span> ${esc(fmtMonth(mo))}「公館別${summaryLines()}行サマリー（${c.ai ? `AIで作成 ${c.ai}公館` : ""}${c.ai && c.n > c.ai ? "・" : ""}${c.n > c.ai ? `手で書いたもの ${c.n - c.ai}公館` : ""}）」<span class="muted">（サマリーのタブで保存）</span></label>`).join("");
     const ms = spanMonths(m, span), on = chosen().includes("ai"), was = new Set(aiChosen());
     const pick = (x) => (was.size || !on ? was.has(x.id) : ms.includes(x.month));
-    box.innerHTML = notesAll.length ? `<b>🤖 レポートに入れるAIの回答</b><span class="muted">（新しい順・保存した${notesAll.length}件。選んだ回答が「AI分析の結果」の章として入ります）</span><div class="secpick ai-notepick">${notesAll.map((x) => `<label><input type="checkbox" data-rai="${esc(x.id)}"${pick(x) ? " checked" : ""}>
+    box.innerHTML = notesAll.length || sumRows ? `<b>🤖 レポートに入れるAIの回答</b><span class="muted">（新しい順・保存した${notesAll.length}件。選んだ回答が「AI分析の結果」の章として入ります。公館別サマリーは「公館別サマリー」の章に、期間をその月にして入ります）</span><div class="secpick ai-notepick">${sumRows}${notesAll.map((x) => `<label><input type="checkbox" data-rai="${esc(x.id)}"${pick(x) ? " checked" : ""}>
         ${x.kind === "overview" ? '<span class="badge">概況（最初の章）</span> ' : ""}${esc(x.periodLabel || fmtMonth(x.month))}「${esc(x.title)}」<span class="muted">（${esc(x.scope || "")}・${esc(new Date(x.at).toLocaleDateString("ja-JP"))}）</span></label>`).join("")}</div>`
       : '<b>🤖 レポートに入れるAIの回答</b> <span class="muted keep">保存したAIの回答はまだありません（AI分析タブの「③ AIの回答を保存する」で保存すると、ここで選べます）</span>';
     // 「AI分析の結果」の章のチェックは出さず、AIの回答（概況以外）を1つでも選んだら章に入れる
@@ -9200,6 +9244,12 @@ function pageReport() {
       const want = [...box.querySelectorAll("[data-rai]")].some((c) => c.checked && (notesAll.find((x) => x.id === c.dataset.rai) || {}).kind !== "overview");
       if (sec.checked !== want) { sec.checked = want; savePref("reportSecs", chosen()); }
     };
+    box.querySelectorAll("[data-rsumm]").forEach((c) => (c.onchange = () => {
+      const sec = document.querySelector('[data-rsec="summary"]');
+      if (c.checked) { sec.checked = true; sumLines = summaryLines(); savePref("reportSumLines", sumLines); markSum(); savePref("reportSecs", chosen()); setOneMonth(c.dataset.rsumm); toast(`公館別サマリー（${fmtMonth(c.dataset.rsumm)}・${sumLines}行）を入れます。期間を${fmtMonth(c.dataset.rsumm)}にしました`); }
+      else { sec.checked = false; savePref("reportSecs", chosen()); }
+      showStatPick();
+    }));
     box.querySelectorAll("[data-rai]").forEach((c) => (c.onchange = () => {
       const nt = notesAll.find((x) => x.id === c.dataset.rai), sec = document.querySelector('[data-rsec="aisum"]');
       if (nt && nt.kind === "overview" && c.checked && sec && !sec.checked) { sec.checked = true; savePref("reportSecs", chosen()); }
@@ -9261,7 +9311,7 @@ function pageReport() {
     const need = Math.max(0, ...ps.map((x) => x.minSpan || 0));
     let note = `「${ps.map((x) => x.t.replace(/^\S+\s/, "")).join("」「")}」に合わせて、レポートの項目を${secs.size}個${stats.size && secs.has("stats") ? `、統計を${stats.size}個` : ""}選びました。`;
     // 公館別サマリー（サマリーのタブで作った文）は1か月ごとなので、期間を「直近1か月」にする
-    if (ps.some((x) => x.oneMonth) && (mode !== "recent" || span !== 1)) { mode = "recent"; recentSpan = 1; savePref("reportMode", mode); savePref("reportSpan", 1); periodChanged(); note += `公館別サマリーは1か月ごとの文なので、期間を「直近1か月」（${fmtMonth(m)}）にしました。`; }
+    if (ps.some((x) => x.oneMonth)) { const mo = (sumMonths()[0] || [latest])[0]; if (span !== 1 || m !== mo) setOneMonth(mo); note += `公館別サマリーは1か月ごとの文なので、期間を${fmtMonth(mo)}の1か月にしました${sumMonths().length ? "（サマリーのタブで保存したサマリーのある、いちばん新しい月）" : ""}。`; }
     if (need && mode === "recent" && span && span < need) { recentSpan = need; savePref("reportSpan", recentSpan); periodChanged(); note += `傾向を見るため、期間を「直近${need}か月」にしました。`; }
     $("#rpurNote").textContent = note;
     showStatPick();
@@ -11666,6 +11716,49 @@ const AUTO_CLASS_LABELS = [
   "現地の医療機関・医薬品の入手に問題がある",
   "特に変わったことはない（例月どおり）",
 ];
+
+// ---- 自動分類アプリ（大量のテキストの自動分類）の結果
+const autoClassNote = (m) => (state.aiNotes || []).find((x) => x.kind === "autoclass" && x.month === m);
+const shortLabel = (l) => { const t = String(l).replace(/[（(][^）)]*[）)]/g, "").replace(/(への対応)?があった$|の報告$/, "").trim(); return t.length > 16 ? t.slice(0, 15) + "…" : t || String(l).slice(0, 15); };
+// シート（行の配列）の中から text_id とラベルの列を探して、公館ごとのラベルにする。公館名は【】や空白を除いて、この月の公館と突き合わせる
+function parseAutoClass(sheets, posts) {
+  const norm = (x) => String(x).replace(/[【】\s　]/g, "");
+  const byNorm = new Map(posts.map((p) => [norm(p), p]));
+  const labels = {}, aiLabels = [], skip = [];
+  for (const rows of sheets) {
+    const hi = rows.findIndex((r) => r.some((c) => /^text_?id$/i.test(String(c).trim())));
+    if (hi < 0) continue;
+    const h = rows[hi].map((c) => String(c).trim());
+    const ti = h.findIndex((c) => /^text_?id$/i.test(c));
+    const li = [h.findIndex((c) => /^label$/i.test(c)), h.findIndex((c) => /ラベル付/.test(c)), h.findIndex((c) => /ラベル|分類/.test(c) && !/出所|定義|id/i.test(c))].find((i) => i >= 0);
+    const si = h.findIndex((c) => /出所|source/i.test(c));
+    if (li === undefined) continue;
+    for (const r of rows.slice(hi + 1)) {
+      const id = String(r[ti] || "").trim(), lab = String(r[li] || "").trim();
+      if (!id || !lab) continue;
+      const post = byNorm.get(norm(id));
+      if (!post) { if (!skip.includes(id)) skip.push(id); continue; }
+      for (const l of lab.split(/\s*[;；\n]\s*/).map((x) => x.replace(/^[{｛]\s*|\s*[}｝]$/g, "").trim()).filter(Boolean)) {
+        const a = (labels[post] ||= []); if (!a.includes(l)) a.push(l);
+        if (si >= 0 && /^ai$/i.test(String(r[si]).trim()) && !aiLabels.includes(l)) aiLabels.push(l);
+      }
+    }
+  }
+  return { labels, aiLabels, skip, n: Object.keys(labels).length };
+}
+// ラベルごとの公館（公館数の多い順）：[ラベル, [公館], AIが足したラベルか]
+function autoClassGroups(labels, aiLabels = []) {
+  const g = new Map();
+  for (const [p, ls] of Object.entries(labels || {})) for (const l of ls) (g.get(l) || g.set(l, []).get(l)).push(p);
+  return [...g].map(([l, ps]) => [l, ps, aiLabels.includes(l)]).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "ja"));
+}
+// レポートの「AI分析の結果」に入れる文（表）
+const autoClassText = (labels, aiLabels) => [
+  "自動分類アプリ（大量のテキストの自動分類）で、公館ごとの月報の内容をラベルに分けた結果です（※はAIが足したラベル）。",
+  "",
+  "| ラベル | 公館数 | 公館 |", "|---|---|---|",
+  ...autoClassGroups(labels, aiLabels).map(([l, ps, ai]) => `| ${l.replace(/\|/g, "／")}${ai ? "※" : ""} | ${ps.length} | ${ps.join("、")} |`),
+].join("\n");
 
 async function copyText(t) {
   try { await navigator.clipboard.writeText(t); return true; } catch {
