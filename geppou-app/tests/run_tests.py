@@ -2146,7 +2146,7 @@ def t_daily_1110_1111(browser, base):
         eq(app.js("document.querySelector('#treg').value"), "@home", "推移のはじめは自分の公館")
         # PDF：よく使う4つ＋ほかの目的
         app.tab("report")
-        eq(app.js("[...document.querySelectorAll('.purmain [data-rpur]')].map(x => x.dataset.rpur)"), ["exec", "infect", "hogo", "quality"], "よく使う目的")
+        eq(app.js("[...document.querySelectorAll('.purmain [data-rpur]')].map(x => x.dataset.rpur)"), ["exec", "summary", "infect", "hogo", "quality"], "よく使う目的")
         ok(app.page.locator(".purmore [data-rpur]").count() >= 8, "ほかの目的")
         # 異動：新しい月から
         app.tab("transfer")
@@ -3649,6 +3649,41 @@ def t_daily_fix_1222b(browser, base):
         app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
         got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
         eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
+@test("レポート：目的「公館別サマリーを配る」で、サマリーのタブで作った行数・文の公館別サマリーが載る（期間は直近1か月にする。長い期間ではそのことを知らせる）")
+def t_report_tab_summary(browser, base):
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        # サマリーのタブで10行を選び、1公館のサマリーを手で書き換えたことにする
+        app.js("savePref('summaryLines', 10); savePref('reportSumLines', undefined); savePref('reportPurposes', []); savePref('reportSpan', 12); savePref('reportMode', 'recent'); 0")
+        m = app.js("[...new Set(Object.values(state.reports).map(r => r.month))].sort().pop()")
+        post = app.js(f"reportsOf('{m}')[0].post")
+        app.js(f"(() => {{ const r = getReport('{m}', '{post}'); r.summaryManual = true; r.summary = summaryLabels(10).map((l, i) => `${{l}}：テスト用の文${{i + 1}}`).join('\\n'); }})()")
+        app.tab("report"); app.page.wait_for_timeout(400)
+        ok(app.page.locator('[data-rpur="summary"]').count() == 1, "目的「公館別サマリーを配る」がない")
+        app.page.check('[data-rpur="summary"]'); app.page.wait_for_timeout(300)
+        eq(app.js("chosenSecsForTest = [...document.querySelectorAll('[data-rsec]')].filter(c => c.checked).map(c => c.dataset.rsec)"), ["overview", "summary"], "選ばれる項目")
+        ok(app.js("document.querySelector('[data-rsum].on').dataset.rsum") == "10", "行数がサマリーのタブと同じ10行にならない")
+        ok(app.js("document.querySelector('[data-rspan=\"1\"]').classList.contains('on')"), "期間が直近1か月にならない")
+        ok("直近1か月" in app.page.inner_text("#rpurNote"), "期間を変えた知らせ")
+        ok(app.js("document.querySelector('#rsumNote').hidden"), "1か月なのに長い期間の知らせが出る")
+        # 1か月のレポートに、書き換えた10行の文が載る
+        txt = app.js(f"(async () => (await reportBlocks('{m}', new Set(['summary']), {{ label: '', scope: '', sumLines: 10 }})).map(e => e.textContent).join('\\n'))()")
+        ok("テスト用の文1" in txt and "テスト用の文10" in txt and "公館別 10行サマリー" in txt, f"10行サマリーが載らない: {txt[:300]}")
+        # 行数を5行に減らすと、作った10行の文が自動の文に置き換わることを知らせる
+        app.page.click('[data-rsum="5"]'); app.page.wait_for_timeout(200)
+        ok(not app.js("document.querySelector('#rsumNote').hidden") and "10行" in app.page.inner_text("#rsumNote"), "行数を減らしたときの知らせが出ない")
+        app.page.click("#rsumSame"); app.page.wait_for_timeout(200)
+        ok(app.js("document.querySelector('[data-rsum].on').dataset.rsum") == "10" and app.js("document.querySelector('#rsumNote').hidden"), "ボタンで10行に戻らない")
+        # 期間を12か月にすると、作った文ではなく期間のまとめになることを知らせ、ボタンで1か月に戻せる
+        app.page.click('[data-rspan="12"]'); app.page.wait_for_timeout(200)
+        ok(not app.js("document.querySelector('#rsumNote').hidden") and "10行サマリー" in app.page.inner_text("#rsumNote"), "長い期間の知らせが出ない")
+        app.page.click("#rsumOne"); app.page.wait_for_timeout(200)
+        ok(app.js("document.querySelector('[data-rspan=\"1\"]').classList.contains('on')") and app.js("document.querySelector('#rsumNote').hidden"), "ボタンで1か月に戻らない")
         eq(app.errors, [], "画面のエラー")
     finally:
         app.close()
