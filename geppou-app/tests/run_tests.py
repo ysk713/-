@@ -3594,6 +3594,26 @@ def t_daily_fix_1221(browser, base):
     finally:
         app.close()
 
+@test("12-22 の日替わりチェックの指摘：子宮頸部の病名は筋骨格にしない、細胞診異常・慢性痛は症状、過量服薬・振動障害は外傷・中毒")
+def t_daily_fix_1222(browser, base):
+    want = {"子宮頸部細胞診異常": "症状", "細胞診異常": "症状", "ASC-US": "症状", "子宮頸部びらん": "腎尿路", "子宮頸部": "腎尿路", "頸管炎": "腎尿路",
+            "子宮頸部異形成": "腎尿路", "子宮頸管ポリープ": "腎尿路", "頸部痛": "筋骨格", "頸椎捻挫": "外傷",
+            "過量服薬": "外傷", "オーバードーズ": "外傷", "過量内服": "外傷", "薬物過量服用": "外傷",
+            "振動障害": "外傷", "白ろう病": "外傷", "手腕振動症候群": "外傷", "鉛中毒": "外傷",
+            "慢性痛": "症状", "慢性疼痛": "症状"}
+    sys.path.insert(0, os.path.join(ROOT, "geppou-app"))
+    from geppou import icd as _icd
+    py = {n: _icd.SHORT.get(_icd.classify(n), _icd.classify(n)) for n in want}
+    eq({n: py[n] for n, w in want.items() if w not in py[n]}, {}, "icd.py の分類が違う病名")
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        got = app.js("(ns) => Object.fromEntries(ns.map((n) => [n, shortCat(classify(n))]))", list(want))
+        eq({n: got[n] for n, w in want.items() if w not in got[n]}, {}, "分類が違う病名")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")
