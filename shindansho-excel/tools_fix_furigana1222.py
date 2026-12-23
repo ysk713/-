@@ -18,7 +18,7 @@ for cell, name, rei in (("E6", "E5", "例：ガイム"), ("H6", "H5", "例：ハ
         ws[cell].value = f
         done.append(cell)
 hint = "氏名を打つと自動で入ります（違うときは打ち直す。ひらがなでも可）"
-if ws["J6"].value != hint:
+if not str(ws["J6"].value).startswith("氏名を打つと自動で入ります"):  # 12/23 の文に直したあとは戻さない
     ws["J6"].value = hint
     done.append("J6")
 for r in (5, 6, 9):

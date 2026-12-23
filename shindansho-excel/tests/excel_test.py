@@ -1459,6 +1459,8 @@ def check_template():
         problems.append("例を空欄として扱う非表示シート「入力値」がない")
     if any("PHONETIC(" + n + ")" not in str(ws[c].value) or "IFERROR" not in str(ws[c].value) for c, n in (("E6", "E5"), ("H6", "H5"))) or any((ws.row_dimensions[r].height or 0) < 30 for r in (5, 6, 9)):
         problems.append("フリガナが氏名から自動で入らない、または氏名の行が低い（長い名前が切れる。2026-12-22 利用者）")
+    if not ws.protection.sheet or any(ws[c].protection.locked or not ws[c].protection.hidden for c in ("E6", "H6")):
+        problems.append("フリガナの欄を直すときに自動入力の式が見える、または打ち直せない（2026-12-23 利用者）")
     blank_inputs = [c.coordinate for row in ws.iter_rows(min_row=1, max_row=21, max_col=16) for c in row
                     if type(c).__name__ != "MergedCell" and str(c.fill.fgColor.rgb).upper().endswith("FFFF99") and not str(c.value or "").startswith("例：") and not (c.coordinate in ("E6", "H6") and "例：" in str(c.value or "")) and c.coordinate not in ("D3", "D7")]
     if blank_inputs:
