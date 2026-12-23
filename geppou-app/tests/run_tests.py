@@ -756,9 +756,9 @@ def t_sizes(app):
         eq(app.js("state.reports['2026-08|フィリピン'].summary"), "手で書いた要約", f"{n}行に変えても手で書いたものは残る")
         # PDFは画面の行数にかかわらず、PDFレポートで選んだ行数（はじめは5行。手で書いたものはその文のまま）
         text5 = app.js("async () => (await reportBlocks('2026-08', new Set(['summary']), {label: '', scope: '', sumLines: 5})).map(e => e.textContent).join('\\n')")
-        ok("公館別 5行サマリー" in text5 and "受診者数の推移" not in text5, f"{n}行のときPDFが5行にならない")
+        ok("公館別サマリー" in text5 and "行サマリー" not in text5 and "受診者数の推移" not in text5, f"{n}行のときPDFが5行にならない")
         text = app.js("async () => (await reportBlocks('2026-08', new Set(['summary']), {label: '', scope: '', sumLines: 15})).map(e => e.textContent).join('\\n')")
-        ok("公館別 15行サマリー" in text and "受診者数の推移" in text, f"PDFで15行を選んだのに15行にならない")
+        ok("公館別サマリー" in text and "受診者数の推移" in text, f"PDFで15行を選んだのに15行にならない")
         ok("特記なし" not in text, "PDFのサマリーに「特記なし」の行が載っている")
         ok("手で書いた要約" in text, "PDFに手で書いた要約が載らない")
         # 手で書いた・AIで作ったサマリーが10行でも、PDFで5行を選べば5行の項目で載せる（その項目の文は手で書いたものを使う）
@@ -2004,7 +2004,7 @@ def t_ai_overview(app):
         finally { state.aiNotes = keep.filter(x => x.kind !== 'overview'); } }""")
     ok("1. AIによる概況（参考・未検証）" in t and "2. 全体概況" in t and "4. AI分析の結果（参考・未検証）" in t, "章の番号: " + t[:300])
     ok(t.index("要旨") < t.index("目次"), "要旨が目次の前にない")
-    p1 = t.index("テストの概況（先頭）", t.index("目次") + 40); p2 = t.find("2. 全体概況", p1); p3 = t.find("AIの分析（途中）", p2); p4 = t.find("公館別 5行サマリー", p3)
+    p1 = t.index("テストの概況（先頭）", t.index("目次") + 40); p2 = t.find("2. 全体概況", p1); p3 = t.find("AIの分析（途中）", p2); p4 = t.find("公館別サマリー", p3)
     ok(p1 < p2 < p3 < p4 and min(p2, p3, p4) > 0, f"AIの概況（参考）→ データの章 → AI分析（参考）→ 5行サマリー の順: {[p1, p2, p3, p4]}")
 
 
@@ -2355,13 +2355,13 @@ def t_report_readability(app):
     body = "\n".join(r)
     ok("ケニアのインフルエンザ（今月10件、いつもは月0.8件）" in body, "検定の結果を文で示していない: " + body[:400])
     ok("p値" not in [x for x in r if x.startswith("TABLE")][0], "表に p値の列が残る")
-    # Word：目次にページ番号（ページ参照）、章の見出しは改ページ、開いたときに更新
+    # Word：目次はページ番号なし（章へのリンクだけ）、章の見出しは改ページ。開いたときにフィールドの更新を聞かない
     x = app.js("""async () => { const blocks = await reportBlocks('2026-08', new Set(['overview', 'visits']), { label: reportLabel('2026-08'), scope: '全世界' });
       const host = document.createElement('div'); document.body.appendChild(host); blocks.forEach(b => b && b.nodeType === 1 && host.appendChild(b));
       try { const z = await JSZip.loadAsync(await DocxReport.buildDocx(blocks, { title: 't', header: 'h', footer: 'f' }));
         return [await z.file('word/document.xml').async('string'), await z.file('word/styles.xml').async('string'), z.file('word/settings.xml') ? await z.file('word/settings.xml').async('string') : '']; } finally { host.remove(); } }""")
-    ok("PAGEREF _Toc_sec" in x[0], "Word の目次にページ番号がない")
-    ok("<w:pageBreakBefore/>" in x[1] and "updateFields" in x[2], "章ごとの改ページ・ページ番号の更新")
+    ok("PAGEREF" not in x[0] and 'w:anchor="_Toc_sec' in x[0], "Word の目次にページ番号が残る・章へのリンクがない")
+    ok("<w:pageBreakBefore/>" in x[1] and "updateFields" not in x[2], "章ごとの改ページ・フィールドの更新を聞かない")
 
 
 @test("巡回と異動の反映：保存済みの月も丙表から拾い直す（手で直した月は保存した内容）・配置表に載る医務官が月報で着任した月を異動に出す")
@@ -3085,7 +3085,7 @@ def t_pdf_cases(app):
     for w in ["緊急移送", "邦人対応", "報告なし"]:
         ok(w not in aug, f"報告のない8月に「{w}」が載っている")
     aug_all = app.js("async (m) => (await reportBlocks(m, new Set(REPORT_SECTIONS.map(s => s[0])))).map(e => e.textContent).join('\\n')", "2026-08")
-    ok("9. 公館別 5行サマリー" in aug_all and "6. 巡回健診" in aug_all and "7. 月報の提出・記載状況" in aug_all and "8. 医務官ごとの提出率" in aug_all, "章の番号が詰まっていない（統計分析が5、緊急移送なしで巡回健診が6、提出・記載状況が7）")
+    ok("9. 公館別サマリー" in aug_all and "6. 巡回健診" in aug_all and "7. 月報の提出・記載状況" in aug_all and "8. 医務官ごとの提出率" in aug_all, "章の番号が詰まっていない（統計分析が5、緊急移送なしで巡回健診が6、提出・記載状況が7）")
     jul = app.js(text, "2026-07")
     ok("7. 緊急移送" in jul and "8. 邦人援護" in jul and "南アフリカ" in jul, "7月の緊急移送・邦人援護が別の章で載っていない")
     # 緊急移送だけを選べる
@@ -3681,7 +3681,7 @@ def t_report_tab_summary(browser, base):
         ok(app.js("document.querySelector('#rsumNote').hidden"), "1か月なのに長い期間の知らせが出る")
         # 1か月のレポートに、書き換えた10行の文が載る
         txt = app.js(f"(async () => (await reportBlocks('{m}', new Set(['summary']), {{ label: '', scope: '', sumLines: 10 }})).map(e => e.textContent).join('\\n'))()")
-        ok("テスト用の文1" in txt and "テスト用の文10" in txt and "公館別 10行サマリー" in txt, f"10行サマリーが載らない: {txt[:300]}")
+        ok("テスト用の文1" in txt and "テスト用の文10" in txt and "公館別サマリー" in txt, f"10行サマリーが載らない: {txt[:300]}")
         # 行数を5行に減らすと、作った10行の文が自動の文に置き換わることを知らせる
         app.page.click('[data-rsum="5"]'); app.page.wait_for_timeout(200)
         ok(not app.js("document.querySelector('#rsumNote').hidden") and "10行" in app.page.inner_text("#rsumNote"), "行数を減らしたときの知らせが出ない")
