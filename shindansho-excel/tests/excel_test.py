@@ -1513,6 +1513,8 @@ def check_template():
     lack = [d["names"][0] for d in jisseki if not any(norm(n) in a for n in d["names"] for a in listed)]
     if lack or not any("ケレンディア" in a for a in listed):
         problems.append("購送実績のある薬（kousou の drug_master.json）で頻用薬に無いもの：" + "・".join(lack or ["ケレンディア"]))
+    if any(f"PHONETIC(入力!{n})" not in str(wb["入力値"][a].value) for a, n in (("E6", "E5"), ("H6", "H5"), ("K6", "K5"))) or "で印刷します" not in str(ws["M7"].value):
+        problems.append("フリガナの欄を消したとき、氏名のよみで印刷する式がない（2026-12-23 利用者）")
     spots = {str(m) for m in ws.merged_cells.ranges}
     if not {"E5:F5", "H5:I5", "K5:L5", "E7:F7", "H7:I7", "K7:L7", "E10:F10", "H10:I10", "K10:L10"} <= spots:
         problems.append("フリガナの欄が氏名の真下にそろっていない（2026-12-23 利用者）")
