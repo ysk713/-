@@ -2003,7 +2003,7 @@ def t_ai_overview(app):
         try { return (await reportBlocks('2026-08', new Set(['aisum', 'overview', 'ai', 'visits', 'summary']), { label: reportLabel('2026-08'), scope: '全世界', aiNotes: [ov.id, 'NA'] })).map(e => e.textContent).join('\\n'); }
         finally { state.aiNotes = keep.filter(x => x.kind !== 'overview'); } }""")
     ok("1. AIによる概況（参考・未検証）" in t and "2. 全体概況" in t and "4. AI分析の結果（参考・未検証）" in t, "章の番号: " + t[:300])
-    ok(t.index("要旨") < t.index("目次"), "要旨が目次の前にない")
+    ok("要旨" not in t[:t.index("目次")], "要旨を載せている")
     p1 = t.index("テストの概況（先頭）", t.index("目次") + 40); p2 = t.find("2. 全体概況", p1); p3 = t.find("AIの分析（途中）", p2); p4 = t.find("公館別サマリー", p3)
     ok(p1 < p2 < p3 < p4 and min(p2, p3, p4) > 0, f"AIの概況（参考）→ データの章 → AI分析（参考）→ 5行サマリー の順: {[p1, p2, p3, p4]}")
 
@@ -2340,10 +2340,10 @@ def t_cases_by_year(app):
 @test("レポートの読みやすさ（11-30 の辛口レビュー 2・3・5・6・8）：要旨（AIの概況は最初の章と注記）・分母のない受診率は省く・検定は文で・Word の目次にページ番号と章ごとの改ページ")
 def t_report_readability(app):
     t = app.js("async () => (await reportBlocks('2026-08', new Set(['overview', 'stats', 'summary']), { label: reportLabel('2026-08'), scope: '全世界', stats: ['rate', 'watch'] })).map(e => e.textContent).join('\\n')")
-    ok(t.index("要旨") < t.index("目次") and "受診者数：延べ" in t and "数字の確からしさ" in t, "要旨: " + t[:400])
+    ok("要旨" not in t[:t.index("目次")] and "数字の確からしさ" not in t, "要旨を載せている: " + t[:400])
     ok("受診率（在籍人数あたり）" not in t and "計算できません" not in t, "分母のない受診率が載る")
     # 要旨の注記：AIによる概況は最初の章にある（後ろの章ではない）。AIを載せないレポートでは AI に触れない
-    ok("最初の章" not in t and "後ろの章" not in t and "AIは使っていません" in t, "AIなしの要旨の注記: " + t[:600])
+    ok("最初の章" not in t and "後ろの章" not in t, "AIなしのレポートにAIの注記: " + t[:600])
     kp = app.js("() => keyPointBlocks(['2026-08'], { aisum: true, ai: true }).map(e => e.textContent).join('\\n')")
     ok("「AIによる概況（参考・未検証）」は最初の章（第1章）" in kp and "「AI分析の結果（参考・未検証）」は後ろの章" in kp, "AIありの要旨の注記: " + kp[-300:])
     kp1 = app.js("() => keyPointBlocks(['2026-08'], { aisum: true }).map(e => e.textContent).join('\\n')")
@@ -3746,12 +3746,12 @@ def t_ocr_chapter_name(app):
     eq(r[:4], ["呼吸器系の疾患", "消化器系の疾患", "神経系の疾患", "呼吸器系の疾患"], "読み違いを直す")
     ok("呼吸" in r[4], f"呼吸器に分類しない: {r[4]}")
 
-@test("レポート：要旨・全体概況には上位の病名を載せず、疾病分類だけ")
+@test("レポート：要旨は載せない。全体概況には上位の病名を載せず、疾病分類だけ")
 def t_overview_no_topnames(app):
     for span in (1, 3):
         t = app.js(f"""async () => (await reportBlocksFor('2026-08', new Set(['overview']), null, {{ span: {span}, regions: [], posts: [] }})).blocks.filter(e => e && e.nodeType === 1).map(e => e.textContent).join('\\n')""")
-        ok("主な病名（乙表" not in t and "病名では" not in t, f"{span}か月：上位の病名が載る")
-        ok("主な疾病分類（乙表、検診・予防接種を除く）" in t and "疾病分類" in t[t.index("全体概況", t.index("目次") + 10):], f"{span}か月：疾病分類がない")
+        ok("主な病名（乙表" not in t and "病名では" not in t and "要旨" not in t, f"{span}か月：上位の病名・要旨が載る")
+        ok("疾病分類" in t[t.index("全体概況", t.index("目次") + 10):], f"{span}か月：疾病分類がない")
 
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
