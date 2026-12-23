@@ -96,6 +96,11 @@
     {"names": ["デスロラタジン", "デザレックス"], "unit": "mg", "strengths": [5], "max_daily": 5, "psych": false, "old_limit": 0, "indications": ["アレルギー性鼻炎", "蕁麻疹", "湿疹", "皮膚炎", "皮膚そう痒", "皮膚掻痒"]},
     {"names": ["シベンゾリンコハク酸塩", "シベノール", "シベンゾリン"], "unit": "mg", "strengths": [50, 100], "max_daily": 450, "psych": false, "old_limit": 0, "indications": ["不整脈", "期外収縮", "頻拍", "心房細動", "心房粗動"]},
     {"names": ["カルボシステイン", "ムコダイン"], "unit": "mg", "strengths": [250, 500], "max_daily": 1500, "psych": false, "old_limit": 0, "indications": ["上気道炎", "気管支炎", "気管支喘息", "気管支拡張症", "肺結核", "副鼻腔炎", "中耳炎"]},
-    {"names": ["エレトリプタン", "レルパックス"], "unit": "mg", "strengths": [20], "max_daily": 40, "psych": false, "old_limit": 0, "indications": ["片頭痛", "偏頭痛"]}
+    {"names": ["エレトリプタン", "レルパックス"], "unit": "mg", "strengths": [20], "max_daily": 40, "psych": false, "old_limit": 0, "indications": ["片頭痛", "偏頭痛"]},
+    {"names": ["人参湯", "ツムラ人参湯", "ツムラ32"], "unit": "g", "strengths": [2.5], "max_daily": 7.5, "psych": false, "old_limit": 0, "indications": ["胃腸カタル", "胃炎", "胃アトニー", "胃拡張", "悪阻", "つわり", "萎縮腎"]},
+    {"names": ["ドキサゾシン", "カルデナリン"], "unit": "mg", "strengths": [0.5, 1, 2, 4], "max_daily": 8, "psych": false, "old_limit": 0, "indications": ["高血圧", "褐色細胞腫"]},
+    {"names": ["エンパグリフロジン・リナグリプチン", "トラディアンス配合", "トラディアンス"], "unit": "錠", "strengths": [], "max_daily": 1, "psych": false, "old_limit": 0, "indications": ["2型糖尿病", "糖尿病"]},
+    {"names": ["フィネレノン", "ケレンディア"], "unit": "mg", "strengths": [10, 20], "max_daily": 20, "psych": false, "old_limit": 0, "indications": ["2型糖尿病を合併する慢性腎臓病", "糖尿病性腎臓病", "糖尿病性腎症", "慢性腎臓病"]},
+    {"names": ["オランザピン", "ジプレキサ"], "unit": "mg", "strengths": [2.5, 5, 10, 20], "max_daily": 20, "psych": false, "old_limit": 0, "indications": ["統合失調症", "双極性", "躁", "うつ", "嘔吐"]}
   ]
 }

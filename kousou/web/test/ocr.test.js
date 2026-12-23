@@ -191,6 +191,7 @@ assert.strictEqual(O.clean("メチコバール鐘 (5004g)"), "メチコバール
 assert.strictEqual(O.clean("(1) アレンドロン酸35mg錠35mg/ 錠"), "(1) アレンドロン酸錠35mg35mg/ 錠");
 console.log("ocr.test.js（9月末の束）OK");
 assert.deepStrictEqual(O.extractDrugs("(1) ツムラ加味道奥散エキス粒 (医療用) 1回1包 x1日3回", () => false).map(d => d.name), ["ツムラ 加味逍遙散"]);
+assert.deepStrictEqual(O.extractDrugs("(1) ツムラ32人参湯2.5/ 包3包 x 朝・昼・夕食前3包", () => false).map(d => [d.name, d.perDay]), [["ツムラ32 人参湯", "3"]]);   // 人参養栄湯に直さない
 assert.strictEqual(O.extract("診断書", "診断書\n1. 病名 (慢性疾患): 虚弱体質、肩凝り\n2. 服用薬")["diag.disease"], "虚弱体質、肩凝り");
 console.log("ocr.test.js（11/9の束）OK");
 assert.strictEqual(O.extract("診断書", "診断書\n1. 病名 (慢性疾患) : 慢性疹痛症候群\n2. 服用薬")["diag.disease"], "慢性疼痛症候群");
@@ -295,3 +296,7 @@ console.log("12/1b ok");
   const old = O.consentInfo("様式A\n個人用医薬品購送申込書\n官職 一等書記官\n氏名 架空 一郎\n(注) 1 個人用医薬品購送依頼りん請の都度、本「申込書」も添付が必要。\n2 本「申込書」は、福利厚生室にて保管の必要がある。");
   assert.strictEqual(old["app.consent_item_count"], "0");
 }
+// 職員コードの A の次の 1 を l と読んだとき
+assert.strictEqual(O.staffCode("職員コード : Al1574"), "A11574");
+assert.strictEqual(O.staffCode("職員コード：A12345"), "A12345");
+assert.strictEqual(O.staffCode("職員コード：28137"), "28137");
