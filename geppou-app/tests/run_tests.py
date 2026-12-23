@@ -3746,6 +3746,13 @@ def t_ocr_chapter_name(app):
     eq(r[:4], ["呼吸器系の疾患", "消化器系の疾患", "神経系の疾患", "呼吸器系の疾患"], "読み違いを直す")
     ok("呼吸" in r[4], f"呼吸器に分類しない: {r[4]}")
 
+@test("レポート：要旨・全体概況には上位の病名を載せず、疾病分類だけ")
+def t_overview_no_topnames(app):
+    for span in (1, 3):
+        t = app.js(f"""async () => (await reportBlocksFor('2026-08', new Set(['overview']), null, {{ span: {span}, regions: [], posts: [] }})).blocks.filter(e => e && e.nodeType === 1).map(e => e.textContent).join('\\n')""")
+        ok("主な病名（乙表" not in t and "病名では" not in t, f"{span}か月：上位の病名が載る")
+        ok("主な疾病分類（乙表、検診・予防接種を除く）" in t and "疾病分類" in t[t.index("全体概況", t.index("目次") + 10):], f"{span}か月：疾病分類がない")
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")

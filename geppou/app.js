@@ -10400,8 +10400,11 @@ function keyPointBlocks(ms, ai = {}) {
   for (const mm of ms) for (const o of outbreaksOf(mm)) if (o.trend === "流行・増加") (ob[o.name] ||= new Set()).add(o.post);
   const obs = Object.entries(ob).sort((a, b) => b[1].size - a[1].size).slice(0, 3);
   out.push(LI(obs.length ? `注意すべき流行（丙表で流行・増加の報告が多い順）：${obs.map(([n, ps]) => `${n}（${ps.size}公館）`).join("、")}。` : "注意すべき流行：丙表で流行・増加の報告はなし。"));
-  const dis = ms.flatMap((mm) => diseasesOf(mm)), top = topDiseases(privDis(dis), 3);
-  if (top.length) out.push(LI(`主な病名（乙表、検診・予防接種を除く）：${top.map((t) => `${t.name} ${t.count.toLocaleString()}件`).join("、")}。`));
+  // 要旨は疾病分類まで（上位の病名は載せない）
+  const dis = ms.flatMap((mm) => diseasesOf(mm)), cat = {};
+  for (const d of dis) if (d.category !== Z) cat[d.category] = (cat[d.category] || 0) + d.count;
+  const tc = Object.entries(cat).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  if (tc.length) out.push(LI(`主な疾病分類（乙表、検診・予防接種を除く）：${tc.map(([c, v]) => `${shortCat(c)} ${v.toLocaleString()}件`).join("、")}。`));
   const ev = ms.flatMap((mm) => casesOf(mm, "evac")).length, hg = ms.flatMap((mm) => casesOf(mm, "hogo")).length, jk = ms.flatMap((mm) => junkaiOf(mm)).length, tr = transfers().filter((t) => ms.includes(t.month)).length;
   // 出来事は報告のあったものだけ（0件の項目は書かない）
   const evs2 = [["緊急移送", ev], ["邦人援護", hg], ["巡回健診", jk], ["医務官の交代", tr]].filter(([, n]) => n);
@@ -10576,8 +10579,7 @@ async function periodBlocks(m, span, sections, head) {
     for (const d of dis) if (d.category !== Z) cat[d.category] = (cat[d.category] || 0) + d.count;
     const tc = Object.entries(cat).sort((a, b) => b[1] - a[1]).slice(0, 3);
     if (tc.length) ch.push(LI(`疾病分類（検診・予防接種を除く）は${jaList(tc.map(([c, v]) => `${catPhrase(c)}${v.toLocaleString()}件`))}の順に多かった（実患の合計${real(dis).toLocaleString()}件${prevDis.length ? `、前の期間${real(prevDis).toLocaleString()}件` : ""}）。`));
-    const top = topDiseases(dis, 5);
-    if (top.length) ch.push(LI(`病名では${jaList(top.map((x) => `${x.name}${x.count.toLocaleString()}件`))}が多かった。`));
+    // 概況は疾病分類まで（上位の病名は載せない。病名は疾病分類統計の章にある）
     const ob = {};
     for (const mm of ms) for (const o of outbreaksOf(mm).filter((o) => o.trend === "流行・増加")) ((ob[o.name] ||= { posts: new Set(), months: new Set() }).posts.add(o.post), ob[o.name].months.add(mm));
     const obs = Object.entries(ob).sort((a, b) => b[1].posts.size - a[1].posts.size).slice(0, 6);
