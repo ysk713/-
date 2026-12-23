@@ -1645,7 +1645,7 @@ def t_pdf_preview(browser, base):
     app = App(browser, base, "?demo=1")
     try:
         with app.ctx.expect_page() as pi:
-            app.js("window.open('/geppou/?pdfjob=1&m=2026-08&span=1&regs=&posts=&ains=&secs=overview,visits&demo=1', '_blank'); 0")
+            app.js("window.open('/geppou/?pdfjob=1&m=2026-08&span=1&regs=&posts=&ains=&secs=overview,visits,diseases,evac&demo=1', '_blank'); 0")
         pg = pi.value
         pg.wait_for_load_state()
         pg.wait_for_function("document.querySelectorAll('.jobpage img').length > 0", timeout=120000)
@@ -1658,7 +1658,7 @@ def t_pdf_preview(browser, base):
         ok(pg.locator("#jobword").count() == 1, "PDFのタブに「Wordでも保存」がない")
         # Word で作るタブ（fmt=docx）
         with app.ctx.expect_page() as pi2:
-            app.js("window.open('/geppou/?pdfjob=1&fmt=docx&m=2026-08&span=1&regs=&posts=&ains=&secs=overview,visits&demo=1', '_blank'); 0")
+            app.js("window.open('/geppou/?pdfjob=1&fmt=docx&m=2026-08&span=1&regs=&posts=&ains=&secs=overview,visits,diseases,evac&demo=1', '_blank'); 0")
         pg2 = pi2.value
         pg2.wait_for_load_state()
         pg2.wait_for_selector("#jobdocx", timeout=120000)
@@ -2340,7 +2340,7 @@ def t_cases_by_year(app):
 @test("レポートの読みやすさ（11-30 の辛口レビュー 2・3・5・6・8）：要旨（AIの概況は最初の章と注記）・分母のない受診率は省く・検定は文で・Word の目次にページ番号と章ごとの改ページ")
 def t_report_readability(app):
     t = app.js("async () => (await reportBlocks('2026-08', new Set(['overview', 'stats', 'summary']), { label: reportLabel('2026-08'), scope: '全世界', stats: ['rate', 'watch'] })).map(e => e.textContent).join('\\n')")
-    ok("要旨" not in t[:t.index("目次")] and "数字の確からしさ" not in t, "要旨を載せている: " + t[:400])
+    ok("要旨" not in t and "数字の確からしさ" not in t, "要旨を載せている: " + t[:400])
     ok("受診率（在籍人数あたり）" not in t and "計算できません" not in t, "分母のない受診率が載る")
     # 要旨の注記：AIによる概況は最初の章にある（後ろの章ではない）。AIを載せないレポートでは AI に触れない
     ok("最初の章" not in t and "後ろの章" not in t, "AIなしのレポートにAIの注記: " + t[:600])
@@ -2356,7 +2356,7 @@ def t_report_readability(app):
     ok("ケニアのインフルエンザ（今月10件、いつもは月0.8件）" in body, "検定の結果を文で示していない: " + body[:400])
     ok("p値" not in [x for x in r if x.startswith("TABLE")][0], "表に p値の列が残る")
     # Word：目次はページ番号なし（章へのリンクだけ）、章の見出しは改ページ。開いたときにフィールドの更新を聞かない
-    x = app.js("""async () => { const blocks = await reportBlocks('2026-08', new Set(['overview', 'visits']), { label: reportLabel('2026-08'), scope: '全世界' });
+    x = app.js("""async () => { const blocks = await reportBlocks('2026-08', new Set(['overview', 'visits', 'diseases', 'submit']), { label: reportLabel('2026-08'), scope: '全世界' });
       const host = document.createElement('div'); document.body.appendChild(host); blocks.forEach(b => b && b.nodeType === 1 && host.appendChild(b));
       try { const z = await JSZip.loadAsync(await DocxReport.buildDocx(blocks, { title: 't', header: 'h', footer: 'f' }));
         return [await z.file('word/document.xml').async('string'), await z.file('word/styles.xml').async('string'), z.file('word/settings.xml') ? await z.file('word/settings.xml').async('string') : '']; } finally { host.remove(); } }""")
@@ -3751,7 +3751,33 @@ def t_overview_no_topnames(app):
     for span in (1, 3):
         t = app.js(f"""async () => (await reportBlocksFor('2026-08', new Set(['overview']), null, {{ span: {span}, regions: [], posts: [] }})).blocks.filter(e => e && e.nodeType === 1).map(e => e.textContent).join('\\n')""")
         ok("主な病名（乙表" not in t and "病名では" not in t and "要旨" not in t, f"{span}か月：上位の病名・要旨が載る")
-        ok("疾病分類" in t[t.index("全体概況", t.index("目次") + 10):], f"{span}か月：疾病分類がない")
+        ok("疾病分類" in t[t.index("1. 全体概況"):], f"{span}か月：疾病分類がない")
+
+@test("12-23 の日替わりチェックの指摘：下垂体・副腎の病名の分類、章が3つ以下なら目次のページを作らない、1公館なら地域の小見出しなし、0件は「あった」と書かない、目的のカード5枚が1024でも1枚だけの段を作らない")
+def t_daily_fix_1223(browser, base):
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.set_viewport_size({"width": 1024, "height": 768})
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        c = app.js("['クッシング症候群', '尿崩症', 'SIADH', '先端巨大症', '褐色細胞腫', 'プロラクチノーマ', '腎性尿崩症', '副腎不全'].map(n => shortCat(classify(n)))")
+        eq(c, ["内分泌・代謝"] * 4 + ["新生物"] * 2 + ["腎尿路生殖器", "内分泌・代謝"], "下垂体・副腎の分類")
+        # 1公館・2章：目次なし、地域の小見出しなし
+        t = app.js("async () => (await reportBlocksFor('2026-08', new Set(['overview', 'summary']), null, { span: 1, regions: [], posts: ['ケニア'], sumLines: 5 })).blocks.filter(e => e && e.nodeType === 1).map(e => e.tagName + ':' + e.textContent).join('\\n')")
+        ok("H1:目次" not in t and "H2:アフリカ" not in t and "H3:ケニア" in t, f"1公館の目次・小見出し: {t[:300]}")
+        # 4章以上なら目次あり、複数公館なら地域の小見出しあり
+        t2 = app.js("async () => (await reportBlocksFor('2026-08', new Set(['overview', 'visits', 'diseases', 'summary']), null, { span: 1, regions: [], posts: [], sumLines: 5 })).blocks.filter(e => e && e.nodeType === 1).map(e => e.tagName + ':' + e.textContent).join('\\n')")
+        ok("H1:目次" in t2 and "H2:アフリカ" in t2, "4章の目次・地域の小見出し")
+        # 期間の全体概況：0件の項目は書かない
+        t3 = app.js("async () => (await reportBlocksFor('2026-08', new Set(['overview']), null, { span: 12, regions: [], posts: ['トルコ'] })).blocks.filter(e => e && e.nodeType === 1).map(e => e.textContent).join('\\n')")
+        ok(not re.search(r"(巡回健診|医務官の交代)0件", t3), f"0件を書いている: {t3[-300:]}")
+        # 目的のカード5枚が1段
+        app.tab("report"); app.page.wait_for_timeout(300)
+        tops = app.js("[...document.querySelectorAll('.purmain [data-rpur]')].map(x => Math.round(x.closest('label, .purcard').getBoundingClientRect().top))")
+        rows = [tops.count(y) for y in sorted(set(tops))]
+        ok(min(rows) >= 2, f"目的のカードが1枚だけの段がある: {tops}")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
 
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):

@@ -8214,7 +8214,7 @@ function pageSummary() {
       <button id="sumDocx" title="いま選んでいる地域の全公館のサマリーを、1つの Word 文書（.docx）にまとめて保存します（書き換えた内容も先に保存します）">📄 全公館のサマリーを Word で保存</button>
     </div>
     <p class="muted">${summaryLabels().join("／")} の${summaryLines()}行を月報データから自動で作成します。自由に書き換えて保存できます。行数は公館カードにも反映されます。</p>
-    <p class="okbox" style="margin:4px 0 10px"><b>保存について：</b>自動作成の文と、AIの回答から取り込んだ文は、<b>そのまま保存されています</b>（押す必要はありません）。<b>手で書き換えたときだけ</b>「💾 書き換えたサマリーを保存」（または各公館の「保存」）を押してください。書き換えて保存していない公館には「未保存」と出ます。<br>保存したサマリーをレポートに入れるには、レポートのタブで目的「📝 公館別サマリーを配る」を選びます（期間は1か月）。</p>
+    <p class="okbox" style="margin:4px 0 10px" title="自動作成の文と、AIの回答から取り込んだ文は、そのまま保存されています。手で書き換えたときだけ「書き換えたサマリーを保存」（または各公館の「保存」）を押してください。保存したサマリーをレポートに入れるには、レポートのタブで目的「📝 公館別サマリーを配る」を選びます（期間は1か月）。"><b>保存：</b>自動作成・AIの文は保存済み。<b>手で書き換えたときだけ</b>「💾 書き換えたサマリーを保存」を押す（レポートへはレポートのタブの「📝 公館別サマリーを配る」）。</p>
     <details class="card aisum" id="aisum">
       <summary><b><span class="stepno">1</span> 公館ごとのサマリーを AI で書き直す</b> <span class="muted">― 先にこちら。各公館の文を整えてから概況を作ると、概況の精度が上がります</span></summary>
       <ol class="muted" style="margin:6px 0 10px">
@@ -10552,9 +10552,12 @@ async function periodBlocks(m, span, sections, head) {
   ch.push(BREAK);
   // 要旨は載せない（表紙のあとはすぐ目次。概況は「全体概況」の章にある）
   const secs = chosen.map(([k]) => titleOf[k]);
-  ch.push(H("目次", 1));
-  for (const s2 of secs) { const e = rp.el("div", "rp-toc", `<span>${esc(s2)}</span><span class="dots"></span><span class="pg"></span>`); e.dataset.toc = s2; ch.push(e); }
-  ch.push(BREAK);
+  // 目次は章が4つ以上のときだけ（3つ以下なら目次だけのページを作らない）
+  if (secs.length > 3) {
+    ch.push(H("目次", 1));
+    for (const s2 of secs) { const e = rp.el("div", "rp-toc", `<span>${esc(s2)}</span><span class="dots"></span><span class="pg"></span>`); e.dataset.toc = s2; ch.push(e); }
+    ch.push(BREAK);
+  }
 
   const tot = sum(repAll, (r) => r.total), ptot = sum(prevAll, (r) => r.total);
   if (on("aisum")) { sec("aisum"); ch.push(P("※この章はAI（MOFA GaiXer／政府AI源内）の回答をそのまま載せた参考です。数字・事実は、前の「要旨」と、この後の章（アプリの集計）で確かめてください。", "rp-note")); for (const nt of aiSumNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); ch.push(BREAK); }
@@ -10587,7 +10590,7 @@ async function periodBlocks(m, span, sections, head) {
     if (obs.length) ch.push(LI(`丙表で流行・増加が報告された感染症：${obs.map(([nm, o]) => `${nm}（${[...o.posts].slice(0, 4).join("・")}${o.posts.size > 4 ? `ほか${o.posts.size - 4}` : ""}／${obMonths(o.months)}）`).join("、")}。`));
     if (evs.length || hgs.length) { const both = bothCount(evs, hgs); ch.push(LI(`${[["緊急移送", evs], ["邦人援護", hgs]].filter(([t, xs]) => xs.length || !(noCaseLine || "").includes(t)).map(([t, xs]) => `${t}${xs.length}件`).join("、")}の報告があった${both ? `（うち${both}件は、緊急移送と邦人援護の両方に当たる同じ出来事。出来事としては${evs.length + hgs.length - both}件）` : ""}。`)); }
     if (noCaseLine) ch.push(LI(noCaseLine));
-    if (jk.length || tr.length) ch.push(LI(`巡回健診${jk.length}件、医務官の交代${tr.length}件があった。`));
+    if (jk.length || tr.length) ch.push(LI(`${[["巡回健診", jk], ["医務官の交代", tr]].filter(([, xs]) => xs.length).map(([t, xs]) => `${t}${xs.length}件`).join("、")}があった。`));
   }
 
   if (on("map")) {
@@ -10694,7 +10697,7 @@ async function periodBlocks(m, span, sections, head) {
     for (const g of [...REGIONS, "未分類"]) {
       const ps = posts.filter((x) => regionOf(x) === g);
       if (!ps.length) continue;
-      ch.push(H(g, 2));
+      if (posts.length > 1) ch.push(H(g, 2));   // 1公館だけなら地域の小見出しは出さない
       for (const x of ps) {
         const rs = repAll.filter((r) => r.post === x), last = rs[rs.length - 1];
         ch.push(H(`${x}（医務官：${last.officer || "―"}）`, 3));
@@ -10771,9 +10774,12 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
   ch.push(BREAK);
   // 要旨は載せない（表紙のあとはすぐ目次。概況は「全体概況」の章にある）
   const secs = chosen.map(([k]) => titleOf[k]);
-  ch.push(H("目次", 1));
-  for (const s of secs) { const e = rp.el("div", "rp-toc", `<span>${esc(s)}</span><span class="dots"></span><span class="pg"></span>`); e.dataset.toc = s; ch.push(e); }
-  ch.push(BREAK);
+  // 目次は章が4つ以上のときだけ（3つ以下なら目次だけのページを作らない）
+  if (secs.length > 3) {
+    ch.push(H("目次", 1));
+    for (const s of secs) { const e = rp.el("div", "rp-toc", `<span>${esc(s)}</span><span class="dots"></span><span class="pg"></span>`); e.dataset.toc = s; ch.push(e); }
+    ch.push(BREAK);
+  }
 
   if (on("aisum")) { sec("aisum"); ch.push(P("※この章はAI（MOFA GaiXer／政府AI源内）の回答をそのまま載せた参考です。数字・事実は、前の「要旨」と、この後の章（アプリの集計）で確かめてください。", "rp-note")); for (const nt of aiSumNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); ch.push(BREAK); }
   if (on("overview")) {
@@ -10909,7 +10915,7 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
   for (const g of [...REGIONS, "未分類"]) {
     const rs = rep.filter((r) => r.region === g), mm = miss.filter((x) => x.region === g);
     if (!rs.length && !mm.length) continue;
-    ch.push(H(g, 2));
+    if (rep.length + miss.length > 1) ch.push(H(g, 2));   // 1公館だけなら地域の小見出しは出さない
     for (const r of rs) {
       ch.push(H(`${r.post}（医務官：${r.officer || "―"}）`, 3));
       // PDFはレポートのタブで選んだ行数（はじめは5行）で載せる（手で書き換えたサマリーはその文のまま）
