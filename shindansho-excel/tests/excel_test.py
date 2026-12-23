@@ -1336,8 +1336,6 @@ def check_template():
     heads = [str(ws.cell(23, c).value or "").split("\n")[0] for c in range(2, 17)]
     if heads != ["薬品名", "含有量", "用法", "用量", "単位", "剤形", "日数", "変更", "頓服の", "朝", "昼", "夕", "寝る前", "1日分", "総量"] or any(ws.cell(23, c).alignment.shrink_to_fit or not ws.cell(23, c).alignment.wrap_text for c in range(1, 17)):
         problems.append("服用薬の表の列の並びが違う：" + "／".join(heads))
-    if not ws.row_dimensions[20].hidden:
-        problems.append("20行目（後発品の案内だけの行）が表示されている")
     if not str(ws["A21"].value).startswith("全部の薬に同じ") or any(ws[a].protection.locked for a in ("D21", "E21", "H21", "I21")):
         problems.append("全部の薬に同じ（用法・日数・変更不可、21行目）の欄がない、または入力できない")
     # 欄を選んだときの吹き出し（入力時メッセージ）は、長いと Excel で切れる
@@ -1489,6 +1487,8 @@ def check_template():
         problems.append("姓・名・旧姓の欄の大きさがそろっていない（2026-12-23 利用者）")
     if any(ws.cell(6, x).value is not None for x in range(1, 17)) or any(ws[f"{c}8"].value is not None for c in "EHK") or not 0 < (ws.row_dimensions[6].height or 0) <= 6 or ws.row_dimensions[6].hidden:
         problems.append("氏名とフリガナの間の空白の行（6行目）がない（Excel のオートコンプリートで、上の氏名の漢字が補われてしまう。2026-12-23 利用者）")
+    if any(ws.cell(20, x).value is not None for x in range(1, 17)) or not 0 < (ws.row_dimensions[20].height or 0) <= 6 or ws.row_dimensions[20].hidden or any(m.min_row <= 20 <= m.max_row for m in ws.merged_cells.ranges if m.min_col <= 16):
+        problems.append("病名と服用薬の表の間の空白の行（20行目）がない（日数などに「2」と打つと、上の「2型糖尿病」が補われてしまう。2026-12-23 利用者）")
     spots = {str(m) for m in ws.merged_cells.ranges}
     if not {"E5:F5", "H5:I5", "K5:L5", "E7:F7", "H7:I7", "K7:L7", "E10:F10", "H10:I10", "K10:L10"} <= spots:
         problems.append("フリガナの欄が氏名の真下にそろっていない（2026-12-23 利用者）")
