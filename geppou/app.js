@@ -8323,7 +8323,7 @@ function pageSummary() {
   $("#ovSave").onclick = async () => {
     const text = $("#ovAnswer").value.trim();
     if (!text) return;
-    (state.aiNotes ||= []).unshift({ id: `N${Date.now().toString(36)}`, at: new Date().toISOString(), month: m, periodLabel: fmtMonth(m), title: `${fmtMonth(m)}の概況（全公館の5行サマリーから）`, scope: "全世界", kind: "overview", text });
+    (state.aiNotes ||= []).unshift({ id: `N${Date.now().toString(36)}`, at: new Date().toISOString(), month: m, periodLabel: fmtMonth(m), title: `${fmtMonth(m)}の概況（全公館のサマリーから）`, scope: "全世界", kind: "overview", text });
     await saveState();
     $("#ovAnswer").value = ""; ovCheck();
     $("#ovSt").textContent = "保存しました。レポートで「AIによる概況」（最初の章）として選べます";
@@ -9030,7 +9030,7 @@ const WATERMARK = "取扱注意";
 
 // 分析の目的 → それに要る章（secs）と統計（stats）。期間が短すぎるときは minSpan か月にする（時系列は1年以上）
 const REPORT_PURPOSES = [
-  { k: "exec", t: "📋 幹部への定期報告（要点）", d: "全体概況・地図・受診者数・疾病分類・緊急移送・邦人援護・公館別5行サマリー", secs: ["aisum", "overview", "map", "visits", "diseases", "evac", "hogo", "summary"], stats: [], sumLines: 5 },
+  { k: "exec", t: "📋 幹部への定期報告（要点）", d: "全体概況・地図・受診者数・疾病分類・緊急移送・邦人援護・公館別サマリー", secs: ["aisum", "overview", "map", "visits", "diseases", "evac", "hogo", "summary"], stats: [], sumLines: 5 },
   { k: "summary", t: "📝 公館別サマリーを配る", d: "サマリーのタブで作った公館別サマリー（手で直した文・AIで作った文はそのまま。行数もサマリーのタブと同じ）と全体概況。1か月分（期間は「直近1か月」にします）", secs: ["overview", "summary"], stats: [], sumLines: "tab", oneMonth: true },
   { k: "trend", t: "📈 時系列の傾向を知る", d: "月ごとの推移・増減の傾向・前年同月との比較・いつもより多い病名・感染症の推移（期間は1年以上にします）", secs: ["overview", "visits", "diseases", "stats"], stats: ["trend", "yoy", "excess", "infect", "heatdis", "change"], minSpan: 12 },
   { k: "infect", t: "🦠 感染症の流行を監視する", d: "世界地図・いつもより多い病名・主な感染症の推移・病名×月・前年同月", secs: ["overview", "map", "diseases", "stats"], stats: ["excess", "infect", "watch", "spread", "heatdis", "yoy"] },
@@ -9234,11 +9234,11 @@ function pageReport() {
     const box = $("#raiPick");
     // サマリーのタブで保存した公館別サマリーも、ここに並べる（選ぶと「公館別サマリー」の章に、その月・サマリーのタブの行数で入る）
     const sm = sumMonths(), sumOn = chosen().includes("summary") && span === 1;
-    const sumRows = sm.map(([mo, c]) => `<label><input type="checkbox" data-rsumm="${mo}"${sumOn && m === mo ? " checked" : ""}> <span class="badge">公館別サマリー</span> ${esc(fmtMonth(mo))}「公館別${summaryLines()}行サマリー（${c.ai ? `AIで作成 ${c.ai}公館` : ""}${c.ai && c.n > c.ai ? "・" : ""}${c.n > c.ai ? `手で書いたもの ${c.n - c.ai}公館` : ""}）」<span class="muted">（サマリーのタブで保存）</span></label>`).join("");
+    const sumRows = sm.map(([mo, c]) => `<label><input type="checkbox" data-rsumm="${mo}"${sumOn && m === mo ? " checked" : ""}> <span class="badge">公館別サマリー</span> ${esc(fmtMonth(mo))}「公館別サマリー（${summaryLines()}行・${c.ai ? `AIで作成 ${c.ai}公館` : ""}${c.ai && c.n > c.ai ? "・" : ""}${c.n > c.ai ? `手で書いたもの ${c.n - c.ai}公館` : ""}）」<span class="muted">（サマリーのタブで保存）</span></label>`).join("");
     const ms = spanMonths(m, span), on = chosen().includes("ai"), was = new Set(aiChosen());
     const pick = (x) => (was.size || !on ? was.has(x.id) : ms.includes(x.month));
     box.innerHTML = notesAll.length || sumRows ? `<b>🤖 レポートに入れるAIの回答</b><span class="muted">（新しい順・保存した${notesAll.length}件。選んだ回答が「AI分析の結果」の章として入ります。公館別サマリーは「公館別サマリー」の章に、期間をその月にして入ります）</span><div class="secpick ai-notepick">${sumRows}${notesAll.map((x) => `<label><input type="checkbox" data-rai="${esc(x.id)}"${pick(x) ? " checked" : ""}>
-        ${x.kind === "overview" ? '<span class="badge">概況（最初の章）</span> ' : ""}${esc(x.periodLabel || fmtMonth(x.month))}「${esc(x.title)}」<span class="muted">（${esc(x.scope || "")}・${esc(new Date(x.at).toLocaleDateString("ja-JP"))}）</span></label>`).join("")}</div>`
+        ${x.kind === "overview" ? '<span class="badge">概況（最初の章）</span> ' : ""}${esc(x.periodLabel || fmtMonth(x.month))}「${esc(noteTitle(x))}」<span class="muted">（${esc(x.scope || "")}・${esc(new Date(x.at).toLocaleDateString("ja-JP"))}）</span></label>`).join("")}</div>`
       : '<b>🤖 レポートに入れるAIの回答</b> <span class="muted keep">保存したAIの回答はまだありません（AI分析タブの「③ AIの回答を保存する」で保存すると、ここで選べます）</span>';
     // 「AI分析の結果」の章のチェックは出さず、AIの回答（概況以外）を1つでも選んだら章に入れる
     const syncAi = () => {
@@ -9952,9 +9952,11 @@ const mdPlain = (t) => String(t || "")
   .replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1")
   .replace(/(^|[^*])\*(?!\s)([^*\n]+?)\*(?!\*)/g, "$1$2")   // *斜体*
   .replace(/^\*+|\*+$/g, "").replace(/`/g, "").replace(/\s{2,}/g, " ").trim();
+// 保存したAIの回答の題（レポートでは「5行」などの行数は書かない）
+const noteTitle = (note) => String(note.title || "").replace(/全公館の\d+行サマリー/g, "全公館のサマリー");
 function aiNoteBlocks(note) {
   const { H, P, LI, TABLE } = rp;
-  const out = [H(`${note.title}（${note.periodLabel || fmtMonth(note.month)}・${note.scope || "全世界"}）`, 2),
+  const out = [H(`${noteTitle(note)}（${note.periodLabel || fmtMonth(note.month)}・${note.scope || "全世界"}）`, 2),
     P(`MOFA GaiXer／政府AI源内による分析の回答（${new Date(note.at).toLocaleDateString("ja-JP")} 保存）。AIの回答のため、内容と数値は医務官が確認のうえ利用すること。`, "rp-note")];
   const clean = (t) => mdPlain(t);
   let table = null;
@@ -10752,7 +10754,7 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
   if (!aiSumNotes.length) sections.delete("aisum");
   const on = (k) => sections.has(k);
   const chosen = REPORT_SECTIONS.filter(([k]) => on(k)), titleOf = {};
-  chosen.forEach(([k, t], i) => (titleOf[k] = `${i + 1}. ${k === "summary" ? `公館別 ${pdfSumLines(head && head.sumLines)}行サマリー` : t}`));
+  chosen.forEach(([k, t], i) => (titleOf[k] = `${i + 1}. ${k === "summary" ? "公館別サマリー" : t}`));
   const rep = reportsOf(m), dis = diseasesOf(m), miss = missingPosts(m) || [], tr = transfers().filter((t) => t.month === m), jk = junkaiOf(m);
   const [y, mo] = m.split("-");
   const ch = [];

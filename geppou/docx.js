@@ -67,8 +67,8 @@
     const media = [];          // { name, bytes, rid }
     let docPrId = 1;
     // 目次から章へ飛べるように：章の見出し（h1[data-sec]）にブックマークを置き、目次の行（.rp-toc[data-toc]）をそのブックマークへのリンクにする
-    // 目次のページ番号：見出しのブックマークを指すページ参照（開いたときに Word が更新する）
-    const pageRef = (name) => `<w:r><w:tab/></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGEREF ${name} \\h </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t></w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+    // 目次にページ番号は載せない（Word では開いた直後に正しく数えられず、すべて「1」になることがあるため）。目次の行は章へのリンクだけにする
+    const pageRef = () => "";
     const anchors = new Map();
     const anchorOf = (sec) => { if (!anchors.has(sec)) anchors.set(sec, anchors.size + 1); return anchors.get(sec); };
     const drawing = async (imgEl) => {
@@ -222,8 +222,8 @@ ${st("Footer", "footer", "", '<w:color w:val="6B7280"/><w:sz w:val="16"/><w:szCs
     zip.file("docProps/core.xml", core);
     zip.file("word/document.xml", documentXml);
     zip.file("word/styles.xml", stylesXml);
-    // 開いたときに目次のページ番号（ページ参照）を更新する
-    zip.file("word/settings.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:updateFields w:val="true"/></w:settings>`);
+    // 設定（目次にページ参照を置かないので、開いたときにフィールドの更新は聞かない）
+    zip.file("word/settings.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"></w:settings>`);
     zip.file("word/header1.xml", headerXml);
     zip.file("word/footer1.xml", footerXml);
     zip.file("word/_rels/document.xml.rels", docRels);
