@@ -3740,6 +3740,12 @@ def t_autoclass_import(browser, base):
     finally:
         app.close()
 
+@test("病名：分類の見出しのOCRの読み違い（呼吸回系の夫電）を「呼吸器系の疾患」に直し、呼吸器に分類する")
+def t_ocr_chapter_name(app):
+    r = app.js("""() => [cleanDiseaseName('呼吸回系の夫電'), cleanDiseaseName('消化田系の疾電'), cleanDiseaseName('神経系の疾患'), cleanDiseaseName('呼吸器系の疾患'), shortCat(classify('呼吸回系の夫電'))]""")
+    eq(r[:4], ["呼吸器系の疾患", "消化器系の疾患", "神経系の疾患", "呼吸器系の疾患"], "読み違いを直す")
+    ok("呼吸" in r[4], f"呼吸器に分類しない: {r[4]}")
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")
