@@ -10550,8 +10550,7 @@ async function periodBlocks(m, span, sections, head) {
     <p class="rp-cn">本資料には在外公館職員・家族の健康情報が含まれます。<br>取扱いに注意し、関係者以外への開示・複製・転送をしないでください。</p>
     <p class="rp-cd">作成日：${fmtDate(Date.now())}</p>`));
   ch.push(BREAK);
-  keyPointBlocks(ms, { aisum: on("aisum"), ai: on("ai") }).forEach((b) => ch.push(b));
-  ch.push(BREAK);
+  // 要旨は載せない（表紙のあとはすぐ目次。概況は「全体概況」の章にある）
   const secs = chosen.map(([k]) => titleOf[k]);
   ch.push(H("目次", 1));
   for (const s2 of secs) { const e = rp.el("div", "rp-toc", `<span>${esc(s2)}</span><span class="dots"></span><span class="pg"></span>`); e.dataset.toc = s2; ch.push(e); }
@@ -10770,8 +10769,7 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
     <p class="rp-cn">本資料には在外公館職員・家族の健康情報が含まれます。<br>取扱いに注意し、関係者以外への開示・複製・転送をしないでください。</p>
     <p class="rp-cd">作成日：${fmtDate(Date.now())}</p>`));
   ch.push(BREAK);
-  keyPointBlocks([m], { aisum: on("aisum"), ai: on("ai") }).forEach((b) => ch.push(b));
-  ch.push(BREAK);
+  // 要旨は載せない（表紙のあとはすぐ目次。概況は「全体概況」の章にある）
   const secs = chosen.map(([k]) => titleOf[k]);
   ch.push(H("目次", 1));
   for (const s of secs) { const e = rp.el("div", "rp-toc", `<span>${esc(s)}</span><span class="dots"></span><span class="pg"></span>`); e.dataset.toc = s; ch.push(e); }
