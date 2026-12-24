@@ -3779,6 +3779,25 @@ def t_daily_fix_1223(browser, base):
     finally:
         app.close()
 
+@test("12-24 の日替わりチェックの指摘：血液のがん・エキノコックス症・挿管困難・高二酸化炭素血症の分類、短い章のあとで改ページしない、1地域の疾病分類×地域は表")
+def t_daily_fix_1224(app):
+    c = app.js("['多発性骨髄腫', '骨髄異形成症候群', '真性多血症', '本態性血小板血症', 'エキノコックス症', '包虫症', '挿管困難', '高二酸化炭素血症', 'CO2ナルコーシス', '悪性リンパ腫'].map(n => shortCat(classify(n)))")
+    eq(c, ["新生物"] * 4 + ["感染症"] * 2 + ["外傷・中毒", "症状・徴候", "症状・徴候", "新生物"], "分類")
+    # アフリカの「全体概況＋公館別サマリー」：全体概況が短いので、公館別サマリーは同じページから続く（表紙＋本文）
+    n = app.js("""async () => { const bl = (await reportBlocksFor('2026-08', new Set(['overview', 'summary']), null, { span: 1, regions: ['アフリカ'], posts: [], sumLines: 5 })).blocks;
+      const host = rp.el('div', 'rp-host'); document.body.appendChild(host);
+      try { const pages = paginate(bl, host, 'h'); return pages.map(p => p.textContent.includes('1. 全体概況') + ':' + p.textContent.includes('2. 公館別サマリー')); } finally { host.remove(); } }""")
+    ok(any(x == "true:true" for x in n), f"全体概況と公館別サマリーが同じページにない: {n}")
+    # 章の途中から始まるのは、前の中身がページの3分の1に満たないときだけ
+    n2 = app.js("""async () => { const bl = (await reportBlocksFor('2026-08', new Set(['overview', 'visits', 'diseases']), null, { span: 12, regions: [], posts: [] })).blocks;
+      const host = rp.el('div', 'rp-host'); document.body.appendChild(host);
+      try { paginate(bl, host, 'h'); return [...host.querySelectorAll('.rp-body h1')].filter(h => h.previousElementSibling).map(h => { const b = h.closest('.rp-body'); return (h.getBoundingClientRect().top - b.getBoundingClientRect().top) / b.clientHeight; }); } finally { host.remove(); } }""")
+    ok(all(x < 0.4 for x in n2), f"長い中身のあとで改ページしない: {n2}")
+    # 1地域だけの「疾病分類×地域」は件数の表
+    t = app.js("async () => (await reportBlocksFor('2026-08', new Set(['stats']), null, { span: 12, regions: ['アフリカ'], posts: [], stats: ['heatcat'] })).blocks.filter(e => e && e.nodeType === 1).map(e => e.tagName + ':' + e.textContent).join('\\n')")
+    ok("TABLE:疾病分類件数割合" in t and "対象が1地域（アフリカ）" in t, f"1地域の疾病分類×地域: {t[-400:]}")
+    eq(app.errors, [], "画面のエラー")
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")

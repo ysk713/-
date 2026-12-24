@@ -113,7 +113,7 @@
 
     // ---- ブロック → 段落
     const conv = async (el) => {
-      if (el === "break") return PAGE_BREAK;
+      if (el === "break" || el === "softbreak") return PAGE_BREAK;
       if (!el || el.nodeType !== 1) return "";
       const tag = el.tagName, cl = el.classList;
       if (/^H[1-3]$/.test(tag)) {
@@ -167,9 +167,9 @@
     let body = "";
     let prevBreak = true;
     // 章の見出し（見出し1）は「改ページしてから」の書式なので、その直前の改ページは入れない（白いページができないように）
-    const nextIsH1 = (i) => { for (let k = i + 1; k < blocks.length; k++) { const x = blocks[k]; if (x === "break" || !x || x.nodeType !== 1) continue; return x.tagName === "H1"; } return false; };
+    const nextIsH1 = (i) => { for (let k = i + 1; k < blocks.length; k++) { const x = blocks[k]; if (x === "break" || x === "softbreak" || !x || x.nodeType !== 1) continue; return x.tagName === "H1"; } return false; };
     for (const [bi, b] of blocks.entries()) {
-      if (b === "break") { if (!prevBreak && !nextIsH1(bi)) body += PAGE_BREAK; prevBreak = true; continue; }
+      if (b === "break" || b === "softbreak") { if (!prevBreak && !nextIsH1(bi)) body += PAGE_BREAK; prevBreak = true; continue; }
       const x = await conv(b);
       if (x) { body += x; prevBreak = false; }
     }

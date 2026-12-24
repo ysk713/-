@@ -9626,6 +9626,8 @@ const rp = {
     return t;
   },
   BREAK: "break",
+  // 章の前の改ページ：前のページの中身が3分の1に満たないときは改ページせず、そのまま続ける（白紙に近いページを作らない）
+  SOFT: "softbreak",
 };
 
 function paginate(blocks, host, header) {
@@ -9650,6 +9652,14 @@ function paginate(blocks, host, header) {
   let first = true;
   for (const b of blocks) {
     if (b === rp.BREAK) { if (body && body.children.length) turn(); continue; }
+    if (b === rp.SOFT) {
+      if (body && body.children.length) {
+        const top = body.getBoundingClientRect().top, used = Math.max(...[...body.children].map((c) => c.getBoundingClientRect().bottom)) - top;
+        if (used >= body.clientHeight / 3) turn();
+        else body.appendChild(rp.el("div", "rp-gap"));
+      }
+      continue;
+    }
     if (first) { newPage(b.classList.contains("rp-coverbox")); first = false; }
     body.appendChild(b);
     if (fits()) continue;
@@ -10093,7 +10103,9 @@ async function statsBlocks(m, span, items, noteIds = null) {
     const catTot = {};
     for (const f of facts) for (const [c, v] of Object.entries(f.cats)) catTot[c] = (catTot[c] || 0) + v;
     const cs = Object.entries(catTot).sort((a, b) => b[1] - a[1]).slice(0, 10).map((x) => x[0]);
-    out.push(await heatImg("疾病分類×地域の件数（色は分類ごとに最も多い地域を赤く）", cs.map(shortCat), regs,
+    // 1地域だけでは地域を比べる図にならない（1列で全部同じ色）ので、分類ごとの件数の表にする
+    if (regs.length < 2) { out.push(TABLE(["疾病分類", "件数", "割合"], cs.map((c) => [shortCat(c), catTot[c].toLocaleString(), `${(100 * catTot[c] / (sum(Object.values(catTot), (v) => v) || 1)).toFixed(1)}%`]))); out.push(P(`※対象が1地域（${regs[0] || ""}）なので、地域を比べる図は省き、疾病分類ごとの件数（多い順・上位10）を載せた。`, "rp-note")); }
+    else out.push(await heatImg("疾病分類×地域の件数（色は分類ごとに最も多い地域を赤く）", cs.map(shortCat), regs,
       cs.map((c) => regs.map((g) => sum(facts.filter((f) => f.region === g), (f) => f.cats[c] || 0))), true, Math.max(360, 30 * cs.length + 130)));
   }
   if (on("heatdis")) {
@@ -10631,7 +10643,7 @@ async function periodBlocks(m, span, sections, head) {
   }
 
   if (on("diseases")) {
-    ch.push(BREAK);
+    ch.push(rp.SOFT);
     sec("diseases");
     if (dis.length) {
       const cats = CATEGORIES.filter((c) => c !== Z && dis.some((d) => d.category === c) && !(fewHide(dis) && isMentalLike("", c)));
@@ -10653,7 +10665,7 @@ async function periodBlocks(m, span, sections, head) {
   }
 
   if (on("stats")) {
-    ch.push(BREAK);
+    ch.push(rp.SOFT);
     sec("stats");
     (await statsBlocks(m, span, head.stats || STAT_ITEMS.map((x) => x[0]), head.statNotes)).forEach((b) => ch.push(b));
   }
@@ -10689,10 +10701,10 @@ async function periodBlocks(m, span, sections, head) {
   if (on("offrate")) { sec("offrate"); (await submitBlocks(ms, m, "officers")).forEach((b) => ch.push(b)); }
   // AIの回答は、データの章のあとに「参考（未検証）」として置く（アプリで確かめた数字と区別するため）
   if (on("aisum") || on("ai")) {
-    if (on("ai")) { ch.push(BREAK); sec("ai"); ch.push(P("※AIの回答をそのまま載せた参考です。数字・事実はアプリの集計で確かめてください。", "rp-note")); for (const nt of aiNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); }
+    if (on("ai")) { ch.push(rp.SOFT); sec("ai"); ch.push(P("※AIの回答をそのまま載せた参考です。数字・事実はアプリの集計で確かめてください。", "rp-note")); for (const nt of aiNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); }
   }
   if (on("summary")) {
-    ch.push(BREAK);
+    ch.push(rp.SOFT);
     sec("summary");
     for (const g of [...REGIONS, "未分類"]) {
       const ps = posts.filter((x) => regionOf(x) === g);
@@ -10848,7 +10860,7 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
   }
 
   if (on("diseases")) {
-  ch.push(BREAK);
+  ch.push(rp.SOFT);
   sec("diseases");
   if (dis.length) {
     const di = donutItems(m);
@@ -10872,7 +10884,7 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
   }
 
   if (on("stats")) {
-  ch.push(BREAK);
+  ch.push(rp.SOFT);
   sec("stats");
   (await statsBlocks(m, 1, head.stats || STAT_ITEMS.map((x) => x[0]), head.statNotes)).forEach((b) => ch.push(b));
   }
@@ -10907,10 +10919,10 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
   if (on("offrate")) { sec("offrate"); (await submitBlocks([m], m, "officers")).forEach((b) => ch.push(b)); }
   // AIの回答は、データの章のあとに「参考（未検証）」として置く（アプリで確かめた数字と区別するため）
   if (on("aisum") || on("ai")) {
-    if (on("ai")) { ch.push(BREAK); sec("ai"); ch.push(P("※AIの回答をそのまま載せた参考です。数字・事実はアプリの集計で確かめてください。", "rp-note")); for (const nt of aiNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); }
+    if (on("ai")) { ch.push(rp.SOFT); sec("ai"); ch.push(P("※AIの回答をそのまま載せた参考です。数字・事実はアプリの集計で確かめてください。", "rp-note")); for (const nt of aiNotes) aiNoteBlocks(nt).forEach((b) => ch.push(b)); }
   }
   if (on("summary")) {
-  ch.push(BREAK);
+  ch.push(rp.SOFT);
   sec("summary");
   for (const g of [...REGIONS, "未分類"]) {
     const rs = rep.filter((r) => r.region === g), mm = miss.filter((x) => x.region === g);
