@@ -300,3 +300,5 @@ console.log("12/1b ok");
 assert.strictEqual(O.staffCode("職員コード : Al1574"), "A11574");
 assert.strictEqual(O.staffCode("職員コード：A12345"), "A12345");
 assert.strictEqual(O.staffCode("職員コード：28137"), "28137");
+// 「チラージン」（ヂをジと書いたもの）と、μg が「虐」「上席」に崩れたもの
+assert.deepStrictEqual(O.extractDrugs("(1) チラージンS錠75虐1 x 朝1T", n => /チラージン/.test(n)).map(d => [d.name, d.strength, d.unit]), [["チラージンS錠75μg", "75", "μg"]]);

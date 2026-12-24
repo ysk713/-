@@ -268,7 +268,7 @@
     // 日数：その薬の行から下で最初の「〇日分」（薬ごとに日数の行があるとき：1〜3は100日分、4は84日分…）。無ければ文書全体から
     const DAYS_RE = /([0-9]{1,3})\s*(?:日|目|回)分(?![使便用量]|.{0,2}[使便]用)/;
     const daysFrom = (i, pos) => { const r0 = lines[i].slice(pos).match(DAYS_RE); if (r0) return r0[1]; for (let k = i + 1; k < lines.length; k++) { const r = lines[k].match(DAYS_RE); if (r) return r[1]; } return (clean(text).match(DAYS_RE) || [])[1]; };
-    const NAME = /([ァ-ヶー一-龠A-Za-z・]{2,30}?(?:OD錠|口腔内崩壊錠|徐放錠|配合錠|錠|カプセル|顆粒|細粒|散|テープ|パップ))[\s|｜\[\]]*(?:([0-9.]+)\s*(mg|μg|µg|ug|g|ミリグラム))?/g;   // 含有量は単位があるときだけ（「配合錠1日1回」の1を含有量にしない）
+    const NAME = /([ァ-ヶー一-龠A-Za-z・]{2,30}?(?:OD錠|口腔内崩壊錠|徐放錠|配合錠|錠|カプセル|顆粒|細粒|散|テープ|パップ))[\s|｜\[\]]*(?:([0-9.]+)\s*(mg|μg|µg|ug|g|ミリグラム|虐|上席))?/g;   // 「μg」の字の崩れ（75虐・75上席）   // 含有量は単位があるときだけ（「配合錠1日1回」の1を含有量にしない）
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       let m;
@@ -278,13 +278,13 @@
         let nm = m[1];
         const inV = VOCAB.drugs.filter(x => x.length >= 3 && nm.includes(x)).sort((a, b) => b.length - a.length)[0];
         if (inV) { const k = nm.indexOf(inV), after = nm.slice(k + inV.length); if (k > 0 && k <= 2) nm = nm.slice(k); if (/^[ァ-ヶー]{1,2}(?=錠|カプセル)/.test(nm.slice(inV.length)) && !VOCAB.drugs.includes(nm.replace(/(錠|カプセル).*$/, ""))) nm = inV + nm.slice(inV.length).replace(/^[ァ-ヶー]{1,2}/, ""); void after; }
-        const name = nm + (m[2] ? m[2] + (m[3] || "") : "");
+        const name = nm + (m[2] ? m[2] + (m[3] || "").replace(/虐|上席/, "μg") : "");
         const near = line.slice(m.index) + " " + (lines[i + 1] || "");   // 用法・日数が次の行に書かれることもある
         const rest = line.slice(m.index + m[0].length);
         const perDay = dailyUnits(rest) || dailyUnits(lines[i + 1] || "");
         const days = daysFrom(i, m.index);   // 見出しの「１日分使用量」は日数ではない。頓用は「24回分」
         const prn = /頓用|頓服|時頓/.test(near);
-        out.push({ name, strength: m[2] || "", unit: (m[3] || "mg").replace(/µg|ug/, "μg").replace("ミリグラム", "mg"), perDay: perDay || (prn ? onceUnits(rest) : ""), days: prn ? (days || "") : fixDays(days), prn });
+        out.push({ name, strength: m[2] || "", unit: (m[3] || "mg").replace(/µg|ug|虐|上席/, "μg").replace("ミリグラム", "mg"), perDay: perDay || (prn ? onceUnits(rest) : ""), days: prn ? (days || "") : fixDays(days), prn });
       }
     }
     // 漢方（ツムラ43 六君子湯 1回1包 1日3回）
