@@ -11,7 +11,7 @@ SONGS = []
 for s in json.load(open(os.path.join(HERE, "..", "lyrics", "gazou_draft.json"), encoding="utf-8")):
     def sp(l, qid):
         return [{"text": t.strip(), "yomi": y.strip(), "qid": qid} for x in l for t, y in zip(x[0].split("／"), x[1].split("／"))]
-    lines = [l for i, d in enumerate(s["q"]) for l in (sp(s["msg"], None) if i == 3 else []) + sp(d["l"], d["qid"])]   # 安心メッセージは3問目のあと
+    lines = [l for i, d in enumerate(s["q"]) for l in (sp(s["msg"], None) if i == 3 else []) + (sp(s["kokoro"], None) if i == 1 and s.get("kokoro") else []) + sp(d["l"], d["qid"])]   # 安心メッセージは3問目のあと
     mora = sum(len(re.sub(r"[\s／【】、。・]", "", l["yomi"])) for l in lines)
     SONGS.append((s["name"], lines, A.lyrics_for(lines, "duet"), round(max(len(lines) * 3.6, mora / 5.2) + 6)))
 ONLY = {int(x) for x in sys.argv[2:] if x.isdigit()}   # 作る曲の番号（書かなければ全部）
@@ -52,6 +52,8 @@ for n, (name, lines, ly, dur) in enumerate(SONGS, 1):
         bad = [i for i, x in enumerate(rr) if x is not None and x < .5]
         ok = [x for x in rr if x is not None]
         print(f"{tr + 1} 回目: 聞き取れた割合 {sum(ok) / len(ok):.2f}  聞き取れない行 {len(bad)}/{len(lines)} {[lines[i]['text'] for i in bad]}", flush=True)
-        k = (sum(3 if "【" in lines[i]["text"] else 1 for i in bad), -sum(ok))   # 答えの病名が聞き取れないのは3行ぶんに数える
+        must = [w for w in os.environ.get("MUST", "").split(",") if w]   # 利用者が「歌えていない」と言った言葉。その行が聞き取れなければ10行ぶんに数える（2026-12-25）
+        mbad = [i for i, x in enumerate(rr) if x is not None and x < .7 and any(w in lines[i]["text"] for w in must)]
+        k = (sum(3 if "【" in lines[i]["text"] else 1 for i in bad) + 10 * len(mbad), -sum(ok))   # 答えの病名が聞き取れないのは3行ぶんに数える
         if best is None or k < best:
             best = k; shutil.copy(dst, os.path.join(out_dir, f"song{n}_best.mp3")); print("  ↑ best", flush=True)

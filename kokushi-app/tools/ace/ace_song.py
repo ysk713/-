@@ -125,12 +125,31 @@ def add_calm(lines, key, meta):
     calm = json.load(open(os.path.join(HERE, "calm.json"), encoding="utf-8"))
     used = [l["calm"] for m in meta.values() for l in m["lines"] if l.get("calm") is not None]
     rng = random.Random("calm-" + key)
-    few = min(used.count(i) for i in range(len(calm)))   # ほかの曲で使っていないものから選ぶ
-    c = rng.choice([i for i in range(len(calm)) if used.count(i) == few])
+    pool = range(int(os.environ.get("CALM_FROM", "0")), len(calm))   # CALM_FROM：この番号より後の（新しく書いた）ものだけから選ぶ
+    few = min(used.count(i) for i in pool)   # ほかの曲で使っていないものから選ぶ
+    c = rng.choice([i for i in pool if used.count(i) == few])
     x = calm[c]
     new = [{"text": t, "yomi": y, "qid": None, "calm": c} for a, b in ((0, 1), (2, 3)) for t, y in zip(x[a].split("／"), x[b].split("／"))]
     cuts = [i for i in range(1, len(lines)) if lines[i]["qid"] != lines[i - 1]["qid"]]
     cuts = cuts[1:] or cuts or [len(lines)]   # 最初の1問のすぐあとは避ける
+    at = rng.choice(cuts)
+    return lines[:at] + new + lines[at:]
+
+
+def add_kokoro(lines, key, meta):
+    """KOKORO=1 のとき、作り直す曲の途中（過去問の組と組の間で、安心メッセージとは別の所）に、新しく書いた医師の心得（kokoro.json）を1組（短い4行）入れる（2026-12-25）。
+    過去問ではないので qid は None。ほかの曲でまだ使っていないものから選ぶ。もう入っている曲はそのまま"""
+    if os.environ.get("KOKORO") != "1" or any(l.get("kokoro") is not None for l in lines):
+        return lines
+    kk = json.load(open(os.path.join(HERE, "kokoro.json"), encoding="utf-8"))
+    used = [l["kokoro"] for m in meta.values() for l in m["lines"] if l.get("kokoro") is not None]
+    rng = random.Random("kokoro-" + key)
+    few = min(used.count(i) for i in range(len(kk)))
+    c = rng.choice([i for i in range(len(kk)) if used.count(i) == few])
+    x = kk[c]
+    new = [{"text": t, "yomi": y, "qid": None, "kokoro": c} for a, b in ((0, 1), (2, 3)) for t, y in zip(x[a].split("／"), x[b].split("／"))]
+    cuts = [i for i in range(1, len(lines)) if lines[i]["qid"] != lines[i - 1]["qid"] and lines[i]["qid"] is not None and lines[i - 1]["qid"] is not None]
+    cuts = cuts[1:] or cuts or [len(lines)]
     at = rng.choice(cuts)
     return lines[:at] + new + lines[at:]
 
@@ -314,6 +333,7 @@ def main():
         if not lines:
             print("✗", sub, "歌詞なし", flush=True); continue
         lines = add_calm(lines, key, meta)
+        lines = add_kokoro(lines, key, meta)
         ly = lyrics_for(lines, rap)
         # 曲の長さ：1行の歌はおよそ3.6秒。長さに余裕があると、前奏・間奏・後奏が長くなるので、ほぼ歌の分だけにする
         # ただし字数の多い歌詞は詰め込まれて歌い飛ばされるので、1秒あたり5.2音に収まる長さは取る（2026-12-09）
@@ -361,10 +381,13 @@ def main():
                     json.dump({"yomi": [l["yomi"] or l["text"] for l in lines], "heard": heard}, open(wf, "w"), ensure_ascii=False)
                     rr = json.loads(subprocess.run(["/opt/anaconda3/bin/python3", os.path.join(HERE, "asr_score.py"), wf], capture_output=True, text=True, check=True).stdout)
                     bad = [i for i, r in enumerate(rr) if r is not None and r < .5]
+                    # MUST：利用者が「歌えていない」と言った言葉（カンマ区切り）。その言葉の入った行が聞き取れなければ10点足す（2026-12-25）
+                    must = [w for w in os.environ.get("MUST", "").split(",") if w]
+                    mbad = [i for i, r in enumerate(rr) if r is not None and r < .7 and any(w in lines[i]["text"] for w in must)]
                     late = bool(mk) and mk[-1] is not None and mk[-1] > float(dur) - 4
                     nbad = len(bad)
-                    sc += nbad * float(os.environ.get("ASR_W", "1")) + (5 if late else 0)  # ASR_W：聞き取れない行1行の重み
-                    note = f"  聞き取れない行 {len(bad)} {[lines[i]['text'][:12] for i in bad]}" + ("  最後の行が終わりぎりぎり" if late else "")
+                    sc += nbad * float(os.environ.get("ASR_W", "1")) + (5 if late else 0) + 10 * len(mbad)  # ASR_W：聞き取れない行1行の重み
+                    note = f"  聞き取れない行 {len(bad)} {[lines[i]['text'][:12] for i in bad]}" + (f"  指摘の言葉が聞き取れない {[lines[i]['text'][:12] for i in mbad]}" if mbad else "") + ("  最後の行が終わりぎりぎり" if late else "")
                 except Exception as e:
                     note = f"  聞き取り失敗 {e}"
             print(f"  {key} {tr + 1} 回目  点 {sc:.1f}{note}", flush=True)
