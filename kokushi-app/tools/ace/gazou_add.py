@@ -11,7 +11,7 @@ from export_app import fill
 n, mp3 = int(sys.argv[1]), os.path.abspath(sys.argv[2])
 s = json.load(open(os.path.join(HERE, "..", "lyrics", "gazou_draft.json"), encoding="utf-8"))[n - 1]
 sp = lambda l, qid: [{"text": t.strip(), "yomi": y.strip(), "qid": qid} for x in l for t, y in zip(x[0].split("／"), x[1].split("／"))]
-lines = [l for i, d in enumerate(s["q"]) for l in (sp(s["msg"], None) if i == 3 else []) + sp(d["l"], d["qid"])]
+lines = [l for i, d in enumerate(s["q"]) for l in (sp(s["msg"], None) if i == 3 else []) + (sp(s["kokoro"], None) if i == 1 and s.get("kokoro") else []) + sp(d["l"], d["qid"])]
 code = ("import json,sys,mlx_whisper;r=mlx_whisper.transcribe(sys.argv[1],path_or_hf_repo='mlx-community/whisper-large-v3-turbo',language='ja',"
         "word_timestamps=True,condition_on_previous_text=False,verbose=None);print(json.dumps([[float(w['start']),w['word']] for s in r['segments'] for w in s.get('words',[])]))")
 ws = json.loads(subprocess.run([os.path.expanduser("~/AIworkplace/tools-ext/whisper-env/bin/python"), "-c", code, mp3],
