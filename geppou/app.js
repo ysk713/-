@@ -9630,6 +9630,20 @@ const rp = {
   SOFT: "softbreak",
 };
 
+// レポートの「分類別・地域別件数」の表。1地域だけのときは地域の列と計が同じ数になるので、「件数・割合」の表にする
+function catRegionTable(allCats, regs, prevOf) {
+  const tot = (v) => v.reduce((x, y) => x + y, 0), all = allCats.reduce((x, [, v]) => x + tot(v), 0) || 1;
+  const prevH = prevOf ? ["前の期間"] : [], prevV = (c) => (prevOf ? [prevOf(c).toLocaleString()] : []);
+  if (regs.length < 2) return rp.TABLE(["疾病分類", "件数", "割合", ...prevH], allCats.map(([c, v]) => [shortCat(c), tot(v).toLocaleString(), `${(100 * tot(v) / all).toFixed(1)}%`, ...prevV(c)]));
+  return rp.TABLE(["疾病分類", ...regs, "計", ...prevH], allCats.map(([c, v]) => [shortCat(c), ...v.map((x) => x.toLocaleString()), tot(v).toLocaleString(), ...prevV(c)]));
+}
+// 「診断名トップ10」の表。1公館だけのときは「公館数」が全部1になるので、その列を出さない
+function topTenTable(dis) {
+  const top = topDiseases(privTop(dis)), one = new Set(dis.map((d) => d.post)).size < 2;
+  return one ? rp.TABLE(["順位", "診断名", "分類", "件数"], top.map((x, i) => [String(i + 1), x.name, shortCat(x.category), x.count.toLocaleString()]), { widths: [8, 50, 28, 14] })
+    : rp.TABLE(["順位", "診断名", "分類", "件数", "公館数"], top.map((x, i) => [String(i + 1), x.name, shortCat(x.category), x.count.toLocaleString(), String(x.posts)]), { widths: [8, 42, 26, 12, 12] });
+}
+
 function paginate(blocks, host, header) {
   const pages = [];
   let body;
@@ -10655,10 +10669,9 @@ async function periodBlocks(m, span, sections, head) {
         .map((c) => [c, regs.map((g) => sum(dis.filter((d) => d.region === g && d.category === c), (d) => d.count))])
         .sort((a, b) => b[1].reduce((x, y) => x + y, 0) - a[1].reduce((x, y) => x + y, 0));
       // 比べる前の期間がない（全期間など）ときは「前の期間」の列を出さない
-      ch.push(prevDis.length ? TABLE(["疾病分類", ...regs, "計", "前の期間"], allCats.map(([c, v]) => [shortCat(c), ...v.map(String), String(v.reduce((x, y) => x + y, 0)), String(sum(prevDis.filter((d) => d.category === c), (d) => d.count))]))
-        : TABLE(["疾病分類", ...regs, "計"], allCats.map(([c, v]) => [shortCat(c), ...v.map(String), String(v.reduce((x, y) => x + y, 0))])));
+      ch.push(catRegionTable(allCats, regs, prevDis.length ? (c) => sum(prevDis.filter((d) => d.category === c), (d) => d.count) : null));
       ch.push(H("診断名トップ10（期間の合計・検診・予防接種等を除く）", 2));
-      ch.push(TABLE(["順位", "診断名", "分類", "件数", "公館数"], topDiseases(privTop(dis)).map((x, i) => [String(i + 1), x.name, shortCat(x.category), String(x.count), String(x.posts)]), { widths: [8, 42, 26, 12, 12] }));
+      ch.push(topTenTable(dis));
     if (fewHide(dis)) ch.push(P(FEW_NOTE, "rp-note"));
     if (dis.some((d) => /妊娠中/.test(d.name))) ch.push(P("※「妊娠中の感冒」「妊娠中の便秘」のように書かれた病名は、妊娠・出産として数えています（かぜ・便秘などの件数には入りません。公館別にも載せません）。", "rp-note"));
     } else ch.push(P("乙表データなし"));
@@ -10875,9 +10888,9 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
     const allCats = CATEGORIES.filter((c) => dis.some((d) => d.category === c) && !(fewHide(dis) && isMentalLike("", c)))
       .map((c) => [c, regs.map((g) => sum(dis.filter((d) => d.region === g && d.category === c), (d) => d.count))])
       .sort((a, b) => b[1].reduce((x, y) => x + y, 0) - a[1].reduce((x, y) => x + y, 0));
-    ch.push(TABLE(["疾病分類", ...regs, "計"], allCats.map(([c, v]) => [shortCat(c), ...v.map(String), String(v.reduce((x, y) => x + y, 0))])));
+    ch.push(catRegionTable(allCats, regs, null));
     ch.push(H("診断名トップ10（検診・予防接種等を除く）", 2));
-    ch.push(TABLE(["順位", "診断名", "分類", "件数", "公館数"], topDiseases(privTop(dis)).map((x, i) => [String(i + 1), x.name, shortCat(x.category), String(x.count), String(x.posts)]), { widths: [8, 42, 26, 12, 12] }));
+    ch.push(topTenTable(dis));
     if (fewHide(dis)) ch.push(P(FEW_NOTE, "rp-note"));
     if (dis.some((d) => /妊娠中/.test(d.name))) ch.push(P("※「妊娠中の感冒」「妊娠中の便秘」のように書かれた病名は、妊娠・出産として数えています（かぜ・便秘などの件数には入りません。公館別にも載せません）。", "rp-note"));
   } else ch.push(P("乙表データなし"));

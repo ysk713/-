@@ -2903,7 +2903,7 @@ def t_daily_cv_an(browser, base):
             let one;
             try { one = (await withRegions([], () => periodBlocks('2026-08', 12, new Set(['diseases']), { label: '', scope: '' }), ['ケニア'])).map(e => e.textContent).join('\\n'); } finally { PRIV_MENTAL = false; }
             const ai = aiText('2026-08', new Set(['top', 'cats']), { regions: [], posts: ['ケニア'] });
-            const split = await withRegions(['中南米'], () => withSplitRegions(() => periodBlocks('2026-08', 12, new Set(['diseases']), { label: '', scope: '' })));
+            const split = await withRegions(['中南米', '北米'], () => withSplitRegions(() => periodBlocks('2026-08', 12, new Set(['diseases']), { label: '', scope: '' })));
             const sp = split.map(e => e.textContent).join('\\n');
             savePref('homePost', 'ケニア');
             return { cls, cv, sub, one, ai, sp, regsAfter: REGIONS.slice() };
@@ -3796,6 +3796,19 @@ def t_daily_fix_1224(app):
     # 1地域だけの「疾病分類×地域」は件数の表
     t = app.js("async () => (await reportBlocksFor('2026-08', new Set(['stats']), null, { span: 12, regions: ['アフリカ'], posts: [], stats: ['heatcat'] })).blocks.filter(e => e && e.nodeType === 1).map(e => e.tagName + ':' + e.textContent).join('\\n')")
     ok("TABLE:疾病分類件数割合" in t and "対象が1地域（アフリカ）" in t, f"1地域の疾病分類×地域: {t[-400:]}")
+    eq(app.errors, [], "画面のエラー")
+
+@test("12-25 の日替わりチェックの指摘：悪性症候群・腹腔内の膿瘍などの分類、1地域の分類別件数は件数と割合、1公館の診断名トップ10は公館数なし")
+def t_daily_fix_1225(app):
+    c = app.js("['悪性症候群', '神経遮断薬悪性症候群', '悪性リンパ腫', '虫垂周囲膿瘍', '腸腰筋膿瘍', '皮下膿瘍', '骨盤臓器脱', '直腸瘤', '反回神経麻痺', '刺咬症', 'セロトニン症候群', '粘液水腫'].map(n => shortCat(classify(n)))")
+    eq(c, ["神経", "神経", "新生物", "消化器", "筋骨格", "皮膚", "腎尿路生殖器", "腎尿路生殖器", "呼吸器", "外傷・中毒", "外傷・中毒", "内分泌・代謝"], "分類")
+    heads = """async (o) => (await reportBlocksFor('2026-08', new Set(['diseases']), null, o)).blocks.filter(e => e && e.tagName === 'TABLE').map(e => [...e.tHead.rows[0].cells].map(x => x.textContent).join('|'))"""
+    one = app.js(f"({heads})({{ span: 12, regions: [], posts: ['ケニア'] }})")
+    ok("疾病分類|件数|割合" in one and "順位|診断名|分類|件数" in one and not any("公館数" in h for h in one), f"1公館: {one}")
+    many = app.js(f"({heads})({{ span: 12, regions: [], posts: [] }})")
+    ok(any(h.startswith("疾病分類|アフリカ") for h in many) and any(h.endswith("公館数") for h in many), f"全世界: {many}")
+    one1 = app.js(f"({heads})({{ span: 1, regions: [], posts: ['ケニア'] }})")
+    ok("疾病分類|件数|割合" in one1 and not any("公館数" in h for h in one1), f"1公館・1か月: {one1}")
     eq(app.errors, [], "画面のエラー")
 
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
