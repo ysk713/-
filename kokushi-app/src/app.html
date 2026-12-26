@@ -1236,6 +1236,16 @@ function audio(){
   ctx.onstatechange=()=>{if(ctx.state!=="running"&&typeof P!=="undefined"&&P.on)setTimeout(()=>ctx.resume().catch(()=>{}),150)};
   A={ctx,comp,noise:nb,ir};return A;
 }
+/* ほかのアプリから戻ると音が鳴らない（2026-12-26 ユーザー）：iPhone はほかのアプリに音を取られると音の出口（AudioContext）と audio を止め、resume() でも戻らないことがある。
+   画面を離れて戻ったら aStale の印を付け、次に作曲の曲を鳴らすときに出口を作り直す（アプリの再起動と同じ）。裏で流れ続けていたときは触らない。止められていたら画面も「一時停止」に合わせる */
+let aStale=false,wasHidden=false;
+function freshAudio(){aStale=false;if(!A)return;const c=A.ctx;c.onstatechange=null;c.suspend().catch(()=>{});setTimeout(()=>c.close().catch(()=>{}),20000);A=null;audio()}   // すぐ閉じると読み込み中の音が迷子になる
+document.addEventListener("visibilitychange",()=>{if(document.hidden){wasHidden=true;return}if(!wasHidden)return;wasHidden=false;
+  if(!P.on){aStale=true;if(!FA.paused)fsWatch();return}
+  aCheck()});
+// 1.2秒たっても音の時計が進まなければ、止められている。retry＝自分で再生を押した直後なので、1回だけ作り直して続きから鳴らす
+function aCheck(retry){const c=A.ctx,ct=c.currentTime,b=P.bus;setTimeout(()=>{if(!P.on||P.bus!==b||A.ctx!==c||document.hidden)return;if(c.state==="running"&&c.currentTime>ct+.3){aCheck.n=0;return}
+  pausePlay();aStale=true;if(retry&&!aCheck.n){aCheck.n=1;resumePlay()}else aCheck.n=0},1200)}
 // 音声ファイル（mp3）を読む。iPhone アプリ（Capacitor）は音声ファイルを範囲指定つきで返し、普通に読むと失敗（HTTP 0）することがあるため、範囲指定つき→XHR の順に読み直す
 async function getBytes(url){
   try{const r=await fetch(url);if(r.ok)return await r.arrayBuffer();
@@ -1662,7 +1672,7 @@ function tick(){
   }
 }
 function play(from){
-  if(!SG.song)return;
+  if(!SG.song)return;if(aStale&&!P.on)freshAudio();
   // 完成曲（audio 要素）を使ったあとは、iPhone が作曲側の音の出口を止めたままにすることがある。少し待ってから何度か起こし直す。
   // 2026-12-19 完成曲を一時停止してから作曲の曲を流すと鳴らなかった（それまでは完成曲が流れている最中のときしか起こし直していなかった）
   if(!FA.paused)FA.pause();
@@ -1670,7 +1680,7 @@ function play(from){
   if(useClips()&&!P._waited){const ids=SG.song.lines.flatMap(l=>{const sid=useSing()&&singId(l);return sid&&CLIP.man.clips[sid]?[sid]:l.clips||[]}).filter((id,i,x)=>CLIP.man.clips[id]&&!CLIP.buf[id]&&x.indexOf(id)===i);
     if(ids.length){unlockAudio();audio();A.ctx.resume();P._waited=true;Promise.race([Promise.all(ids.map(loadClip)),new Promise(r=>setTimeout(r,20000))]).then(()=>{play(from);P._waited=false});return}}unlockAudio();audio();A.ctx.resume();stopPlay(true);preload();preloadClips();P.paused=false;
   P.bus=makeBus();P.on=true;P.bar=Math.max(0,Math.min(totalBars()-1,from|0));P.next=A.ctx.currentTime+.15;P.t0=P.next;P.log=[];P.line=-2;P.end=0;
-  P.timer=setInterval(tick,40);tick();P.raf=requestAnimationFrame(frame);updateMini();syncPlayBtn();
+  P.timer=setInterval(tick,40);tick();P.raf=requestAnimationFrame(frame);updateMini();syncPlayBtn();aCheck(true);
 }
 // 再生を止めずに音の通り道だけ作り直す（ジャンル変更時）
 function swapBus(){
@@ -2061,7 +2071,7 @@ async function buildOffline(){
   }catch(e){say("保存できませんでした："+(e.message||e))}
 }
 function testVoice(){
-  unlockAudio();audio();A.ctx.resume();const li=0;
+  if(aStale&&!P.on)freshAudio();unlockAudio();audio();A.ctx.resume().catch(()=>{});const li=0;
   if(SG.vocal==="read"||SG.vocal==="rap"){speak(li);return}
   if(SG.vocal==="vox"&&SG.vox){const s=A.ctx.createBufferSource();s.buffer=SG.vox.buf;s.connect(A.comp);s.start(A.ctx.currentTime,SG.vox.onset);s.stop(A.ctx.currentTime+4);return}
   // 歌う：伴奏なしで1行目だけ歌う
@@ -2277,7 +2287,12 @@ function fsPlay(i,at){const s=FS.list[i];if(!s)return;if(typeof P!=="undefined"&
   if(FS.i!==i){FA.pause();fsResetTrack();FS.resumeAt=null;FS.i=i;FS.line=-1;FA.src="songs/"+s.file;FA.load();fsApplyRate();if(view==="song")render()}
   if(at==null&&FS.resumeAt==null&&fresh&&fsIntroStart(s)>0)at=fsIntroStart(s);
   if(fresh&&at!=null)FS.heard=Math.max(FS.heard,at);   // 続きから・前奏とばしで始めた分は聞いたことにする（最後まで聞けば数える。2026-12-20）
-  if(at!=null)fsSeekTo(at);else if(FS.resumeAt!=null)fsSeekTo(FS.resumeAt);FA.play().catch(()=>{})}
+  if(at!=null)fsSeekTo(at);else if(FS.resumeAt!=null)fsSeekTo(FS.resumeAt);FA.play().catch(()=>{});fsWatch()}
+// 再生にして1.5秒たっても曲が進まないとき（ほかのアプリから戻ったあとなど）は、読み込み直して同じ所から鳴らす（1回だけ。だめなら一時停止に）
+let fsWTok=0;
+function fsWatch(again){const k=++fsWTok,i=FS.i,t=FA.currentTime;setTimeout(()=>{if(k!==fsWTok||i!==FS.i||FA.paused||FA.ended||document.hidden||FA.currentTime!==t)return;
+  if(FA.readyState<3){fsWatch(again);return}
+  if(again){FA.pause();return}FA.load();fsApplyRate();fsSeekTo(t);FA.play().catch(()=>{});fsWatch(true)},1500)}
 function fsHTML(){
   if(!FS.list){fsLoad();return `<section class="panel" aria-label="完成曲"><h2>完成曲を聞く</h2><p class="note">${FS.err?"完成曲を読み込めませんでした。":"読み込み中…"}</p></section>`}
   if(!FS.list.length)return "";
