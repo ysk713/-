@@ -3811,6 +3811,28 @@ def t_daily_fix_1225(app):
     ok("疾病分類|件数|割合" in one1 and not any("公館数" in h for h in one1), f"1公館・1か月: {one1}")
     eq(app.errors, [], "画面のエラー")
 
+@test("12-26 の日替わりチェックの指摘：提出率を四捨五入で100%にしない・締め切りの注、1公館の円グラフと小計・総計、先天の病名などの分類")
+def t_daily_fix_1226(app):
+    c = app.js("['先天性股関節脱臼', '肩関節脱臼', '肥厚性幽門狭窄症', '口蓋裂', '学習障害', '限局性学習症', '縊頸'].map(n => shortCat(classify(n)))")
+    eq(c, ["筋骨格", "外傷・中毒", "消化器", "消化器", "精神・行動", "精神・行動", "外傷・中毒"], "分類")
+    txt = """async (secs, o) => (await reportBlocksFor('2026-08', new Set(secs), null, o)).blocks.filter(e => e && e.nodeType === 1).map(e => e.tagName + ':' + e.textContent).join('\\n')"""
+    # 1公館：地域別の円グラフなし（受診者の内訳だけ）、小計・総計の行なし、見出しは「疾病分類別の件数」
+    r = app.js(f"""async () => {{ const bl = (await reportBlocksFor('2026-08', new Set(['visits', 'diseases']), null, {{ span: 12, regions: [], posts: ['ケニア'] }})).blocks.filter(e => e && e.nodeType === 1);
+      return {{ imgs: bl.filter(e => e.classList && e.classList.contains('rp-fig')).map(e => e.querySelectorAll('img').length), t: bl.map(e => e.textContent).join('\\n') }}; }}""")
+    ok(1 in r["imgs"] and "小計" not in r["t"] and "総計" not in r["t"] and "疾病分類別の件数（期間の合計）" in r["t"] and "分類別・地域別件数" not in r["t"], f"1公館: {r['imgs']} {r['t'][:300]}")
+    r1 = app.js(f"({txt})(['visits'], {{ span: 1, regions: [], posts: ['ケニア'] }})")
+    ok("小計" not in r1 and "総計" not in r1, "1公館・1か月の小計・総計")
+    rw = app.js(f"({txt})(['visits', 'diseases'], {{ span: 12, regions: [], posts: [] }})")
+    ok("小計" in rw and "総計" in rw and "分類別・地域別件数" in rw, "全世界は小計・総計あり")
+    # 提出率：215/216 は 99.5%（100%にしない）、締め切りを過ぎた期間では注を出さない、表の月は古い順
+    pc = app.js("""async () => { const bl = (await reportBlocksFor('2026-08', new Set(['submit']), null, { span: 12, regions: [], posts: [] })).blocks.filter(e => e && e.nodeType === 1);
+      const th = bl.find(e => e.tagName === 'TABLE'); return { s: bl.map(e => e.textContent).join('\\n'), th: th ? [...th.tHead.rows[0].cells].map(c => c.textContent) : [] }; }""")
+    ok("締め切りは翌月15日" not in pc["s"], "締め切りの注")
+    import re as _re
+    m = _re.search(r"期間の提出率：([0-9.]+)%（提出 (\d+)件／対象 (\d+)件）", pc["s"])
+    ok(m and (m.group(2) == m.group(3)) == (m.group(1) == "100"), f"提出率: {m and m.group(0)} / {pc['s'][:400]}")
+    eq(app.errors, [], "画面のエラー")
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")
