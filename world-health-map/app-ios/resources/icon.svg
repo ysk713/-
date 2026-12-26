@@ -1,30 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-<defs>
-<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14a08a"/><stop offset=".5" stop-color="#1874a6"/><stop offset="1" stop-color="#2147c9"/></linearGradient>
-<radialGradient id="glass" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#d9fff6" stop-opacity=".55"/><stop offset=".55" stop-color="#7fd6e0" stop-opacity=".28"/><stop offset="1" stop-color="#2a6fb8" stop-opacity=".35"/></radialGradient>
-<linearGradient id="land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bff3e0"/><stop offset="1" stop-color="#6cc9c9"/></linearGradient>
-<clipPath id="g"><circle cx="470" cy="560" r="270"/></clipPath>
-<filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0a2a5a" flood-opacity=".35"/></filter>
-</defs>
-<rect width="1024" height="1024" fill="url(#bg)"/>
-<g filter="url(#sh)">
-<circle cx="470" cy="560" r="270" fill="url(#glass)" stroke="#dffaf4" stroke-opacity=".7" stroke-width="10"/>
-<g clip-path="url(#g)">
- <g fill="url(#land)" opacity=".92">
-  <path d="M250 400c40-40 110-50 150-30 30 15 20 50 50 60 35 12 40 55 10 75-30 20-70 5-85 40-15 35-5 80-35 95-30 15-60-20-70-60-10-40-55-50-60-95-5-35 15-60 40-85z"/>
-  <path d="M360 640c30-10 60 10 70 45s-5 75-25 105-40 40-50 20c-12-25 5-55-5-85-8-30-20-75 10-85z"/>
-  <path d="M520 360c40-25 110-30 160-5 40 20 70 50 60 85-10 30-50 25-70 50-20 25 0 60-25 80-30 25-80 0-95-35-12-30-50-25-55-60-5-40-5-90 25-115z"/>
-  <path d="M600 600c35-15 80 5 95 40s0 80-30 100c-30 20-70 5-80-30-10-30-20-95 15-110z"/>
- </g>
- <g fill="none" stroke="#e9fffb" stroke-opacity=".55" stroke-width="5">
-  <ellipse cx="470" cy="560" rx="110" ry="270"/><ellipse cx="470" cy="560" rx="210" ry="270"/><path d="M470 290V830"/>
-  <path d="M200 560H740"/><path d="M220 450Q470 410 720 450"/><path d="M220 670Q470 710 720 670"/>
- </g>
-</g>
-<ellipse cx="380" cy="420" rx="90" ry="45" fill="#fff" opacity=".18" transform="rotate(-30 380 420)"/>
-</g>
-<g filter="url(#sh)">
-<path d="M712 470c-75-80-130-125-130-195a130 130 0 0 1 260 0c0 70-55 115-130 195z" fill="#fff"/>
-<rect x="682" y="200" width="60" height="150" rx="10" fill="#e5383b"/><rect x="637" y="245" width="150" height="60" rx="10" fill="#e5383b"/>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="1024" height="1024" font-family="'M PLUS Rounded 1c'">
+<!-- 2026-12-26 ポップ案。文字は M PLUS Rounded 1c の 900。PNG は Chrome で書き出し -->
+<defs></defs>
+<rect width="200" height="200" fill="#13B9B0"></rect><circle cx="92" cy="110" r="68" fill="#4FA8FF"></circle><path d="M36 76q30-22 56-8-2 20-24 20-4 20-30 14zM96 150q26-22 58-6-18 34-52 34z" fill="#7EE05B"></path><circle cx="92" cy="110" r="68" fill="none" stroke="#1B1530" stroke-width="8"></circle><circle cx="72" cy="112" r="7" fill="#1B1530"></circle><circle cx="112" cy="112" r="7" fill="#1B1530"></circle><path d="M80 128q12 16 24 0" fill="none" stroke="#1B1530" stroke-width="6" stroke-linecap="round"></path><path d="M150 96c-48-44-32-84 0-84s48 40 0 84z" fill="#fff" stroke="#1B1530" stroke-width="7" stroke-linejoin="round"></path><path d="M150 62c-28-17-12-37 0-22 12-15 28 5 0 22z" fill="#FF4D6D"></path>
 </svg>
