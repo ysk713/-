@@ -560,3 +560,60 @@ body.map-folded .layout { grid-template-columns: 1fr; grid-template-rows: auto; 
 @media (max-width: 600px) { .callout.city-card.side { padding: 8px 10px 10px; } }
 .callout.mission-card.side:not(.city-card) { min-width: 0; width: min(280px, 62vw); max-width: none; }
 .callout.side:not(.mission-card) { max-width: min(calc(260px * var(--fs)), 62vw); }
+
+/* ---- アプリのアイコンにそろえた見た目（2026-12-27）
+   青緑 #13b9b0・海の青 #4fa8ff・陸の緑 #7ee05b・ピンの赤 #ff4d6d・墨 #1b1530 ---- */
+:root {
+  --bg: #e3f7f5; --surface: #ffffff; --text: #1b1530; --muted: #55566e; --border: #b4dedb;
+  --accent: #08706b; --on-accent: #ffffff; --accent-soft: #cff2ef; --ocean: #a9d5ff; --land-empty: #c9efb9;
+  --hover: #ffd23f; --selected: #13b9b0; --edge: #1b1530; --top: #13b9b0; --cta: #ffd23f;
+  --heat-0: #ffe3e8; --heat-1: #ffb3c1; --heat-2: #ff7d95; --heat-3: #f03e60; --heat-4: #a50f33;
+  --shadow: 0 3px 10px rgba(27, 21, 48, .14);
+  --maru: "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "Arial Rounded MT Bold", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1b1530; --surface: #272043; --text: #f3f1ff; --muted: #bbb5d8; --border: #4b4275;
+    --accent: #5fe0d8; --on-accent: #1b1530; --accent-soft: #1f4a55; --ocean: #22406b; --land-empty: #3e6243;
+    --edge: #8f86c4; --top: #0c6d68;
+    --heat-0: #57303f; --heat-1: #8a3a52; --heat-2: #c24a66; --heat-3: #ff6d88; --heat-4: #ffb3c1;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1b1530; --surface: #272043; --text: #f3f1ff; --muted: #bbb5d8; --border: #4b4275;
+  --accent: #5fe0d8; --on-accent: #1b1530; --accent-soft: #1f4a55; --ocean: #22406b; --land-empty: #3e6243;
+  --edge: #8f86c4; --top: #0c6d68;
+  --heat-0: #57303f; --heat-1: #8a3a52; --heat-2: #c24a66; --heat-3: #ff6d88; --heat-4: #ffb3c1;
+}
+.topbar { background: linear-gradient(var(--top), var(--top)); border-bottom: 3px solid #1b1530; }
+.brand { align-items: center; }
+.brand h1 { font-family: var(--maru); -webkit-text-stroke: .035em currentColor; font-size: calc(21px * var(--fs, 1)); display: flex; align-items: center; gap: 8px; color: #1b1530; }
+.brand .globe { width: 50px; height: 50px; flex: none; }
+.brand > .muted, .brand .font-size-pick { color: #1b1530; }
+:root[data-theme="dark"] .brand h1, :root[data-theme="dark"] .brand > .muted, :root[data-theme="dark"] .brand .font-size-pick { color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .brand h1, :root:not([data-theme="light"]) .brand > .muted, :root:not([data-theme="light"]) .brand .font-size-pick { color: #fff; } }
+.panel h2, .panel h3 { font-family: var(--maru); -webkit-text-stroke: .03em currentColor; }
+.panel h3 .count, .panel h3 .back, .panel h3 .muted, .panel h3 button { -webkit-text-stroke: 0; }
+.lang-tabs { background: var(--surface); border: 2px solid var(--edge); }
+.lang-tabs button[aria-selected="true"], .chip[aria-selected="true"], .chip.type[aria-pressed="true"], .video-size .chip[aria-pressed="true"], .chip.alert.on { background: var(--accent); border-color: var(--edge); color: var(--on-accent); }
+#search, #disease, #font-size { background: var(--surface); border: 2px solid var(--edge); border-radius: 999px; padding-left: 14px; }
+.help-btn { border: 2px solid var(--edge) !important; background: var(--surface) !important; }
+.chip { border-width: 2px; }
+.topbar .chip { border-color: var(--edge); color: var(--text); }
+.topbar .chip[aria-selected="true"] { background: #1b1530; color: #fff; }
+.topbar .chip.aqi[aria-pressed="true"], .topbar .chip.missions[aria-pressed="true"] { color: #fff; }
+.map-tools button, .legend, .tooltip, .callout, .tour-menu { border: 2px solid var(--edge); }
+.map-tools button { border-radius: 12px; }
+.legend, .tooltip { border-radius: 14px; }
+.callout, .tour-menu { border-radius: 18px; }
+.callout::after { border-right: 2px solid var(--edge); border-bottom: 2px solid var(--edge); }
+.map-tour { background: var(--cta); color: #1b1530; border: 2.5px solid #1b1530; box-shadow: var(--shadow); }
+.map-tour[aria-pressed="true"] { border: 2.5px solid var(--edge); }
+.callout-tour:not(.quiet) { background: var(--cta); color: #1b1530; border: 2px solid #1b1530; }
+.country-tour, .callout-news { border-width: 2px; }
+.links a, .video-card, .panel .types, .alert-box, .notice, .empty-video { border-radius: 14px; }
+.links a { border-width: 2px; }
+.tag { border-radius: 999px; }
+:root[data-theme="dark"] .chip.anthem:not(.on) { color: #ffd23f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chip.anthem:not(.on) { color: #ffd23f; } }
+.air-field input { border: 2px solid var(--border); border-radius: 12px; }
