@@ -2788,7 +2788,7 @@ def t_submit_newest_left(browser, base):
         hs = app.js("[...document.querySelectorAll('#submitCard thead th.num')].map(th => th.textContent)")
         ok(len(hs) >= 2 and hs[0] > hs[-1], f"取り込みタブの提出状況で、左が最新の月になっていない: {hs}")
         t = app.js("""async () => (await submitBlocks(spanMonths('2026-08', 6), '2026-08')).map(e => e.outerHTML).join('')""")
-        i8, i3 = t.find(">8月<"), t.find(">3月<")
+        i8, i3 = t.find(">8</th>"), t.find(">3</th>")
         ok(i8 >= 0 and i3 >= 0 and i8 < i3, "PDFの○×表で、左が最新の月になっていない")
     finally:
         app.close()
@@ -3831,6 +3831,26 @@ def t_daily_fix_1226(app):
     import re as _re
     m = _re.search(r"期間の提出率：([0-9.]+)%（提出 (\d+)件／対象 (\d+)件）", pc["s"])
     ok(m and (m.group(2) == m.group(3)) == (m.group(1) == "100"), f"提出率: {m and m.group(0)} / {pc['s'][:400]}")
+    eq(app.errors, [], "画面のエラー")
+
+@test("12-27 の日替わりチェックの指摘：1地域の推移の線・地域の列・記述統計の全体行、提出状況の表の月の見出しと注、リンパ浮腫などの分類")
+def t_daily_fix_1227(app):
+    c = app.js("['リンパ浮腫', '浮腫', '乗り物酔い', '動揺病', 'バーンアウト', '燃え尽き症候群', 'ヘバーデン結節', 'ブシャール結節'].map(n => shortCat(classify(n)))")
+    eq(c, ["循環器", "症状・徴候", "外傷・中毒", "外傷・中毒", "精神・行動", "精神・行動", "筋骨格", "筋骨格"], "分類")
+    heads = """async (secs, o) => (await reportBlocksFor('2026-08', new Set(secs), null, o)).blocks.filter(e => e && e.tagName === 'TABLE').map(e => [...e.tHead.rows[0].cells].map(x => x.textContent).join('|'))"""
+    one = app.js(f"({heads})(['visits'], {{ span: 12, regions: ['アフリカ'], posts: [] }})")
+    ok(any(h.startswith("公館|提出月数") for h in one) and not any(h.startswith("地域|公館|提出月数") for h in one), f"1地域の公館別の表: {one}")
+    many = app.js(f"({heads})(['visits'], {{ span: 12, regions: [], posts: [] }})")
+    ok(any(h.startswith("地域|公館|提出月数") for h in many), f"全世界の公館別の表: {many}")
+    d = app.js("async () => (await statsBlocks('2026-08', 12, ['desc'])).filter(e => e.tagName === 'TABLE').map(e => [...e.tBodies[0].rows].map(r => r.cells[0].textContent))")
+    ok(d and d[0][-1] == "全体" and len(d[0]) > 2, f"全世界の記述統計: {d}")
+    # 1地域の記述統計は「全体」の行なし
+    d1 = app.js("async () => (await reportBlocksFor('2026-08', new Set(['stats']), null, { span: 12, regions: ['アフリカ'], posts: [], stats: ['desc'] })).blocks.filter(e => e && e.tagName === 'TABLE').map(e => [...e.tBodies[0].rows].map(r => r.cells[0].textContent))")
+    ok(d1 and "全体" not in d1[0] and len(d1[0]) == 1, f"1地域の記述統計: {d1}")
+    # 提出状況：月の列は数字だけ、注は「列の数字は月」、すべて提出が0公館なら注に出さない
+    s = app.js("""async () => { const bl = (await reportBlocksFor('2026-08', new Set(['submit']), null, { span: 12, regions: [], posts: [] })).blocks.filter(e => e && e.nodeType === 1);
+      const th = bl.find(e => e.tagName === 'TABLE'); return { th: th ? [...th.tHead.rows[0].cells].map(c => c.textContent) : [], t: bl.map(e => e.textContent).join('\\n') }; }""")
+    ok("8" in s["th"] and "8月" not in s["th"] and "列の数字は月" in s["t"] and "すべて提出した0公館" not in s["t"], f"提出状況: {s['th']} {s['t'][-300:]}")
     eq(app.errors, [], "画面のエラー")
 
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
