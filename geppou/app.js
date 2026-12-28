@@ -4544,13 +4544,22 @@ const TAB_ART = {
   // 緊急移送（館員・邦人）と邦人対応：移送の飛行機（盾＝邦人保護だけに見えないように）
   evac: ["#ff6b62", "#d4142a", '<path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>'],
   report: ["#2cc3b8", "#078a80", '<path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M14 3.5V7.5h4"/><path d="M8.5 12h7M8.5 15h7M8.5 18h4"/>'],
+  // 邦人対応：人と支える手
+  hogo: ["#ff8a5c", "#d9480f", '<circle cx="12" cy="6.8" r="3"/><path d="M7.2 15.2c0-2.7 2.1-4.6 4.8-4.6s4.8 1.9 4.8 4.6"/><path d="M3.8 15.5l4.6 4.2h7.2l4.6-4.2"/>'],
+  // 医務官の異動：入れ替わりの矢印
+  transfer: ["#b48cf0", "#7440c9", '<path d="M5 8.5h12.5"/><path d="M14.5 5l3.5 3.5-3.5 3.5"/><path d="M19 15.5H6.5"/><path d="M9.5 12L6 15.5 9.5 19"/>'],
+  // 推移：折れ線
+  trend: ["#5ad6a0", "#16935f", '<path d="M3.8 18.5l5-6 4 3.5 7.4-9"/><path d="M15.8 7h4.4v4.4"/>'],
+  // AI分析：きらめき
+  ai: ["#56b6f5", "#1769c2", '<path d="M11 3.5l1.8 4.9 4.9 1.8-4.9 1.8L11 16.9 9.2 12 4.3 10.2l4.9-1.8z" fill="#fff"/><path d="M18 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="#fff"/>'],
   settings: ["#a5a5ab", "#6c6c72", '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09A1.65 1.65 0 0 0 19.4 15z"/>'],
 };
 const tabArt = (k) => { const a = TAB_ART[k]; if (!a) return ico(TAB_ICON[k] || k);
   return `<span class="tart" style="--t1:${a[0]};--t2:${a[1]}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${a[2]}</svg></span>`; };   // まとめたタブの絵（邦人保護＝盾、医務官＝人）
-const TAB_SHORT = { ai: "AI分析", transfer: "異動", report: "レポート", junkai: "医務官", evac: "緊急移送", stats: "統計", dashboard: "ダッシュボード", summary: "サマリー", map: "世界地図", import: "取り込み", settings: "設定" };
+const TAB_SHORT = { ai: "AI分析", transfer: "異動", trend: "推移", hogo: "邦人対応", report: "レポート", junkai: "巡回健診", evac: "緊急移送", stats: "統計", dashboard: "ダッシュボード", summary: "サマリー", map: "世界地図", import: "取り込み", settings: "設定" };
 // タブをまとめる（簡素化）：まとめたタブの中は、上の切り替えで行き来する
-const TAB_GROUPS = { evac: ["evac", "hogo"], junkai: ["junkai", "transfer"], stats: ["stats", "trend"], report: ["report", "ai"] };
+// まとめたタブはやめ、1つずつのタブにした（ユーザーの希望）。まとめる仕組みは残し、空にしておく
+const TAB_GROUPS = {};
 const SUB_LABEL = { evac: "緊急移送", hogo: "邦人対応", junkai: "巡回健診", transfer: "医務官の異動", stats: "集計・分析", trend: "推移", report: "レポート", ai: "AI分析（匿名）" };
 const GROUP_OF = Object.fromEntries(Object.entries(TAB_GROUPS).flatMap(([g, ps]) => ps.map((p) => [p, g])));
 function goPage(p) { page = p; savePref("page", p); render(); }
@@ -13487,7 +13496,11 @@ const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matche
 function applyTabOrder() {
   const nav = $("#tabs"), order = loadPrefs().tabOrder || [];
   const btns = [...nav.querySelectorAll("button[data-page]")];
-  const rank = (k) => { const i = order.indexOf(k); return i >= 0 ? i : order.length + DEFAULT_TAB_ORDER.indexOf(k); };
+  // タブを1つずつに分けたとき（まだ並びを直していない人）：分けたタブは、元のまとめ先のすぐ右に置く
+  const PARTNER = { hogo: "evac", transfer: "junkai", trend: "stats", ai: "report" }, split = !loadPrefs().tabsSplit && order.length;
+  const base = (k) => { const i = order.indexOf(k); return i >= 0 ? i : order.length + DEFAULT_TAB_ORDER.indexOf(k); };
+  const rank = (k) => (split && PARTNER[k] ? base(PARTNER[k]) + 0.5 : base(k));
+  if (!loadPrefs().tabsSplit) savePref("tabsSplit", true);
   btns.sort((a, b) => rank(a.dataset.page) - rank(b.dataset.page)).forEach((b) => nav.appendChild(b));
 }
 const saveTabOrder = () => savePref("tabOrder", [...$("#tabs").querySelectorAll("button[data-page]")].map((b) => b.dataset.page));
