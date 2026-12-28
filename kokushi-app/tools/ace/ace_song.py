@@ -144,8 +144,9 @@ def add_kokoro(lines, key, meta):
     kk = json.load(open(os.path.join(HERE, "kokoro.json"), encoding="utf-8"))
     used = [l["kokoro"] for m in meta.values() for l in m["lines"] if l.get("kokoro") is not None]
     rng = random.Random("kokoro-" + key)
-    few = min(used.count(i) for i in range(len(kk)))
-    c = rng.choice([i for i in range(len(kk)) if used.count(i) == few])
+    pool = range(int(os.environ.get("KOKORO_FROM", "0")), len(kk))   # KOKORO_FROM：この番号より後の（新しく書いた）ものだけから選ぶ（2026-12-28。画像問題の曲で使った心得は meta に無いので、古いものが選ばれることがあった）
+    few = min(used.count(i) for i in pool)
+    c = rng.choice([i for i in pool if used.count(i) == few])
     x = kk[c]
     new = [{"text": t, "yomi": y, "qid": None, "kokoro": c} for a, b in ((0, 1), (2, 3)) for t, y in zip(x[a].split("／"), x[b].split("／"))]
     cuts = [i for i in range(1, len(lines)) if lines[i]["qid"] != lines[i - 1]["qid"] and lines[i]["qid"] is not None and lines[i - 1]["qid"] is not None]
