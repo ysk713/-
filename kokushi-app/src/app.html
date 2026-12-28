@@ -143,7 +143,16 @@ canvas#viz{width:100%;height:56px;display:block}
 .fs-stage .fs-idle{color:var(--muted);font-weight:600}
 .fs-stage .fs-pos{position:absolute;right:12px;bottom:8px;font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .fs-stage .fs-side{font-size:.85rem;line-height:1.6;color:var(--muted);opacity:.75;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.qzq{color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:0 .4em;letter-spacing:.05em}
 html .fs-stage .fs-side mark.kw{background:none;color:inherit;font-weight:600;border-bottom:0}
+/* 穴埋めの三択（2026-12-27）。歌詞のすぐ下に出す */
+.qz{display:grid;gap:8px;margin:0 0 12px;min-height:178px;align-content:start}
+.qz[hidden]{display:none}
+.qz .qzb{display:block;width:100%;min-height:46px;text-align:left;font:inherit;font-weight:600;line-height:1.45;color:inherit;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer;overflow-wrap:anywhere}
+.qz .qzb:disabled{cursor:default;opacity:.6}
+.qz .qzb.ok{opacity:1;border-color:var(--ok);background:color-mix(in srgb,var(--ok) 15%,transparent)}
+.qz .qzb.ng{opacity:1;border-color:var(--ng);background:color-mix(in srgb,var(--ng) 15%,transparent)}
+.qz .qzr{margin:0;font-size:.82rem;color:var(--muted);min-height:1.4em}
 .fs-stage.pulse .fs-line,.fs-stage.pulse .fs-side{animation:fsPulse .3s ease-out}
 @keyframes fsPulse{from{opacity:.35;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.fs-stage.pulse .fs-line,.fs-stage.pulse .fs-side{animation:none}}
@@ -211,6 +220,15 @@ html[data-skin="pastel"] .ly.cur{background:var(--accent-soft)}
 html[data-skin="pastel"] .ly .sec{color:var(--accent2)}
 html[data-skin="pastel"] .srcq{border-radius:999px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}
 html[data-skin="pastel"] mark.kw{background:linear-gradient(transparent 60%,rgba(224,137,106,.25) 60%);color:inherit}
+/* 設定の窓 */
+.qmodal[hidden]{display:none}
+.setmodal .box{max-width:460px;gap:12px}
+.set-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.set-head h2{margin:0}
+.set-h{font-size:.9rem;margin:6px 0 0;color:var(--muted);font-weight:600}
+.set-note{font-size:.8rem;color:var(--muted);margin:4px 0 0}
+.setmodal .skin{font-size:.95rem;padding:8px 16px}
+.set-open svg{display:block}
 /* 着せ替えの切り替えボタン */
 .skins{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .skins .label{margin-right:2px}
@@ -325,17 +343,24 @@ details.fold>.opts{margin-top:6px}
 <div class="wrap">
   <header>
     <h1>ラップで国試<small>医師国家試験の過去問を、韻を踏んだラップで覚える</small></h1>
-    <div class="skins" role="group" aria-label="着せ替え"><span class="label">着せ替え</span>
+    <button class="skin set-open" id="set-open" type="button" aria-haspopup="dialog"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>設定</button>
+    <div class="qmodal setmodal" id="setmodal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="set-title">
+      <div class="set-head"><h2 id="set-title">設定</h2><button class="btn ghost" id="set-close" type="button">閉じる</button></div>
+      <h3 class="set-h">着せ替え</h3>
+    <div class="skins" role="group" aria-label="着せ替え">
       <button class="skin" data-skin="std"><i style="background:#1f4fa3"></i>スタンダード</button>
       <button class="skin" data-skin="pastel"><i style="background:linear-gradient(135deg,#c06a9a,#8a5cc2)"></i>パステル</button>
       <button class="skin" data-skin="pop"><i style="background:linear-gradient(135deg,#ff6fb5,#a36bff,#4fb8ff)"></i>ポップ</button>
     </div>
-    <div class="skins" role="group" aria-label="文字の大きさ"><span class="label">文字</span>
+      <h3 class="set-h">文字の大きさ</h3>
+    <div class="skins" role="group" aria-label="文字の大きさ">
       <button class="skin fs" data-fs="s">小</button>
       <button class="skin fs" data-fs="m">中</button>
       <button class="skin fs" data-fs="l">大</button>
       <button class="skin fs" data-fs="xl">特大</button>
     </div>
+      <p class="set-note">選んだものは、この端末に覚えておきます。</p>
+    </div></div>
   </header>
 <script>
 // 着せ替え（スタンダード・パステル・ポップ）。選んだものはこのブラウザに覚えておく
@@ -345,6 +370,14 @@ details.fold>.opts{margin-top:6px}
 (function(){const KEY="kokushi-fs";let fs="m";try{fs=localStorage.getItem(KEY)||"m"}catch(e){}
   const set=v=>{document.documentElement.dataset.fs=v;document.querySelectorAll(".fs").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.fs===v)));try{localStorage.setItem(KEY,v)}catch(e){}};
   set(fs);document.querySelectorAll(".fs").forEach(b=>b.addEventListener("click",()=>set(b.dataset.fs)))})();
+// 設定の窓（着せ替え・文字の大きさ。2026-12-26 上の欄から移した）。外側・閉じる・右スワイプで閉じる
+const SET={get open(){return !document.getElementById("setmodal").hidden},close(){const m=document.getElementById("setmodal");m.hidden=true;document.getElementById("set-open").focus()}};
+(function(){const m=document.getElementById("setmodal");
+  document.body.appendChild(m);   // 上の欄の中だと重なり順で背景が暗くならないので、body の直下へ
+  document.getElementById("set-open").addEventListener("click",()=>{m.hidden=false;document.getElementById("set-close").focus()});
+  document.getElementById("set-close").addEventListener("click",()=>SET.close());
+  m.addEventListener("click",e=>{if(e.target===m)SET.close()});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&SET.open)SET.close()})})();
 </script>
   <main id="view"></main>
 </div>
@@ -2079,7 +2112,7 @@ function testVoice(){
   singLine(li,A.ctx.currentTime+.15);if(!P.on)P.bus=keep;
 }
 /* ---- 表示 ---- */
-function highlight(li){document.querySelectorAll(".ly").forEach((el,i)=>el.classList.toggle("cur",i===li));const c=document.querySelector(".ly.cur");const box=document.querySelector(".lyrics");if(c&&box){const top=c.offsetTop-box.offsetTop-box.clientHeight/2+c.clientHeight/2;box.scrollTo({top,behavior:"smooth"})}}
+function highlight(li){q2Step(li);document.querySelectorAll(".ly").forEach((el,i)=>el.classList.toggle("cur",i===li));const c=document.querySelector(".ly.cur");const box=document.querySelector(".lyrics");if(c&&box){const top=c.offsetTop-box.offsetTop-box.clientHeight/2+c.clientHeight/2;box.scrollTo({top,behavior:"smooth"})}}
 function drawViz(){
   const cv=document.getElementById("eqbg");if(!cv||!P.bus)return;
   const w=cv.clientWidth,h=cv.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);if(cv.width!==w*dpr){cv.width=w*dpr;cv.height=h*dpr}
@@ -2154,7 +2187,7 @@ function updateMini(){
   m.innerHTML=`<div class="now"><b>${esc(SG.song.title)}</b>　${lyHTML(li)}</div><span style="display:flex;gap:6px;flex:none"><button class="btn ghost" id="mini-open">開く</button><button class="btn" id="mini-stop">一時停止</button></span>`;
   document.getElementById("mini-stop").onclick=()=>pausePlay();document.getElementById("mini-open").onclick=()=>setView("song");
 }
-function syncPlayBtn(){const b=document.getElementById("s-play");if(b){b.textContent=P.on?"⏸":"▶";b.setAttribute("aria-label",P.on?"一時停止":P.paused?"続きから再生":"再生")}const t=document.getElementById("s-stop");if(t){t.textContent=P.on?"⏸ 一時停止":"▶ 再生";t.setAttribute("aria-label",P.on?"一時停止":P.paused?"続きから再生":"再生")}}
+function syncPlayBtn(){const b=document.getElementById("s-play");if(b){b.textContent=P.on?"⏸":"▶";b.setAttribute("aria-label",P.on?"一時停止":P.paused?"続きから再生":"再生")}const t=document.getElementById("s-stop");if(t){t.textContent=P.on?"⏸":"▶ 再生";t.setAttribute("aria-label",P.on?"一時停止":P.paused?"続きから再生":"再生")}}
 // 分野・ジャンルの欄は折りたためる（開いているかどうかを覚えておく）
 const FOLD=(()=>{try{return Object.assign({subj:true,genre:true},JSON.parse(localStorage.getItem("kokushi-fold")||"{}"))}catch(e){return {subj:true,genre:true}}})();
 const saveFold=()=>{try{localStorage.setItem("kokushi-fold",JSON.stringify(FOLD))}catch(e){}};
@@ -2172,7 +2205,9 @@ const selOpts=(items,cur)=>Object.entries(items).map(([k,v])=>`<option value="${
 
 /* 完成曲：ACE-Step で作った歌つきの曲（songs/）を聞く。歌詞は歌に合わせて光り、行を押すとそこから流れる */
 const FS={list:null,err:"",sub:"必修",i:-1,line:-1,scr:"list",listY:0};
-const FA=new Audio();FA.preload="none";
+const FA=new Audio();
+// 完成曲が流れたら、作曲の曲の音の出口（AudioContext）は iPhone に止められていることがあり、resume() でも戻らない。次に作曲の曲を自分で再生したとき（押した瞬間に）出口を作り直す（2026-12-26 ユーザー「完成曲の後に、作成曲が流れない」）
+FA.addEventListener("playing",()=>{aStale=true});FA.preload="none";
 // 完成曲の速さ（2026-12-18 利用者の希望。1・1.25・1.5・1.75・2倍。音の高さは変えない。選んだ速さは覚えておく）
 const FSPD=[1,1.25,1.5,1.75,2];let fsRate=1;try{const v=+localStorage.getItem("kokushi-rate");if(FSPD.includes(v))fsRate=v}catch(e){}
 function fsApplyRate(){FA.preservesPitch=true;FA.webkitPreservesPitch=true;FA.defaultPlaybackRate=fsRate;FA.playbackRate=fsRate}
@@ -2235,15 +2270,68 @@ const fsLineAt=(s,t)=>{let k=-1;s.lines.forEach((l,i)=>{if(t>=l[0]-.05)k=i});ret
 // 歌詞は、いま歌っている1行だけを大きく出し、歌に合わせて自動で切り替える（2026-12-22 利用者「歌詞は勝手に表示される形式に。ラップで予備試験と同じ感じにして」）。
 // 歌い出す前は「♪ 前奏」など。過去問の番号（▸解く）はその行の上に。歌詞のところを押すと一時停止／再開
 // 前後の行は、上下に小さく薄く出す（2026-12-24 利用者「完成曲は前後の歌詞は小さく上下に表示」）
-function fsSide(s,j,cls){const l=s.lines[j];return `<div class="fs-side ${cls}" aria-hidden="true">${l?lyHTML(l[1]):"&nbsp;"}</div>`}
+/* 穴埋めの三択（2026-12-27 利用者「穴埋めをする場合には、三択で答えを下に出すのは良い。予備試験方式。国試でもそうして」）。
+   曲は止めない。問題の行が始まると、歌詞の下に三択を出す。答えを歌うところ（短くても4秒）までに選ぶ。間に合わなければ答えを見せて先へ（まちがいには数えない）。
+   選択肢は、その過去問の本物の選択肢から：正答1つ＋誤り2つ。正答が2つ以上の問題は「A と B」の組にして出す */
+const QZ={key:"",g:null,opts:null,picked:-1,done:false,ok:0,n:0,file:""};
+const qzNorm=x=>String(x).replace(/[\s　「」『』、。・,.，．()（）]/g,"").toLowerCase();
+// 選択肢の文字起こしの崩れ（矢印が「或」、〈 〉が g i）を直して、句点を外す
+const qzTidy=x=>String(x).replace(/大S/g,"大腿").replace(/[\s　]*或[\s　]*/g,"→").replace(/\*([^*]+?)-(?=[\s　]|$)/g,"〈$1〉 ").replace(/(?<=[ぁ-んァ-ヶー一-龥])g([A-Za-z]+?)i(?![A-Za-z])/g,"〈$1〉").replace(/[\s　]+/g," ").replace(/(^|[→ ])([一-龥]) ([一-龥])(?=$|[→ ])/g,"$1$2$3").replace(/→/g," → ").replace(/ +/g," ").trim().replace(/。$/,"");
+const qzShuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function qzMake(q,anss){if(!q||!Array.isArray(q.c)||q.c.length<3||q.a==null)return null;const c=q.c.map(qzTidy),cor=(Array.isArray(q.a)?q.a:[q.a]).slice().sort((x,y)=>x-y);
+  // 歌詞の答えが1つの選択肢と同じなら、その1つを正答に。ちがえば問題の正答をそのまま使う
+  let use=cor;if(anss.length===1){const m=cor.filter(i=>qzNorm(q.c[i])===qzNorm(anss[0]));if(m.length)use=[m[0]]}
+  const bad=c.map((_,i)=>i).filter(i=>!cor.includes(i)),lab=a=>a.map(i=>c[i]).join(" と ");let ng=[];
+  if(use.length===1){if(bad.length<2)return null;ng=qzShuf(bad.slice()).slice(0,2).map(i=>[i])}
+  else{ // 組：正答と同じ数で、誤りを1つ以上まぜる
+    const all=[];(function f(s,a){if(a.length===use.length){if(a.some(i=>bad.includes(i)))all.push(a);return}for(let i=s;i<c.length;i++)f(i+1,[...a,i])})(0,[]);if(all.length<2)return null;ng=qzShuf(all).slice(0,2)}
+  const o=[{t:lab(use),ok:true},...ng.map(a=>({t:lab(a),ok:false}))];if(new Set(o.map(x=>x.t)).size<3)return null;return qzShuf(o)}
+// k 行目が入っている組（同じ過去問が続く行）と、その中の答えの行
+function qzGroup(s,k){const l=s.lines;if(k<0||!l[k]||!l[k][2])return null;let a=k,b=k;while(a>0&&l[a-1][2]===l[k][2])a--;while(b<l.length-1&&l[b+1][2]===l[k][2])b++;
+  let f=-1;const an=[];for(let i=a;i<=b;i++)for(const m of l[i][1].matchAll(/【(.+?)】/g)){if(f<0)f=i;an.push(m[1])}
+  return f<0?null:{a,b,f,an,src:l[k][2],key:s.file+":"+a}}
+const qzEnd=(s,i)=>s.lines[i+1]?s.lines[i+1][0]:s.dur||1e9;
+// 締め切り：答えの行の歌い出し。短すぎるときは4秒（速さを上げていても4秒）待つ。その組が終わるまでには必ず見せる
+const qzLimit=(s,g)=>Math.min(qzEnd(s,g.b)-.4,Math.max(g.f>g.a?s.lines[g.f][0]:0,s.lines[g.a][0]+4*fsRate));
+function qzReset(){Object.assign(QZ,{key:"",g:null,opts:null,picked:-1,done:false})}
+// いまの行に合わせて出題する。途中の行から始まって答えの行を過ぎていたら出さない
+function qzStep(s,k){if(!SG.blank)return;const t=fsT();
+  if(QZ.file!==s.file||k<0){if(QZ.file!==s.file||t<1){QZ.ok=QZ.n=0}QZ.file=s.file;if(k<0&&QZ.key){qzReset();qzDraw()}}
+  const g=qzGroup(s,k);
+  if(g&&g.key!==QZ.key){qzReset();QZ.key=g.key;QZ.g=g;if(g.a===0)QZ.ok=QZ.n=0;const late=t>qzLimit(s,g)-1;if(late)QZ.done=true;qzDraw();
+    // 画像問題の曲は三択を出さず、答えの行で答えだけを見せる（2026-12-28 利用者「三択は、画像では答えだけでいい」。選択肢が画像を見ないとわからないため）
+    if(!late&&!s.topics)pastQ(g.src).then(q=>{if(QZ.key!==g.key||QZ.done)return;QZ.opts=qzMake(q,g.an);if(!QZ.opts)QZ.done=true;qzDraw();fsStage(true)})}
+  else if(!g&&QZ.key){qzReset();qzDraw()}
+  if(QZ.g&&!QZ.done&&t>=qzLimit(s,QZ.g)){QZ.done=true;qzDraw();fsStage(true)}}
+function qzPick(i){if(QZ.done||!QZ.opts)return;QZ.picked=i;QZ.done=true;QZ.n++;if(QZ.opts[i].ok)QZ.ok++;qzDraw();fsStage(true)}
+function qzDraw(){qzShow("fs-qz",QZ,qzPick)}
+function qzShow(id,Z,pick){const e=document.getElementById(id);if(!e)return;e.hidden=!SG.blank;if(!SG.blank)return;const o=Z.opts;
+  const msg=!o?"":!Z.done?"":Z.picked<0?"時間切れ。答えは緑の選択肢です":o[Z.picked].ok?"正解！":"不正解。答えは緑の選択肢です";
+  e.innerHTML=(o?o.map((x,i)=>`<button class="qzb${Z.done?(x.ok?" ok":i===Z.picked?" ng":""):""}" data-qz="${i}" ${Z.done?"disabled":""}>${esc(x.t)}</button>`).join(""):"")+`<p class="qzr" role="status">${msg}${Z.n?`${msg?"　":""}この曲 ${Z.ok} / ${Z.n} 正解`:""}</p>`;
+  e.querySelectorAll("[data-qz]").forEach(b=>b.onclick=()=>pick(+b.dataset.qz))}
+/* 作曲の曲の三択：答えのある行に入ると歌詞の下に出し、その行を歌い終わるまでに選ぶ。過去問とつながっていない行（手書きの歌詞）は、これまでどおり押すと答えが出る */
+const Q2={song:null,line:-1,opts:null,picked:-1,done:false,ok:0,n:0};
+function q2Marks(){const el=document.querySelectorAll(".lyrics:not(#fs-ly) .ly")[Q2.line];if(el)el.querySelectorAll("mark.kw").forEach(m=>m.classList.add("shown"))}
+function q2Draw(){qzShow("s-qz",Q2,i=>{if(Q2.done||!Q2.opts)return;Q2.picked=i;Q2.done=true;Q2.n++;if(Q2.opts[i].ok)Q2.ok++;q2Marks();q2Draw()})}
+function q2Step(li){if(!SG.blank||!SG.song||li<0)return;if(Q2.song!==SG.song||(li===0&&Q2.line>0)){Q2.song=SG.song;Q2.ok=Q2.n=0;Q2.line=-1}if(li===Q2.line)return;
+  const l=SG.song.lines[li];if(Q2.opts&&!Q2.done){Q2.done=true;q2Marks();q2Draw()}
+  const an=l&&l.src?[...l.text.matchAll(/【(.+?)】/g)].map(m=>m[1]):[];if(!an.length)return;   // 答えのない行の間は、前の結果を出したままにする
+  Object.assign(Q2,{line:li,opts:null,picked:-1,done:false});q2Draw();
+  const el=document.querySelectorAll(".lyrics:not(#fs-ly) .ly")[li];if(el)el.querySelectorAll("mark.kw").forEach(m=>m.classList.remove("shown"));
+  pastQ(l.src).then(q=>{if(Q2.line!==li||Q2.song!==SG.song||Q2.done)return;Q2.opts=q&&q.c&&an.length===1&&(Array.isArray(q.a)?q.a:[q.a]).some(i=>qzNorm(q.c[i])===qzNorm(an[0]))?qzMake(q,an):null;   // 歌詞の答えが選択肢と同じときだけ（手書きの歌詞は、答えの言い方が問題とちがうことがある）
+    if(!Q2.opts)Q2.done=true;q2Draw()})}
+// 穴を見せるか：いまの組で、答える前だけ隠す。まだ来ていない組も隠す
+const qzHide=(s,j)=>{if(!SG.blank)return false;const g=qzGroup(s,j);if(!g)return false;return g.key===QZ.key?!QZ.done:j>FS.line};
+const qzLine=(s,j)=>{const h=lyHTML(s.lines[j][1]);return qzHide(s,j)?h.replace(/<mark class="kw">.*?<\/mark>/g,'<span class="qzq">？？？</span>'):h};
+function fsSide(s,j,cls){const l=s.lines[j];return `<div class="fs-side ${cls}" aria-hidden="true">${l?qzLine(s,j):"&nbsp;"}</div>`}
 function fsStageInner(s,k){if(k<0){const t=FA.paused?(fsT()>.5?"一時停止中":"▶ を押すと曲が始まります"):"♪ 前奏";return `${fsSide(s,-1,"prev")}<div class="fs-line"><span class="fs-idle">${t}</span></div>${fsSide(s,0,"next")}`}
-  const l=s.lines[k];return `${fsSide(s,k-1,"prev")}<div class="fs-line">${l[2]?`<button class="srcq fs-from" data-q="${esc(l[2])}" aria-label="この過去問を解く">第${esc(l[2].slice(0,3))}回 ${esc(l[2].slice(3,4))}-${esc(l[2].slice(4))} ▸解く</button>`:""}<span class="tx">${lyHTML(l[1])}</span></div>${fsSide(s,k+1,"next")}<span class="fs-pos num">${k+1} / ${s.lines.length}</span>`}
+  const l=s.lines[k];return `${fsSide(s,k-1,"prev")}<div class="fs-line">${l[2]?`<button class="srcq fs-from" data-q="${esc(l[2])}" aria-label="この過去問を解く">第${esc(l[2].slice(0,3))}回 ${esc(l[2].slice(3,4))}-${esc(l[2].slice(4))} ▸解く</button>`:""}<span class="tx">${qzLine(s,k)}</span></div>${fsSide(s,k+1,"next")}<span class="fs-pos num">${k+1} / ${s.lines.length}</span>`}
 function fsStage(force){const s=fsCur(),box=document.getElementById("fs-ly");if(!s||!box)return;const k=fsLineAt(s,fsT());
-  if(!force&&k===FS.line)return;const moved=k!==FS.line;FS.line=k;box.innerHTML=fsStageInner(s,k);
+  if(!force)qzStep(s,k);if(!force&&k===FS.line)return;const moved=k!==FS.line;FS.line=k;box.innerHTML=fsStageInner(s,k);
   if(moved&&k>=0){box.classList.remove("pulse");void box.offsetWidth;box.classList.add("pulse")}}
 function fsHighlight(){const s=fsCur();if(!s)return;
   const tt=document.getElementById("fs-time");if(tt)tt.textContent=fmtT(fsT())+" / "+fmtT(s.dur);fsStage(false)}
-function fsSyncBtn(){if(FS.line<0)fsStage(true);const b=document.getElementById("fs-play");if(b)b.textContent=FA.paused?"▶ 再生":"⏸ 一時停止";document.querySelectorAll("[data-fsong]").forEach(x=>x.classList.toggle("on",+x.dataset.fsong===FS.i&&!FA.paused))}
+function fsSyncBtn(){if(FS.line<0)fsStage(true);const b=document.getElementById("fs-play");if(b){b.textContent=FA.paused?"▶ 再生":"⏸";b.setAttribute("aria-label",FA.paused?"再生":"一時停止")}document.querySelectorAll("[data-fsong]").forEach(x=>x.classList.toggle("on",+x.dataset.fsong===FS.i&&!FA.paused))}
 FA.addEventListener("timeupdate",fsHighlight);FA.addEventListener("timeupdate",fsTrack);FA.addEventListener("seeking",()=>{FS.lastT=null});FA.addEventListener("play",fsSyncBtn);FA.addEventListener("pause",fsSyncBtn);
 FA.addEventListener("ended",()=>{fsTrack();fsCount();fsResetTrack();if(fsRep&&FS.i>=0){FA.currentTime=fsIntroStart(fsCur());FS.heard=fsIntroStart(fsCur());FA.play().catch(()=>{});return}if(!fsAuto){fsSyncBtn();return}const l=FS.list||[],c=l[FS.i]||{},cs=c.topics?(c.topics.includes(FS.sub)?FS.sub:c.topics[0]):c.sub,n=l.findIndex((s,i)=>i>FS.i&&fsIn(s,cs));if(n>=0)fsPlay(n);else fsSyncBtn()});  // 流れていた曲と同じ分野の次の曲へ（2026-12-13 曲の途中で別の分野を選んでも、流れている曲の分野で続ける）
 // ロック画面・コントロールセンターに曲名と ⏮ ⏯ ⏭ を出す（2026-12-19。裏で再生中も操作できる）
@@ -2273,7 +2361,7 @@ function ltOpen(){ltFlush();FS.listY=window.scrollY;FS.scr="cal";const d=new Dat
 // 曲の画面 → 一覧（古文と同じく再生を止める。分野と一覧のスクロール位置は元に戻す）
 function fsHome(){if(FS.scr==="play"){FA.pause();fsResetTrack();FS.fresh=true;try{if(FA.readyState)FA.currentTime=0}catch(e){}}FS.scr="list";render();const y=FS.listY||0;requestAnimationFrame(()=>window.scrollTo(0,y))}
 // 戻る（‹ ボタン・右スワイプ共通）：ポップアップが開いていればまず閉じる → 曲の画面なら一覧へ → いちばん上の画面では何もしない
-function goBack(){if(document.querySelector(".bzoom"))return false;if(QM.open){QM.open=false;qmRender();return true}if(view==="song"&&FS.scr!=="list"){fsHome();return true}return false}
+function goBack(){if(document.querySelector(".bzoom"))return false;if(SET.open){SET.close();return true}if(QM.open){QM.open=false;qmRender();return true}if(view==="song"&&FS.scr!=="list"){fsHome();return true}return false}
 function fsPrev(){const l=FS.list||[],same=l.map((s,i)=>i).filter(i=>fsIn(l[i],FS.sub));if(!same.length)return;const b=same.filter(i=>i<FS.i);fsPlay(b.length?b[b.length-1]:same[same.length-1])}  // 前の曲（同じ分野。最初の曲の前は最後へ）
 function fsNext(){const l=FS.list||[],same=l.map((s,i)=>i).filter(i=>fsIn(l[i],FS.sub));if(!same.length)return;const n=same.find(i=>i>FS.i);fsPlay(n!=null?n:same[0])}  // 次の曲（同じ分野。最後の曲の次は最初へ）
 // 前奏を飛ばす：1行目の歌い出しの少し前へ（2026-12-15 利用者の希望）。前奏が2秒未満の曲や、もう歌が始まっていれば押せない
@@ -2300,8 +2388,9 @@ function fsHTML(){
   // 2026-12-19 2つの画面に分けた：①一覧（分野・曲・聞いた数）②曲の画面（再生・歌詞）。曲を押すと②、‹ か右スワイプで①へ（再生は止める）
   if(FS.scr==="cal")return ltCalHTML();
   if(FS.scr==="play"&&s)return `<section class="panel" id="fs-panel" aria-label="曲"><div class="row" style="justify-content:flex-start;flex-wrap:nowrap"><button class="btn ghost" id="fs-home" aria-label="曲の一覧に戻る" style="flex:none;font-size:1.4em;line-height:1;padding:4px 14px">‹</button><h2 style="flex:1;min-width:0;margin:0">${s.topics?"画像問題（"+esc(s.topics.join("・"))+"）":esc(s.sub)} ${s.take}曲目<small class="note" style="font-weight:normal">（${esc(s.genre)}）</small> <span id="fs-cur">${fsCurNote()}</span></h2></div>
-<div class="lyrics fs-stage ${SG.blank?"blank":""}" id="fs-ly" aria-live="polite">${fsStageInner(s,FS.line)}</div>
-<div class="transport"><button class="btn ghost" id="fs-prev" aria-label="前の曲">⏮ 前の曲</button><button class="btn ghost" id="fs-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="fs-b3" aria-label="3秒戻る">⏪ 3秒</button><button class="btn ghost" id="fs-play">${FA.paused?"▶ 再生":"⏸ 一時停止"}</button><button class="btn ghost" id="fs-f3" aria-label="3秒進む">3秒 ⏩</button><button class="btn ghost" id="fs-fwd" aria-label="10秒進む">10秒 ⏩</button><button class="btn ghost" id="fs-next" aria-label="次の曲">次の曲 ⏭</button><span class="num" id="fs-time">${fmtT(fsT())} / ${fmtT(s.dur)}</span></div>
+<div class="lyrics fs-stage" id="fs-ly" aria-live="polite">${fsStageInner(s,FS.line)}</div>
+<div class="qz" id="fs-qz" role="group" aria-label="穴埋めの答えを選ぶ" ${SG.blank?"":"hidden"}></div>
+<div class="transport"><button class="btn ghost" id="fs-prev" aria-label="前の曲">⏮</button><button class="btn ghost" id="fs-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="fs-b3" aria-label="3秒戻る">⏪ 3秒</button><button class="btn ghost" id="fs-play" aria-label="${FA.paused?"再生":"一時停止"}">${FA.paused?"▶ 再生":"⏸"}</button><button class="btn ghost" id="fs-f3" aria-label="3秒進む">3秒 ⏩</button><button class="btn ghost" id="fs-fwd" aria-label="10秒進む">10秒 ⏩</button><button class="btn ghost" id="fs-next" aria-label="次の曲">⏭</button><span class="num" id="fs-time">${fmtT(fsT())} / ${fmtT(s.dur)}</span></div>
     <div class="toggles speed" role="group" aria-label="曲の速さ"><span class="label">速さ</span>${FSPD.map(r=>`<button class="opt" data-fsrate="${r}" aria-pressed="${r===fsRate}">${r}倍</button>`).join("")}</div>
     <div class="toggles"><button class="opt" id="fs-rep" aria-pressed="${fsRep}">🔁 繰り返し</button><button class="opt" id="fs-auto" aria-pressed="${fsAuto}">自動で次の曲へ</button><button class="opt" id="fs-intro" aria-pressed="${fsIntroOn}">⏩ 前奏とばし</button><button class="opt" id="fs-blank" aria-pressed="${!!SG.blank}">穴埋め</button></div>
     <p class="note">歌詞は過去問から自動で作り、曲は AI（ACE-Step）で作っています。歌い方が歌詞とずれるところがあります。<button class="srcgo" data-gosrc>出典・参考文献</button></p>
@@ -2321,13 +2410,13 @@ function bindFS(){const q=s=>document.querySelectorAll(s),on0=(id,f)=>{const e=d
   const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
   const seek=d=>{if(FS.i<0)return;fsSeekTo(Math.max(0,Math.min((FA.duration||(fsCur()||{}).dur||1e9)-.1,fsT()+d)));fsHighlight()};
   on("fs-play",()=>FA.paused?fsPlay(FS.i):FA.pause());on("fs-back",()=>seek(-10));on("fs-fwd",()=>seek(10));on("fs-next",fsNext);on("fs-intro",()=>{fsIntroOn=!fsIntroOn;try{localStorage.setItem("kokushi-intro",fsIntroOn?"1":"0")}catch(e){}const b=document.getElementById("fs-intro");if(b)b.setAttribute("aria-pressed",String(fsIntroOn));const c=fsCur();if(fsIntroOn&&c&&!FA.paused&&fsT()<fsIntroStart(c)-.3)fsSeekTo(fsIntroStart(c))});on("fs-prev",fsPrev);
-  on("fs-blank",()=>{SG.blank=!SG.blank;render()});
+  on("fs-blank",()=>{SG.blank=!SG.blank;qzReset();QZ.ok=QZ.n=0;render()});qzDraw();
   on("fs-b3",()=>seek(-3));on("fs-f3",()=>seek(3));
   const syncRA=()=>{const r=document.getElementById("fs-rep"),a=document.getElementById("fs-auto");if(r)r.setAttribute("aria-pressed",String(fsRep));if(a)a.setAttribute("aria-pressed",String(fsAuto));fsSaveRA()};
   on("fs-rep",()=>{fsRep=!fsRep;if(fsRep)fsAuto=false;syncRA()});on("fs-auto",()=>{fsAuto=!fsAuto;if(fsAuto)fsRep=false;syncRA()});
   q("[data-fsrate]").forEach(b=>b.onclick=()=>{fsRate=+b.dataset.fsrate;try{localStorage.setItem("kokushi-rate",String(fsRate))}catch(e){}fsApplyRate();q("[data-fsrate]").forEach(x=>x.setAttribute("aria-pressed",String(+x.dataset.fsrate===fsRate)))});
   const box=document.getElementById("fs-ly");if(box){FS.line=-2;fsHighlight();
-    box.onclick=e=>{const qb=e.target.closest("[data-q]");if(qb){e.stopPropagation();openPastQ(qb.dataset.q);return}const m=e.target.closest(".blank mark.kw");if(m){m.classList.toggle("shown");return}if(e.target.closest("button,a"))return;if(FS.i<0)return;FA.paused?fsPlay(FS.i):FA.pause()}}resSave()}
+    box.onclick=e=>{const qb=e.target.closest("[data-q]");if(qb){e.stopPropagation();openPastQ(qb.dataset.q);return}if(e.target.closest("button,a"))return;if(FS.i<0)return;FA.paused?fsPlay(FS.i):FA.pause()}}resSave()}
 
 function songHTML(){
   const s=SG.song,subjItems=Object.fromEntries(SUBJECTS.map(x=>[x,x]));
@@ -2355,7 +2444,7 @@ function songHTML(){
     <div class="player-head">
       <div style="min-width:0"><span class="label">${s.src==="claude"?"Claude作詞":"かんたん作詞"}・${esc(G_().name)}・${VOCALS[SG.vocal].replace(/（.*）/,"")}</span><p class="song-title">${esc(s.title)}</p></div>
     </div>
-    <div class="transport"><button class="btn ghost" id="s-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="s-stop" aria-label="${P.on?"一時停止":"再生"}">${P.on?"⏸ 一時停止":"▶ 再生"}</button><button class="btn ghost" id="s-fwd" aria-label="10秒進む">10秒 ⏩</button><span class="note" id="s-vstat" style="flex-basis:100%"></span><span class="num" id="s-time">${fmtT(posSec())} / ${fmtT(totalBars()*barSec())}</span></div>
+    <div class="transport"><button class="btn ghost" id="s-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="s-stop" aria-label="${P.on?"一時停止":"再生"}">${P.on?"⏸":"▶ 再生"}</button><button class="btn ghost" id="s-fwd" aria-label="10秒進む">10秒 ⏩</button><span class="note" id="s-vstat" style="flex-basis:100%"></span><span class="num" id="s-time">${fmtT(posSec())} / ${fmtT(totalBars()*barSec())}</span></div>
     <canvas id="viz" aria-hidden="true"></canvas>
     <div class="toggles">
       <button class="opt" id="s-blank" aria-pressed="${!!SG.blank}">穴埋め</button>
@@ -2364,7 +2453,8 @@ function songHTML(){
     </div>
     ${VV_TOOLS&&SG.vocal==="sing"&&CAN_VV?vvPanelHTML():""}
     ${VV_TOOLS?recPanelHTML():""}
-    <div class="lyrics ${SG.blank?"blank":""}">${s.lines.map((l,i)=>`<div class="ly ${/サビ/.test(l.sec)?"chorus":""} ${P.on&&i===P.line?"cur":""} ${memd(memKey(l))?"memd":""}" data-memrow="${esc(memKey(l)||"")}"><span class="tx">${lyHTML(l.text)}${l.src?`<button class="srcq" data-q="${esc(l.src)}" aria-label="この過去問を解く">第${esc(l.src.slice(0,3))}回 ${esc(l.src.slice(3,4))}-${esc(l.src.slice(4))} ▸解く</button>`:""}${memKey(l)?`<button class="memo" data-mem="${esc(memKey(l))}" aria-pressed="${memd(memKey(l))}">✓ 覚えた</button>`:""}</span></div>`).join("")}</div><p class="note" id="memstat">${memStat()}</p>
+    <div class="lyrics ${SG.blank?"blank":""}">${s.lines.map((l,i)=>`<div class="ly ${/サビ/.test(l.sec)?"chorus":""} ${P.on&&i===P.line?"cur":""} ${memd(memKey(l))?"memd":""}" data-memrow="${esc(memKey(l)||"")}"><span class="tx">${lyHTML(l.text)}${l.src?`<button class="srcq" data-q="${esc(l.src)}" aria-label="この過去問を解く">第${esc(l.src.slice(0,3))}回 ${esc(l.src.slice(3,4))}-${esc(l.src.slice(4))} ▸解く</button>`:""}${memKey(l)?`<button class="memo" data-mem="${esc(memKey(l))}" aria-pressed="${memd(memKey(l))}">✓ 覚えた</button>`:""}</span></div>`).join("")}</div>
+    <div class="qz" id="s-qz" role="group" aria-label="穴埋めの答えを選ぶ" ${SG.blank?"":"hidden"}></div><p class="note" id="memstat">${memStat()}</p>
     ${SG.expOpen?`<div class="exp">
       <b>人に近い歌声にする（無料の歌声ソフト VOICEVOX を使用）</b>
       <p>歌声ソフトが、楽譜から自動で人に近い歌声を作ります。作った歌声をここに戻すと、伴奏に合わせて流れます。ソフトはご自分のPCに入れて使います（職場PCでは使えません）。</p>
@@ -2380,7 +2470,7 @@ function songHTML(){
       ${SG.vox?`<div class="field"><label class="label" for="s-voxadj">歌と伴奏のずれ調整 <span class="num" id="s-voxadjv">${SG.voxAdj>0?"+":""}${SG.voxAdj}</span> ミリ秒（歌が遅れて聞こえるときは −）</label><input type="range" id="s-voxadj" min="-400" max="400" step="10" value="${SG.voxAdj}"></div>
       <p class="note">曲のテンポ・ジャンル・ムード・歌詞を変えたり「作曲し直す」を押したりすると、歌声と伴奏が合わなくなります。そのときは楽譜の書き出しからやり直してください。VOICEVOX の歌声を人に見せる・公開するときは「VOICEVOX:キャラクター名」の表記が必要です。</p>`:""}
     </div>`:""}
-    <p class="note">「穴埋め」を押すと、歌詞の【答え】が隠れます。隠れたところを押すと表示されます。歌詞の横の「第○回 ○-○」を押すと、その過去問をその場で解けます。</p>
+    <p class="note">「穴埋め」を押すと、歌詞の【答え】が隠れ、曲に合わせて歌詞の下に三択が出ます。三択が出ない行は、隠れたところを押すと答えが出ます。歌詞の横の「第○回 ○-○」を押すと、その過去問をその場で解けます。</p>
     <p class="note">楽器の音は本物の楽器の録音（ドラム・ピアノ・弦楽器など。くわしくは下の「このアプリについて」）。</p>
   </section>`:""}
   <section class="panel" id="study" aria-label="学習記録">${studyInner()}</section>
@@ -2422,7 +2512,7 @@ function qmRender(){let el=document.getElementById("qmodal");if(!QM.open){if(el)
 // 右にスワイプで戻る（2026-12-19）：goBack と同じ（過去問の窓 → 閉じる、曲の画面 → 一覧）。一覧（いちばん上の画面）では何もしない。
 // 一本指のときだけ。拡大中（二本指で広げているとき）・入力欄・画像の拡大表示の上では戻らない。横70px以上、縦のぶれは横の半分まで、0.6秒以内
 (()=>{let sx=0,sy=0,t0=0,ok=false;const zoomed=()=>!!(window.visualViewport&&visualViewport.scale>1.05);
-  document.addEventListener("touchstart",e=>{ok=false;if(e.touches.length!==1||zoomed()||!(QM.open||(view==="song"&&FS.scr!=="list"))||document.querySelector(".bzoom"))return;
+  document.addEventListener("touchstart",e=>{ok=false;if(e.touches.length!==1||zoomed()||!(SET.open||QM.open||(view==="song"&&FS.scr!=="list"))||document.querySelector(".bzoom"))return;
     const t=e.target;if(t&&t.closest&&t.closest("input,textarea,select,.bzoom"))return;ok=true;sx=e.touches[0].clientX;sy=e.touches[0].clientY;t0=Date.now()},{passive:true});
   document.addEventListener("touchmove",e=>{if(e.touches.length>1)ok=false},{passive:true});
   document.addEventListener("touchend",e=>{if(!ok)return;ok=false;const c=e.changedTouches[0],dx=c.clientX-sx,dy=Math.abs(c.clientY-sy);
@@ -2455,7 +2545,7 @@ on("s-voice",e=>{SG.voice=e.target.value},"change");on("s-singer",e=>{SG.singer=
   updVoiceStat();  on("s-back",()=>seek(-10));on("s-fwd",()=>seek(10));on("s-stop",()=>{P.on?pausePlay():resumePlay()});  // 一時停止。もう一度押すと続きから再生
   on("s-loop",()=>{SG.loop=!SG.loop;if(SG.loop&&P.end)P.end=0;render()});
   on("s-mel",()=>{SG.melody=!SG.melody;if(P.bus)P.bus.lead.gain.value=leadGain();render()});
-  on("s-blank",()=>{SG.blank=!SG.blank;render()});
+  on("s-blank",()=>{SG.blank=!SG.blank;qzReset();Object.assign(Q2,{song:null,line:-1,opts:null,picked:-1,done:false,ok:0,n:0});render()});q2Draw();
   bindVV();bindRec();on("s-test",testVoice);on("s-clips",()=>{SG.useClips=SG.useClips===false;render()});on("s-adlib",()=>{SG.adlib=SG.adlib===false;render()});
   on("s-reroll",()=>{SG.song.seed=Math.floor(Math.random()*1e9);melCache.clear();render()});
   on("s-save",()=>{SG.saved.unshift({song:JSON.parse(JSON.stringify(SG.song)),genre:SG.genre,mood:SG.mood,pick:{...SG.pick},lead:SG.lead,comp:SG.comp,bass:SG.bass,kit:SG.kit,vocal:SG.vocal,singer:SG.singer,voice:SG.voice,bpm:SG.bpm});SG.saved=SG.saved.slice(0,30);saveSongs();render()});
