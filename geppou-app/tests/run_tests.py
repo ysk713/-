@@ -3853,6 +3853,18 @@ def t_daily_fix_1227(app):
     ok("8" in s["th"] and "8月" not in s["th"] and "列の数字は月" in s["t"] and "すべて提出した0公館" not in s["t"], f"提出状況: {s['th']} {s['t'][-300:]}")
     eq(app.errors, [], "画面のエラー")
 
+@test("12-28 の日替わりチェックの指摘：「…下血腫」を消化器にしない、1公館の全体概況に提出公館数の行を出さない、リンパ管炎などの分類")
+def t_daily_fix_1228(app):
+    c = app.js("['急性硬膜下血腫', '慢性硬膜下血腫', '皮下血腫', '爪下血腫', '骨膜下血腫', '下血', '大動脈解離', 'リンパ管炎', '哺乳不良', '不機嫌', '焦燥', '解離'].map(n => shortCat(classify(n)))")
+    eq(c, ["外傷・中毒"] * 5 + ["消化器", "循環器", "皮膚", "症状・徴候", "症状・徴候", "症状・徴候", "精神・行動"], "分類")
+    rows = """async (o) => (await reportBlocksFor('2026-08', new Set(['overview']), null, o)).blocks.filter(e => e && e.tagName === 'TABLE').map(e => [...e.tBodies[0].rows].map(r => r.cells[0].textContent))"""
+    one = app.js(f"({rows})({{ span: 12, regions: [], posts: ['ケニア'] }})")
+    ok(one and "提出公館数" not in one[0] and "受診者数" in one[0], f"1公館: {one}")
+    many = app.js(f"({rows})({{ span: 12, regions: [], posts: [] }})")
+    ok(many and "提出公館数" in many[0], f"全世界: {many}")
+    eq(app.js("donutFig([{ label: 'a', value: 1 }], { forExport: true }).layout.margin.t"), 72, "PDF用の円グラフの上の余白")
+    eq(app.errors, [], "画面のエラー")
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")

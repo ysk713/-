@@ -3893,11 +3893,13 @@ function donutFig(items, { title = "", unit = "件", top = 6, forExport = false,
   const head = sorted.slice(0, top), rest = sorted.slice(top);
   if (rest.length) head.push({ label: `その他（${rest.length}）`, value: rest.reduce((a, x) => a + x.value, 0), color: OTHER_COL });
   const total = head.reduce((a, x) => a + x.value, 0);
-  const trace = { type: "pie", hole: 0.56, sort: false, direction: "clockwise", rotation: 0,
+  // PDF・Word 用は始まりを3時の位置にし、小さい区分（最後のほう）が上の題名の近くに来ないようにする
+  const trace = { type: "pie", hole: 0.56, sort: false, direction: "clockwise", rotation: forExport ? 90 : 0,
     labels: head.map((x) => x.label), values: head.map((x) => x.value), marker: { colors: head.map((x) => x.color) },
     texttemplate: "%{label}<br>%{percent:.0%}", textposition: "outside", automargin: true, textfont: { size: 12 },
     hovertemplate: `%{label}: %{value}${unit}（%{percent:.1%}）<extra></extra>` };
-  const layout = { title, height: 340, showlegend: false, margin: { l: 30, r: 30, t: 56, b: 30 },
+  // PDF・Word 用は上の余白を広く取る（円の外側の小さい区分の文字が題名に重ならないように）
+  const layout = { title, height: forExport ? 360 : 340, showlegend: false, margin: { l: 30, r: 30, t: forExport ? 72 : 56, b: 30 },
     annotations: [{ text: center || `<b>${total.toLocaleString("ja-JP")}</b><br><span style="font-size:12px">${unit === "名" ? "名" : unit}</span>`,
       showarrow: false, font: { size: 18, color: forExport ? "#1c2430" : css("--text") }, x: 0.5, y: 0.5 }] };
   return { traces: [trace], layout };
@@ -10606,7 +10608,8 @@ async function periodBlocks(m, span, sections, head) {
       // 月ごとの数を文の中に並べると長いので、文は範囲だけにし、月ごとの数は小さな表にする
       const ns = perMonth.map((x) => x.n), ts = perMonth.map((x) => x.t), mx = perMonth.reduce((a, b) => (b.t > a.t ? b : a)), mn = perMonth.reduce((a, b) => (b.t < a.t ? b : a));
       ch.push(LI(`提出は毎月${Math.min(...ns) === Math.max(...ns) ? Math.min(...ns) : `${Math.min(...ns)}〜${Math.max(...ns)}`}公館、受診者数は月${Math.min(...ts).toLocaleString()}〜${Math.max(...ts).toLocaleString()}名（最多${mlab(mx.mm)}・最少${mlab(mn.mm)}）。`));
-      ch.push(TABLE(["", ...perMonth.map((x) => mlab(x.mm))], [["提出公館数", ...ns.map(String)], ["受診者数", ...ts.map(String)]]));
+      // 提出公館数が毎月1公館（1公館だけのレポート）なら、その行は全部1になるので出さない
+      ch.push(TABLE(["", ...perMonth.map((x) => mlab(x.mm))], [...(Math.max(...ns) > 1 ? [["提出公館数", ...ns.map(String)]] : []), ["受診者数", ...ts.map((v) => v.toLocaleString())]]));
     }
     const cat = {};
     for (const d of dis) if (d.category !== Z) cat[d.category] = (cat[d.category] || 0) + d.count;
