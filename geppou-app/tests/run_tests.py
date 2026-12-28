@@ -2613,21 +2613,17 @@ def t_ocr_snap(app):
     eq(r["hei"], "医療事情\nChildren Hospital の小児科、予約制", "丙表のOCRのごみを除く")
 
 
-@test("簡素化：タブは9つ（まとめたタブは中の切り替えで行き来）、上の帯はバックアップと対象月だけ、地図のおまけ機能なし、詳しい分析・詳細設定は閉じておく、使われ方をこのPCの中だけで数える")
+@test("簡素化：タブは13個（12-28 からまとめずに1つずつ）、上の帯はバックアップと対象月だけ、地図のおまけ機能なし、詳しい分析・詳細設定は閉じておく、使われ方をこのPCの中だけで数える")
 def t_simplify(browser, base):
     app = App(browser, base, "")
     try:
         vis = app.js("[...document.querySelectorAll('#tabs button[data-page]')].filter(b => b.offsetParent).map(b => b.dataset.page)")
-        eq(vis, ["import", "dashboard", "stats", "map", "summary", "junkai", "evac", "report", "settings"], "見えるタブ")
+        eq(vis, ["import", "dashboard", "stats", "trend", "map", "summary", "junkai", "transfer", "evac", "hogo", "report", "ai", "settings"], "見えるタブ")
         hdr = app.js("[...document.querySelectorAll('.head-right > *')].filter(e => e.offsetParent).map(e => e.id || e.className)")
         eq(hdr, ["backupTop", "month-pick"], "上の帯のボタン")
-        app.tab("evac"); ok(app.page.is_visible('.subnav [data-sub="hogo"]'), "緊急移送・邦人対応のタブに「邦人対応」の切り替えがない")
-        app.page.click('.subnav [data-sub="hogo"]'); app.page.wait_for_timeout(300)
-        eq(app.js("[page, document.querySelector('#tabs button.active').dataset.page]"), ["hogo", "evac"], "邦人対応に切り替えても、タブは緊急移送・邦人対応のまま")
-        app.page.click('#tabs button[data-page="dashboard"]'); app.page.click('#tabs button[data-page="evac"]'); app.page.wait_for_timeout(300)
-        eq(app.js("page"), "hogo", "まとめたタブは前に開いていた中身に戻る")
-        for p, sub in [("junkai", "transfer"), ("stats", "trend"), ("report", "ai")]:
-            app.tab(sub); eq(app.js("[page, document.querySelector('#tabs button.active').dataset.page]"), [sub, p], f"{sub} の切り替え")
+        # 12-28：まとめたタブ（中の切り替え）はやめ、邦人対応・異動・推移・AI分析もそれぞれのタブで開く
+        for sub in ["hogo", "transfer", "trend", "ai"]:
+            app.tab(sub); eq(app.js("[page, document.querySelector('#tabs button.active').dataset.page, !!document.querySelector('main > .subnav')]"), [sub, sub, False], f"{sub} のタブ")
         app.tab("map"); app.page.wait_for_timeout(500)
         ok(not app.js("!!document.querySelector('#tourBtn, #lapseBtn, #sndBtn, .tour-note, [data-k=planes]')"), "地図にツアー・タイムラプス・音・飛行機が残っている")
         app.js("(savePref('advSettingsOpen', false), savePref('advStatsOpen', false), 0)")
@@ -2649,12 +2645,12 @@ def t_simplify(browser, base):
             return { w: Math.round(l.getBoundingClientRect().width), tip: b.dataset.tip, aria: b.getAttribute('aria-label'), title: b.getAttribute('title'), op: getComputedStyle(b, '::after').opacity, art: !!b.querySelector('.tart svg') }; })()""")
         ok(tb["art"] and "緊急移送" in tb["tip"], f"タブの絵（色のタイル）・吹き出しの名前（ページを移っても元の名前）: {tb}")
         # 横長のタブ（12-01）：絵＋短い名前を見せ、画面の横幅いっぱいに並べる。読み上げは正式な名前
-        ok(tb["w"] > 20 and "緊急移送・邦人対応" in tb["aria"] and not tb["title"], f"タブの名前が見えない・読み上げの名前がない: {tb}")
+        ok(tb["w"] > 20 and "緊急移送" in tb["aria"] and not tb["title"], f"タブの名前が見えない・読み上げの名前がない: {tb}")
         tw = app.js("(() => { const t = document.querySelector('#tabs').getBoundingClientRect(), tp = document.querySelector('.topbar').getBoundingClientRect(); return [t.width, tp.width]; })()")
         ok(tw[0] > tw[1] * 0.8, f"タブが横幅いっぱいに並んでいない: {tw}")
         app.page.hover('#tabs button[data-page="junkai"]'); app.page.wait_for_timeout(600)
         tip = app.js("""(() => { const b = document.querySelector('#tabs button[data-page="junkai"]'); const s = getComputedStyle(b, '::after');
-            const sub = document.querySelector('main > .subnav').getBoundingClientRect(), br = b.getBoundingClientRect();
+            const sub = (document.querySelector('main > .subnav') || document.querySelector('main')).getBoundingClientRect(), br = b.getBoundingClientRect();
             return { op: s.opacity, tipBottom: br.top + parseFloat(s.top) + parseFloat(s.height), activeTip: getComputedStyle(document.querySelector('#tabs button.active'), '::after').display, subTop: sub.top, btnTop: br.top }; })()""")
         # 名前が見えているので吹き出しは出さない（中の切り替えにもかぶらない）
         ok(tip["activeTip"] == "none" and getattr(__import__("math"), "isnan")(tip["tipBottom"]) or tip["tipBottom"] <= tip["subTop"], f"吹き出し: {tip}")

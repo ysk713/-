@@ -1579,3 +1579,15 @@ main > .subnav { margin-top: -14px; margin-bottom: 12px; }
 .kpis.six .kpi .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1280px) and (min-width: 761px) { .kpis.six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .rp-gap { height: 26px; }
+/* 12-28：タブを1つずつ（13個）にしたので、1700px より狭い画面では絵の下に名前を置く縦の形にし、名前が「…」で切れたり2行に折れたりしないようにする */
+@media (max-width: 1700px) and (min-width: 761px) {
+  .topbar .tabs { gap: 4px; }
+  .topbar .tabs button, .topbar .tabs button:not(.active) { flex-direction: column; justify-content: center; height: 52px; min-height: 52px; padding: 3px 2px; gap: 2px; }
+  .topbar .tabs .tart { width: 26px; height: 26px; border-radius: 8px; }
+  .topbar .tabs .tart svg { width: 16px; height: 16px; }
+  .topbar .tabs .tlab { flex: none; max-width: 100%; font-size: 12px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: clip; text-align: center; display: block !important; -webkit-line-clamp: unset; }
+}
+@media (max-width: 1150px) and (min-width: 761px) {
+  .topbar .tabs { gap: 2px; }
+  .topbar .tabs .tlab { font-size: 11px; letter-spacing: -0.04em; }
+}
