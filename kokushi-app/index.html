@@ -370,6 +370,7 @@ details.fold>.opts{margin-top:6px}
       <p class="set-note">選んだものは、この端末に覚えておきます。</p>
     </div></div>
   </header>
+<script src="songs/outro.js"></script>
 <script>
 // 着せ替え（スタンダード・パステル・ポップ）。選んだものはこのブラウザに覚えておく
 (function(){const KEY="kokushi-skin";let sk="pastel";try{sk=localStorage.getItem(KEY)||"pastel"}catch(e){}
@@ -2235,7 +2236,7 @@ function resRestore(){if(resReady)return;resReady=true;const r=RES;if(!r||r.scr!
    一覧から曲を選んだときと、一覧のいちばん上の「続きから　曲名 1:23 ▶」だけ、その位置の2秒前から（前奏とばしはしない）。自動で次・⏮⏭・ロック画面・くり返しは今までどおり */
 let FPOS={};try{FPOS=JSON.parse(localStorage.getItem("kokushi-pos")||"{}")||{}}catch(e){}
 const fposStore=()=>{try{localStorage.setItem("kokushi-pos",JSON.stringify(FPOS))}catch(e){}};
-function fposSave(){const s=fsCur();if(!s||FA.paused||FS.resumeAt!=null||!FA.src.endsWith("songs/"+s.file))return;const t=FA.currentTime,d=s.dur||FA.duration||1e9;
+function fposSave(){const s=fsCur();if(!s||FA.paused||FS.resumeAt!=null||!FA.src.endsWith("songs/"+s.file))return;const t=FA.currentTime,d=Math.min(s.dur||FA.duration||1e9,fsOutroAt(s));
   if(t<3||t>d-5)delete FPOS[s.file];else FPOS[s.file]={t:Math.round(t*10)/10,at:Date.now()};fposStore()}
 const fposAt=s=>{const p=s&&FPOS[s.file];return p&&p.t>=3&&p.t<=(s.dur||1e9)-5?p.t-2:null};
 {const pz=FA.pause.bind(FA);FA.pause=function(){fposSave();pz()}}
@@ -2258,7 +2259,7 @@ FS.heard=0;FS.lastT=null;FS.counted=false;
 const fsPlays=s=>PLAYS[s.file]||0;
 function fsTrack(){const t=FA.currentTime;if(!FA.paused&&FS.lastT!=null){const d=t-FS.lastT;if(d>0&&d<1.5*Math.max(1,FA.playbackRate))FS.heard+=d}FS.lastT=t;
 }
-function fsCount(){const s=fsCur();if(s&&!FS.counted&&FS.heard>=.8*Math.min(s.dur||1e9,FA.duration||1e9)){FS.counted=true;PLAYS[s.file]=fsPlays(s)+1;try{localStorage.setItem(PLAYKEY,JSON.stringify(PLAYS))}catch(e){}fsShowPlays()}}
+function fsCount(){const s=fsCur();if(s&&!FS.counted&&FS.heard>=.8*Math.min(s.dur||1e9,FA.duration||1e9,fsOutroAt(s))){FS.counted=true;PLAYS[s.file]=fsPlays(s)+1;try{localStorage.setItem(PLAYKEY,JSON.stringify(PLAYS))}catch(e){}fsShowPlays()}}
 const fsTotal=()=>Object.values(PLAYS).reduce((a,n)=>a+(+n||0),0);
 const fsCurNote=()=>{const s=fsCur();return s?`<span class="pcnt${fsPlays(s)?"":" zero"}">この曲 ${fsPlays(s)}回</span>`:""};
 const fsTotalHTML=()=>`聞いた数 合計 <b>${fsTotal()}</b>回`;
@@ -2378,6 +2379,10 @@ const fsIntroAt=s=>{const t=s&&s.lines[0]?s.lines[0][0]-.6:0;return t>=1.5?t:-1}
 // （一覧から選ぶ・自動で次・⏮⏭・ロック画面・くり返しの頭）。一時停止からの再開と、戻しで頭に戻したときは飛ばさない。前奏が2秒未満の曲では何もしない
 let fsIntroOn=false;try{fsIntroOn=localStorage.getItem("kokushi-intro")==="1"}catch(e){}
 const fsIntroStart=s=>{const t=fsIntroOn?fsIntroAt(s):-1;return t>0?t:0};
+// 後奏とばし（2026-12-28 ユーザー「前奏とばしを選んだら、全部後奏もとばしたい」）：前奏とばしが入なら、歌い終わり（outro.js、~/AIworkplace/tools/outro_times.py が作る）の1.2秒後に、曲の終わりと同じ動き（次の曲・繰り返し・停止）へ。聞いた数にも入れる
+function fsOutroAt(s){const e=fsIntroOn&&s&&window.outroOf?outroOf(s.file,s.lines.map(l=>l[0])):null;return e!=null&&e+1.2<(s.dur||1e9)-1?e+1.2:Infinity}
+FA.addEventListener("timeupdate",()=>{const s=fsCur();if(!s||FA.paused||FA.seeking||!FA.src.endsWith("songs/"+s.file)||FA.currentTime<fsOutroAt(s))return;
+  FA.pause();FA.dispatchEvent(new Event("ended"));if(FA.paused&&fsCur()===s){FA.currentTime=0;FS.fresh=true}});
 function fsPlay(i,at){const s=FS.list[i];if(!s)return;if(typeof P!=="undefined"&&P.on)pausePlay();const fresh=FS.i!==i||FS.fresh;FS.fresh=false;
   // 曲を替えるときは、前の曲を止めてから読み込み直す（iPhone で前の曲が鳴り続けて重なることがあったため。2026-12-13）
   if(FS.i!==i){FA.pause();fsResetTrack();FS.resumeAt=null;FS.i=i;FS.line=-1;FA.src="songs/"+s.file;FA.load();fsApplyRate();if(view==="song")render()}
@@ -2400,7 +2405,7 @@ function fsHTML(){
 <div class="qz" id="fs-qz" role="group" aria-label="穴埋めの答えを選ぶ" ${SG.blank?"":"hidden"}></div>
 <div class="transport"><button class="btn ghost" id="fs-prev" aria-label="前の曲">⏮</button><button class="btn ghost" id="fs-back" aria-label="10秒戻る">⏪ 10秒</button><button class="btn ghost" id="fs-b3" aria-label="3秒戻る">⏪ 3秒</button><button class="btn ghost" id="fs-play" aria-label="${FA.paused?"再生":"一時停止"}">${FA.paused?"▶ 再生":"⏸"}</button><button class="btn ghost" id="fs-f3" aria-label="3秒進む">3秒 ⏩</button><button class="btn ghost" id="fs-fwd" aria-label="10秒進む">10秒 ⏩</button><button class="btn ghost" id="fs-next" aria-label="次の曲">⏭</button><span class="num" id="fs-time">${fmtT(fsT())} / ${fmtT(s.dur)}</span></div>
     <div class="toggles speed" role="group" aria-label="曲の速さ"><span class="label">速さ</span>${FSPD.map(r=>`<button class="opt" data-fsrate="${r}" aria-pressed="${r===fsRate}">${r}倍</button>`).join("")}</div>
-    <div class="toggles"><button class="opt" id="fs-rep" aria-pressed="${fsRep}">🔁 繰り返し</button><button class="opt" id="fs-auto" aria-pressed="${fsAuto}">自動で次の曲へ</button><button class="opt" id="fs-intro" aria-pressed="${fsIntroOn}">⏩ 前奏とばし</button><button class="opt" id="fs-blank" aria-pressed="${!!SG.blank}">穴埋め</button></div>
+    <div class="toggles"><button class="opt" id="fs-rep" aria-pressed="${fsRep}">🔁 繰り返し</button><button class="opt" id="fs-auto" aria-pressed="${fsAuto}">自動で次の曲へ</button><button class="opt" id="fs-intro" aria-pressed="${fsIntroOn}">⏩ 前奏・後奏とばし</button><button class="opt" id="fs-blank" aria-pressed="${!!SG.blank}">穴埋め</button></div>
     <p class="note">歌詞は過去問から自動で作り、曲は AI（ACE-Step）で作っています。歌い方が歌詞とずれるところがあります。<button class="srcgo" data-gosrc>出典・参考文献</button></p>
   </section>`;
   return `<section class="panel" id="fs-panel" aria-label="完成曲">${fsResumeHTML()}<div class="row"><h2>完成曲を聞く</h2><span class="note" id="fs-total">${fsTotalHTML()}</span></div>
