@@ -1712,7 +1712,7 @@ function play(from){
   if(!FA.paused)FA.pause();
   if(FA.src)[300,1000,2500].forEach(ms=>setTimeout(()=>{if(!A||!FA.paused)return;if(A.ctx.state!=="running")A.ctx.resume().catch(()=>{});unlockAudio()},ms));
   if(useClips()&&!P._waited){const ids=SG.song.lines.flatMap(l=>{const sid=useSing()&&singId(l);return sid&&CLIP.man.clips[sid]?[sid]:l.clips||[]}).filter((id,i,x)=>CLIP.man.clips[id]&&!CLIP.buf[id]&&x.indexOf(id)===i);
-    if(ids.length){unlockAudio();audio();A.ctx.resume();P._waited=true;Promise.race([Promise.all(ids.map(loadClip)),new Promise(r=>setTimeout(r,20000))]).then(()=>{play(from);P._waited=false});return}}unlockAudio();audio();A.ctx.resume();stopPlay(true);preload();preloadClips();P.paused=false;
+    if(ids.length){unlockAudio();audio();A.ctx.resume();P._waited=true;Promise.race([Promise.all(ids.map(loadClip)),new Promise(r=>setTimeout(r,20000))]).then(()=>{if(QM.open){P.paused=true;P.pauseBar=from|0;P._waited=false;QM.resume="P";syncPlayBtn();return}play(from);P._waited=false});return}}unlockAudio();audio();A.ctx.resume();stopPlay(true);preload();preloadClips();P.paused=false;
   P.bus=makeBus();P.on=true;P.bar=Math.max(0,Math.min(totalBars()-1,from|0));P.next=A.ctx.currentTime+.15;P.t0=P.next;P.log=[];P.line=-2;P.end=0;
   P.timer=setInterval(tick,40);tick();P.raf=requestAnimationFrame(frame);updateMini();syncPlayBtn();aCheck(true);
 }
@@ -2362,7 +2362,7 @@ function ltOpen(){ltFlush();FS.listY=window.scrollY;FS.scr="cal";const d=new Dat
 // 曲の画面 → 一覧（古文と同じく再生を止める。分野と一覧のスクロール位置は元に戻す）
 function fsHome(){if(FS.scr==="play"){FA.pause();fsResetTrack();FS.fresh=true;try{if(FA.readyState)FA.currentTime=0}catch(e){}}FS.scr="list";render();const y=FS.listY||0;requestAnimationFrame(()=>window.scrollTo(0,y))}
 // 戻る（‹ ボタン・右スワイプ共通）：ポップアップが開いていればまず閉じる → 曲の画面なら一覧へ → いちばん上の画面では何もしない
-function goBack(){if(document.querySelector(".bzoom"))return false;if(SET.open){SET.close();return true}if(QM.open){QM.open=false;qmRender();return true}if(view==="song"&&FS.scr!=="list"){fsHome();return true}return false}
+function goBack(){if(document.querySelector(".bzoom"))return false;if(SET.open){SET.close();return true}if(QM.open){qmClose();return true}if(view==="song"&&FS.scr!=="list"){fsHome();return true}return false}
 function fsPrev(){const l=FS.list||[],same=l.map((s,i)=>i).filter(i=>fsIn(l[i],FS.sub));if(!same.length)return;const b=same.filter(i=>i<FS.i);fsPlay(b.length?b[b.length-1]:same[same.length-1])}  // 前の曲（同じ分野。最初の曲の前は最後へ）
 function fsNext(){const l=FS.list||[],same=l.map((s,i)=>i).filter(i=>fsIn(l[i],FS.sub));if(!same.length)return;const n=same.find(i=>i>FS.i);fsPlay(n!=null?n:same[0])}  // 次の曲（同じ分野。最後の曲の次は最初へ）
 // 前奏を飛ばす：1行目の歌い出しの少し前へ（2026-12-15 利用者の希望）。前奏が2秒未満の曲や、もう歌が始まっていれば押せない
@@ -2494,7 +2494,11 @@ function songHTML(){
 const QYEAR={};
 async function pastQ(src){const n=src.slice(0,3),blk=src[3],num=String(+src.slice(4)).padStart(3,"0"),id=n+blk+num;
   if(!QYEAR[n])QYEAR[n]=fetchJSON("data/kokushi"+n+".json").catch(()=>null);const d=await QYEAR[n];return d&&d.questions.find(q=>q.id===id)}
-const QM={q:null,src:"",sel:[],done:false,ans:""};
+const QM={q:null,src:"",sel:[],done:false,ans:"",resume:""};
+// 過去問の窓を開いている間は歌を止め、閉じたら続きから流す（2026-12-29）。resume＝窓を開いたために止めた曲（"FA" 完成曲・"P" 作曲した曲）。もともと止まっていた曲は "" のままで、閉じても流さない
+function qmHold(){if(!FA.paused){FA.pause();QM.resume="FA"}else if(P.on){pausePlay();QM.resume="P"}}
+function qmClose(){const r=QM.resume;QM.open=false;QM.resume="";qmRender();if(r==="FA"&&FA.paused)fsPlay(FS.i);else if(r==="P"&&!P.on)resumePlay()}
+FA.addEventListener("play",()=>{if(QM.open&&!FA.paused)QM.resume=""});   // 窓を開いたままロック画面などで再生したら、あとは利用者の操作に任せる
 function qmHTML(){const q=QM.q;if(!q)return `<div class="box"><p>${QM.src?"問題を読み込めませんでした。":"読み込み中…"}</p><button class="btn" id="qm-close">閉じる</button></div>`;
   const corr=q.num!=null?null:(Array.isArray(q.a)?q.a:[q.a]),need=corr?corr.length:1,ok=QM.done&&(q.num!=null?String(QM.ans).trim()===String(q.num):corr.length===QM.sel.length&&corr.every(i=>QM.sel.includes(i)));
   return `<div class="box" role="dialog" aria-label="過去問">
@@ -2506,10 +2510,10 @@ function qmHTML(){const q=QM.q;if(!q)return `<div class="box"><p>${QM.src?"問�
     ${QM.done?`<p class="qm-res"><b style="color:var(${ok?"--ok":"--ng"})">${ok?"正解":"不正解"}</b>　正答：${q.num!=null?esc(q.num)+" "+esc(q.unit||""):corr.map(i=>"abcdefghijk"[i]).join("、")}</p>`:`<div class="row"><span class="note">${need>1?need+"つ選びます":""}</span><button class="btn" id="qm-go">答える</button></div>`}
     ${pastSrc(QM.src.slice(0,3),QM.src.slice(3,4),QM.src.slice(4))}</div>`}
 function qmRender(){let el=document.getElementById("qmodal");if(!QM.open){if(el)el.remove();return}
-  if(!el){el=document.createElement("div");el.id="qmodal";el.className="qmodal";document.body.appendChild(el);el.addEventListener("click",e=>{if(e.target===el){QM.open=false;qmRender()}})}
+  if(!el){el=document.createElement("div");el.id="qmodal";el.className="qmodal";document.body.appendChild(el);el.addEventListener("click",e=>{if(e.target===el)qmClose()})}
   const ob=el.querySelector(".box"),st=ob&&ob.dataset.src===QM.src?ob.scrollTop:0;  // 選択肢・答えるを押しても、窓の中のスクロール位置を保つ
   el.innerHTML=qmHTML();const q=QM.q,nb=el.querySelector(".box");if(nb){nb.dataset.src=QM.src;nb.scrollTop=st}
-  el.querySelector("#qm-close").onclick=()=>{QM.open=false;qmRender()};
+  el.querySelector("#qm-close").onclick=qmClose;
   el.querySelectorAll("[data-bimg]").forEach(b=>b.onclick=()=>{const z=document.createElement("div");z.className="bzoom";z.innerHTML=`<button class="btn" type="button">閉じる</button><div><img src="${b.firstChild.getAttribute("src")}" alt="${esc(b.firstChild.alt)}"></div>`;document.body.appendChild(z);pinchZoom(z)});
   el.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>{const i=+b.dataset.ch,need=q&&q.num==null?(Array.isArray(q.a)?q.a.length:1):1;QM.sel=need>1?(QM.sel.includes(i)?QM.sel.filter(x=>x!==i):[...QM.sel,i].slice(-need)):[i];qmRender()});
   const go=el.querySelector("#qm-go");if(go)go.onclick=()=>{const n=el.querySelector("#qm-num");if(n)QM.ans=n.value;if(!QM.ans&&!QM.sel.length)return;QM.done=true;{const corr=q.num!=null?null:(Array.isArray(q.a)?q.a:[q.a]),ok=q.num!=null?String(QM.ans).trim()===String(q.num):corr.length===QM.sel.length&&corr.every(i=>QM.sel.includes(i));logAdd("q",1);if(ok)logAdd("ok",1);refreshStudy()}qmRender();const r=el.querySelector(".qm-res");if(r)r.scrollIntoView({block:"nearest"})};
@@ -2523,7 +2527,7 @@ function qmRender(){let el=document.getElementById("qmodal");if(!QM.open){if(el)
   document.addEventListener("touchend",e=>{if(!ok)return;ok=false;const c=e.changedTouches[0],dx=c.clientX-sx,dy=Math.abs(c.clientY-sy);
     if(dx>=70&&dy<=dx/2&&Date.now()-t0<=600&&!zoomed())goBack()},{passive:true});
   document.addEventListener("touchcancel",()=>{ok=false},{passive:true})})();
-async function openPastQ(src){Object.assign(QM,{open:true,q:null,src,sel:[],done:false,ans:""});qmRender();QM.q=await pastQ(src);if(QM.open&&QM.src===src){if(!QM.q)QM.src=src;qmRender()}}
+async function openPastQ(src){qmHold();Object.assign(QM,{open:true,q:null,src,sel:[],done:false,ans:""});qmRender();QM.q=await pastQ(src);if(QM.open&&QM.src===src){if(!QM.q)QM.src=src;qmRender()}}
 function bindSong(){
   bindFS();
   document.querySelectorAll("[data-mem]").forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.mem;memSet(k,!MEM.has(k))});bindStudy();
