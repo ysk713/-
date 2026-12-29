@@ -10105,7 +10105,7 @@ async function statsBlocks(m, span, items, noteIds = null) {
     out.push(P("※件数は月報の数（1公館の1か月分を1件）。変動係数＝標準偏差÷平均（公館によるばらつきの大きさ）。", "rp-note"));
   }
   if (on("box")) {
-    out.push(H("受診者数のばらつき（地域別）", 2));
+    out.push(H(regs.length < 2 ? "受診者数のばらつき" : "受診者数のばらつき（地域別）", 2));
     out.push(IMG(await figUrl(regs.map((g) => ({ type: "box", name: g, y: facts.filter((f) => f.region === g).map((f) => f.total), boxpoints: "all", jitter: 0.4, pointpos: 0,
       marker: { color: FS_REGION_COL[g] || "#888", size: 4, opacity: 0.6 } })), Object.assign({ title: "1公館1か月あたりの受診者数の分布", showlegend: false, yaxis: { title: { text: "名" } } }, tpl), 1000, 440), 600));
     out.push(P("※箱は中央の半分（第1〜第3四分位）、箱の中の線は中央値、点は各公館の各月の値。", "rp-note"));
@@ -10295,10 +10295,13 @@ async function statsBlocks(m, span, items, noteIds = null) {
       // 期間を通して0件の群は「報告なし」（該当する病名が乙表に1件も書かれていない）とはっきり示す
       return tot ? [t, ...monthsShown.map((mm) => String(cntBy(facts.filter((f) => f.month === mm), fn))), String(tot), String(new Set(facts.filter((f) => f.dl.some((d) => fn(d))).map((f) => f.post)).size)]
         : [t, ...monthsShown.map(() => "―"), (() => { const ps = obPostsFor(fn); return ps.length ? `0（患者の報告なし。丙表では流行・増加の報告あり：${ps.slice(0, 4).join("・")}${ps.length > 4 ? ` ほか${ps.length - 4}公館` : ""}）` : "0（該当する病名なし）"; })(), "0"]; });
-    out.push(TABLE(["疾患群", ...monthsShown.map((mm) => `${Number(mm.slice(5))}月`), "期間の計", "報告公館数"], rows));
+    // 期間中ずっと0で丙表の報告もない群（「0（該当する病名なし）」）は表から外し、表の下に1行でまとめる（12-29）
+    const none = rows.filter((r) => r[r.length - 2] === "0（該当する病名なし）"), shown = rows.filter((r) => !none.includes(r));
+    if (shown.length) out.push(TABLE(["疾患群", ...monthsShown.map((mm) => `${Number(mm.slice(5))}月`), "期間の計", "報告公館数"], shown));
+    if (none.length) out.push(P(`期間中に該当する病名なし：${none.map((r) => r[0]).join("・")}`, "rp-note"));
     if (monthsShown.length >= 2) {
       const pal = ["#c0392b", "#e67e22", "#2a78d6", "#8e44ad", "#7f8c8d", "#27ae60", "#d81b60", "#16a085", "#a0522d"];
-      out.push(IMG(await figUrl(WATCH_GROUPS.filter(([t]) => t !== "こころの不調" || mentalOk(facts)).map(([t, fn], k) => ({ type: "scatter", mode: "lines+markers", name: t, line: { color: pal[k], width: 2 },
+      out.push(IMG(await figUrl(WATCH_GROUPS.filter(([t]) => (t !== "こころの不調" || mentalOk(facts)) && !none.some((r) => r[0] === t)).map(([t, fn], k) => ({ type: "scatter", mode: "lines+markers", name: t, line: { color: pal[k], width: 2 },
         x: monthsShown.map(fmtMonth), y: monthsShown.map((mm) => { const fs = facts.filter((f) => f.month === mm); return fs.length ? +(1000 * cntBy(fs, fn) / Math.max(1, sum(fs, (f) => Number(f.total) || 0))).toFixed(1) : null; }) })),
         Object.assign({ title: "受診者1,000人あたりの件数（月ごと。受診者の中での割合で、発生率ではありません）", yaxis: { title: { text: "件／受診者1,000人（受診者の中での割合）" }, rangemode: "tozero" }, legend: { orientation: "h", y: -0.2 }, margin: { l: 60, r: 20, t: 56, b: 110 } }, tpl), 1000, 480), 600));
     }
@@ -10357,7 +10360,9 @@ async function statsBlocks(m, span, items, noteIds = null) {
         String(cntBy(fs, (d) => d.c === Z && /接種|ワクチン/.test(d.n)))]; };
     const rows = rowGroups.map(([g, fs]) => occRow(g, fs));
     out.push(P("職員の受診者数と、受診者全体（職員・家族・その他）の生活習慣病・心血管疾患・こころの不調・外傷などの件数です。乙表の病名は受診者の区分ごとに分かれていないため、病気の件数は職員だけの数ではありません。"));
-    out.push(TABLE([rowHead, "月報数", onePost ? "職員の受診（1か月）" : "職員の受診（1公館・月）", "受診者のうち職員", "生活習慣病＊", "心血管・脳血管＊", "こころの不調＊", "外傷・中毒＊", "健診・相談＊", "予防接種＊"], rows, { bold: rowGroups.length > 1 ? new Set([rows.length - 1]) : new Set(), widths: [12, 7, 11, 8, 10, 10, 10, 10, 11, 10] }));
+    // 1行だけ（1地域・1公館）なら最初の列は見出しと同じなので省く（列が細く地域名が折れるのを避ける。12-29）
+    const occOne = rowGroups.length === 1, occCut = (r) => (occOne ? r.slice(1) : r);
+    out.push(TABLE(occCut([rowHead, "月報数", onePost ? "職員の受診（1か月）" : "職員の受診（1公館・月）", "受診者のうち職員", "生活習慣病＊", "心血管・脳血管＊", "こころの不調＊", "外傷・中毒＊", "健診・相談＊", "予防接種＊"]), rows.map(occCut), { bold: rowGroups.length > 1 ? new Set([rows.length - 1]) : new Set(), widths: occCut([12, 7, 11, 8, 10, 10, 10, 10, 11, 10]) }));
     if (ms.length >= 3) {
       out.push(IMG(await figUrl([["職員の受診者数", (f) => Number(f.staff) || 0, "#184f95"], ["生活習慣病", (f) => sum(f.dl, (d) => (d.c !== Z && LIFESTYLE_RE.test(d.n) ? d.k : 0)), "#e67e22"],
         ...(mentalOk(facts) ? [["こころの不調", (f) => f.cats[MENTAL_CAT] || 0, "#8e7cc3"]] : []), ["外傷・中毒", (f) => f.cats[INJ_CAT] || 0, "#27ae60"]].map(([name, fn, color]) => ({ type: "scatter", mode: "lines+markers", name, line: { color, width: 2.2 },
@@ -10652,12 +10657,14 @@ async function periodBlocks(m, span, sections, head) {
     // 1地域だけなら地域の線と合計の線が重なるので、合計の線だけにする
     if (regs.length < 2) traces.length = 0;
     traces.push({ type: "scatter", mode: "lines+markers", name: "合計", line: { color: "#000", width: 3 }, x: ms.map(fmtMonth), y: ms.map((mm) => sum(reportsOf(mm), (r) => r.total)) });
-    ch.push(IMG(await figUrl(traces, { title: "受診者数の月ごとの推移（地域別）", margin: { l: 60, r: 20, t: 50, b: 40 } }, 1000, 440), 600));
+    ch.push(IMG(await figUrl(traces, { title: regs.length < 2 ? "受診者数の月ごとの推移（合計）" : "受診者数の月ごとの推移（地域別）", margin: { l: 60, r: 20, t: 50, b: 40 } }, 1000, 440), 600));
     const fv = donutFig(VISIT_KEYS.map(([f, label, color]) => ({ label, value: sum(repAll, (r) => r[f]), color })), { title: "受診者の内訳（期間の合計）", unit: "名", forExport: true });
     const fr = donutFig(regs.map((g) => ({ label: g, value: sum(repAll.filter((r) => r.region === g), (r) => r.total), color: regionColor(g, true) })), { title: "地域別の受診者数（期間の合計）", unit: "名", forExport: true });
     const tpl = { template: chartTemplate(true) };
     // 1地域だけのときは「地域別の受診者数」が100%の1色になるので出さない
     ch.push(IMGS([await figUrl(fv.traces, Object.assign(fv.layout, tpl), 520, 400), ...(regs.filter((g) => repAll.some((r) => r.region === g)).length > 1 ? [await figUrl(fr.traces, Object.assign(fr.layout, tpl), 520, 400)] : [])], 330));
+    // 1公館だけなら公館別の表は全体概況の月の表と同じ数なので出さない（12-29）
+    if (posts.length > 1) {
     ch.push(H("公館別の受診者数（期間の合計）", 2));
     const rows = [], bold = new Set();
     // 小計は2地域以上で2公館以上の地域だけ、総計は2公館以上のときだけ（1行と同じ数を繰り返さない）
@@ -10677,8 +10684,12 @@ async function periodBlocks(m, span, sections, head) {
     }
     if (posts.length > 1) { bold.add(rows.length); rows.push(["", "総計", "", String(tot), "", prevAll.length ? pct(tot, ptot) : "―"]); }
     // 1地域だけなら「地域」の列は全部同じなので省く
-    if (nGroups < 2) ch.push(TABLE(["公館", "提出月数", "受診者数（計）", "月平均", "前の期間比"], rows.map((r) => r.slice(1)), { bold, widths: [32, 14, 20, 14, 20] }));
-    else ch.push(TABLE(["地域", "公館", "提出月数", "受診者数（計）", "月平均", "前の期間比"], rows, { bold, widths: [16, 24, 12, 16, 12, 16] }));
+    // 前の期間の月報が1件もなければ「前の期間比」の列は全部「―」になるので省き、下に1行で書く（12-29）
+    const hasPrev = prevAll.length > 0, cut = (r) => (hasPrev ? r : r.slice(0, -1));
+    if (nGroups < 2) ch.push(TABLE(cut(["公館", "提出月数", "受診者数（計）", "月平均", "前の期間比"]), rows.map((r) => cut(r.slice(1))), { bold, widths: cut([32, 14, 20, 14, 20]) }));
+    else ch.push(TABLE(cut(["地域", "公館", "提出月数", "受診者数（計）", "月平均", "前の期間比"]), rows.map(cut), { bold, widths: cut([16, 24, 12, 16, 12, 16]) }));
+    if (!hasPrev) ch.push(P("※前の期間の月報がないため、前の期間との比較は載せていません。", "rp-note"));
+    }
   }
 
   if (on("diseases")) {
@@ -10793,7 +10804,7 @@ const hogoBreakdownText = (hgs) => {
   const kinds = cnt((c) => c.kind && c.kind !== "その他" ? c.kind : ""), posts = cnt((c) => c.post);
   return `${posts.length}公館から。${kinds.length ? `区分：${[...kinds.slice(0, 4).map(([k, v]) => `${k} ${v}`), ...(hgs.length - kindShown(kinds) > 0 ? [`その他 ${hgs.length - kindShown(kinds)}`] : [])].join("、")}。` : ""}${posts[0] && posts[0][1] > 1 ? `多い公館：${posts.slice(0, 3).filter((x) => x[1] > 1).map(([k, v]) => `${k} ${v}件`).join("、")}。` : ""}`;
 };
-const evacBreakdownText = (evs) => { const b = evacBreakdown(evs), j = (xs) => xs.filter(([k]) => !/記載なし/.test(k)).map(([k, v]) => `${k} ${v}`).join("、"), r = j(b.reason), mn = j(b.means); return `${r ? `理由（疾病分類）：${r}。` : ""}${mn ? `手段：${mn}。` : ""}`; };
+const evacBreakdownText = (evs) => { const b = evacBreakdown(evs), j = (xs) => xs.filter(([k]) => !/記載なし/.test(k)).map(([k, v]) => `${k} ${v}`).join("、"), r = j(b.reason), mn = j(b.means), nm = (b.means.find(([k]) => /記載なし/.test(k)) || [, 0])[1]; return `${r ? `理由（疾病分類）：${r}。` : ""}${mn ? `手段：${mn}${nm ? `、手段の記載がないもの ${nm}` : ""}。` : ""}`; };
 async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: "全世界" }) {
   const { H, P, LI, IMG, IMGS, TABLE, BREAK } = rp;
   // 緊急移送・邦人援護は別の章。報告のあるものだけを載せる（なければ章ごと載せない）
@@ -10862,7 +10873,7 @@ async function reportBlocks(m, sections, head = { label: reportLabel(m), scope: 
     const traces = REGIONS.map((g) => ({ type: "scatter", mode: "lines+markers", name: g, line: { color: regionColor(g, true), width: 2 }, x: ms.map(fmtMonth), y: ms.map((mm) => sum(all.filter((r) => r.month === mm && r.region === g), (r) => r.total)) }));
     if (new Set(all.map((r) => r.region)).size < 2) traces.length = 0;  // 1地域だけなら合計の線だけ
     traces.push({ type: "scatter", mode: "lines+markers", name: "合計", line: { color: "#000", width: 3 }, x: ms.map(fmtMonth), y: ms.map((mm) => sum(all.filter((r) => r.month === mm), (r) => r.total)) });
-    ch.push(IMG(await figUrl(traces, { title: "受診者数の月次推移（地域別）", margin: { l: 60, r: 20, t: 50, b: 40 } }, 1000, 440), 600));
+    ch.push(IMG(await figUrl(traces, { title: traces.length < 2 ? "受診者数の月次推移（合計）" : "受診者数の月次推移（地域別）", margin: { l: 60, r: 20, t: 50, b: 40 } }, 1000, 440), 600));
   }
   if (rep.length) {
     // 受診者の内訳と地域構成のドーナツを横に並べる
