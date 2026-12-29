@@ -3861,6 +3861,23 @@ def t_daily_fix_1228(app):
     eq(app.js("donutFig([{ label: 'a', value: 1 }], { forExport: true }).layout.margin.t"), 72, "PDF用の円グラフの上の余白")
     eq(app.errors, [], "画面のエラー")
 
+@test("12-29 の日替わりチェックの指摘：一覧にない「…下血腫」も消化器にしない、1地域・1公館の見出しと表、前の期間比、手段の記載なし、分類")
+def t_daily_fix_1229(app):
+    c = app.js("['絨毛膜下血腫', '結膜下血腫', '腱膜下血腫', '下血', '子癇', '心タンポナーデ', 'リウマチ性心疾患', '筋弛緩薬アレルギー', '眼瞼裂傷', '熱失神', '歯性上顎洞炎', '野兎病', 'HbA1c高値', '抗凝固療法中'].map(n => shortCat(classify(n)))")
+    eq(c, ["妊娠・出産", "眼", "外傷・中毒", "消化器", "妊娠・出産", "循環器", "循環器", "外傷・中毒", "外傷・中毒", "外傷・中毒", "呼吸器", "感染症", "症状・徴候", "検診・予防接種等(Z)"], "分類")
+    blk = """async (secs, o) => { const bl = (await reportBlocksFor('2026-08', new Set(secs), null, o)).blocks.filter(e => e && e.nodeType === 1);
+      return { heads: bl.filter(e => e.tagName === 'TABLE').map(e => [...e.tHead.rows[0].cells].map(x => x.textContent).join('|')), text: bl.map(e => e.textContent).join('\\n'),
+        imgs: bl.flatMap(e => [...(e.tagName === 'IMG' ? [e] : e.querySelectorAll('img'))]).length }; }"""
+    one = app.js(f"({blk})(['visits'], {{ span: 12, regions: ['アフリカ'], posts: [] }})")
+    ok(not any("前の期間比" in h for h in one["heads"]) and "前の期間の月報がないため" in one["text"], f"前の期間がないときの公館別の表: {one['heads']}")
+    p1 = app.js(f"({blk})(['visits'], {{ span: 12, regions: [], posts: ['ケニア'] }})")
+    ok("公館別の受診者数" not in p1["text"] and not any(h.startswith("公館|提出月数") for h in p1["heads"]), f"1公館の公館別の表: {p1['heads']}")
+    occ = app.js(f"({blk})(['stats'], {{ span: 12, regions: ['アフリカ'], posts: [], stats: ['occ', 'box', 'watch'] }})")
+    ok(any(h.startswith("月報数|") for h in occ["heads"]) and "ばらつき（地域別）" not in occ["text"], f"1地域の産業保健・ばらつき: {occ['heads']}")
+    ok(not any("該当する病名なし）" in occ["text"] for _ in [0]), "0件の群が表に残っている")
+    eq(app.js("evacBreakdownText([{ means: 'エアアンビュランス', cond: '' }, { means: '', cond: '' }, { means: '', cond: '' }]).replace(/^.*手段：/, '')"), "エアアンビュランス 1、手段の記載がないもの 2。", "手段の内訳")
+    eq(app.errors, [], "画面のエラー")
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")
