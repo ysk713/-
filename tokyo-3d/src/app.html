@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>東京3D</title>
+<meta name="claude:search" content="東京都心の街を実在の地図データから3Dで再現した、回して眺められる都市模型。時刻を変えると夕焼けや夜景になり、名所めぐり、建物を押すと高さの表示ができる。3D map of central Tokyo, city viewer, flyover.">
+<style>
+:root{--ink:#17212b;--sub:#5b6772;--paper:rgba(250,249,246,.90);--line:rgba(23,33,43,.13);--shu:#d23c1a;--on:#fff;--hover:rgba(23,33,43,.07)}
+body.night{--ink:#eef1f5;--sub:#a9b4c2;--paper:rgba(17,23,37,.84);--line:rgba(255,255,255,.15);--shu:#ff7a50;--on:#1a0d08;--hover:rgba(255,255,255,.09)}
+*{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#dfe5e9;color:var(--ink);font:15px/1.5 "Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-3px}#c:active{cursor:grabbing}
+button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;padding:0}
+:focus-visible{outline:2px solid var(--shu);outline-offset:2px}
+.p{background:var(--paper);border-radius:12px;box-shadow:0 1px 0 var(--line),0 8px 28px rgba(10,18,30,.16)}
+#side{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));bottom:112px;width:236px;display:flex;flex-direction:column;overflow:hidden}
+#side header{padding:14px 16px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:21px;font-weight:700;letter-spacing:.06em;line-height:1.2}
+.txt{min-height:36px;padding:0 12px;border-radius:8px;font-size:14px;font-weight:600;white-space:nowrap}
+.txt:hover{background:var(--hover)}.txt[aria-pressed=true]{background:var(--shu);color:var(--on)}
+#tour{border:1px solid var(--line)}
+#places{overflow-y:auto;padding:6px;flex:1;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#places button{display:flex;width:100%;justify-content:space-between;align-items:baseline;gap:8px;text-align:left;padding:7px 10px;border-radius:8px;line-height:1.35}
+#places button:hover{background:var(--hover)}#places button[aria-current=true]{background:var(--shu);color:var(--on)}
+#places small{font-size:13px;font-variant-numeric:tabular-nums;color:var(--sub);white-space:nowrap}#places i{font-style:normal;margin-left:1px}#places [aria-current=true] small{color:inherit}
+#dock{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));width:min(720px,calc(100% - 32px));padding:12px 16px 10px;display:grid;grid-template-columns:auto 1fr auto;gap:4px 16px;align-items:center}
+#clock{font-size:25px;font-weight:700;font-variant-numeric:tabular-nums;min-width:74px;line-height:1.2}
+#tw{position:relative}
+#time{-webkit-appearance:none;appearance:none;display:block;width:100%;height:36px;margin:0;background:none;cursor:pointer}
+#time::-webkit-slider-runnable-track{height:16px;border-radius:8px;background:linear-gradient(90deg,#0b1026 0,#141c3c 19%,#5b4a78 23%,#f0a37a 26%,#e9d3b8 31%,#6ea6d8 41%,#4a8fd0 50%,#6ea6d8 60%,#e9d3b8 69%,#f0956a 74%,#5b4a78 77%,#141c3c 81%,#0b1026 100%)}
+#time::-moz-range-track{height:16px;border-radius:8px;background:linear-gradient(90deg,#0b1026 0,#141c3c 19%,#5b4a78 23%,#f0a37a 26%,#e9d3b8 31%,#6ea6d8 41%,#4a8fd0 50%,#6ea6d8 60%,#e9d3b8 69%,#f0956a 74%,#5b4a78 77%,#141c3c 81%,#0b1026 100%)}
+#time::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-5px;border-radius:50%;background:#fff;border:3px solid #17212b;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+#time::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid #17212b}
+#opts{display:flex;gap:4px}
+#opts .txt{display:flex;align-items:center;gap:6px;background:none;color:var(--ink)}#opts .txt:hover{background:var(--hover)}#opts .txt::before{content:"";width:11px;height:11px;border-radius:50%;border:2px solid var(--sub)}#opts .txt[aria-pressed=true]::before{background:var(--shu);border-color:var(--shu)}
+#tools{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:112px;display:flex;flex-direction:column;overflow:hidden}
+#tools button{width:46px;height:46px;display:grid;place-items:center}#tools button+button{border-top:1px solid var(--line)}#tools button:hover{background:var(--hover)}#tools button:focus-visible{outline-offset:-3px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#card{position:fixed;right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));width:min(290px,calc(100% - 32px));padding:14px 16px}
+#card p{margin:0}#cn{font-weight:700;padding-right:32px;overflow-wrap:anywhere}#hh{font-size:34px;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums}#hh span+span{font-size:17px;margin-left:3px}#ce{font-size:13px;color:var(--sub)}
+.x{position:absolute;right:6px;top:6px;width:40px;height:40px;display:grid;place-items:center;border-radius:8px}.x:hover{background:var(--hover)}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}.lb.on{opacity:1;visibility:visible}
+.lb b{position:absolute;bottom:9px;left:0;transform:translateX(-50%);white-space:nowrap;font-size:12.5px;line-height:1;padding:5px 7px;border-radius:5px;background:rgba(20,28,40,.80);color:#fff;font-weight:600}
+.lb::after{content:"";position:absolute;bottom:0;left:-.5px;width:1px;height:9px;background:rgba(20,28,40,.8)}.lb.sel b{background:#c93716}.lb.sel::after{background:#c93716}
+#credit{position:fixed;right:10px;bottom:1px;font-size:10.5px;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}#credit a{color:inherit;text-decoration:none}
+dialog{border:0;border-radius:14px;padding:22px 24px;max-width:460px;width:calc(100% - 32px);max-height:85dvh;overflow:auto;background:#faf9f6;color:#17212b;box-shadow:0 20px 60px rgba(0,0,0,.35)}dialog::backdrop{background:rgba(10,16,28,.45)}
+dialog h2{margin:0 0 8px;font-size:19px}dialog h3{margin:16px 0 4px;font-size:15px}dialog p,dialog ul{margin:0 0 6px}dialog ul{padding-left:1.2em}dialog a{color:#b5330f}
+#load{position:fixed;inset:0;background:linear-gradient(#3f5f97,#d79a86 70%,#f0b08a);color:#fff;display:grid;place-content:center;justify-items:center;gap:14px;transition:opacity .8s;text-align:center;padding:24px}#load.done{opacity:0;pointer-events:none}
+#load strong{font-size:34px;letter-spacing:.1em}#bar{width:260px;height:6px;border-radius:3px;background:rgba(255,255,255,.35);overflow:hidden}#bar i{display:block;height:100%;width:0;background:#fff;transition:width .2s}#loadmsg{margin:0;min-height:1.5em;font-variant-numeric:tabular-nums;font-weight:600;text-shadow:0 1px 3px rgba(40,20,30,.5)}
+@media (max-width:760px){
+ #side{left:0;right:0;width:auto;top:auto;bottom:calc(114px + env(safe-area-inset-bottom));background:none;box-shadow:none;border-radius:0;overflow:visible}
+ #side header{position:fixed;left:12px;top:max(12px,env(safe-area-inset-top));border:0;border-radius:12px;padding:6px 6px 6px 14px;gap:12px;background:var(--paper)}h1{font-size:17px}
+ #places{display:flex;overflow-x:auto;overflow-y:hidden;gap:6px;padding:4px 12px;scrollbar-width:none;touch-action:pan-x pinch-zoom}#places button{width:auto;flex:none;background:var(--paper);min-height:40px;align-items:center;padding:0 13px;font-size:14px;font-weight:600}#places small{display:none}
+ #dock{left:0;right:0;bottom:0;transform:none;width:auto;border-radius:16px 16px 0 0;padding:8px 14px calc(12px + env(safe-area-inset-bottom));grid-template-columns:auto 1fr}#tw{grid-column:1/-1;grid-row:1}#clock{font-size:21px;min-width:60px}#opts{justify-content:flex-end}.txt{padding:0 9px;min-height:40px}
+ #tools{right:12px;bottom:calc(174px + env(safe-area-inset-bottom))}#tools button{width:44px;height:44px}
+ #card{top:calc(max(12px,env(safe-area-inset-top)) + 58px);left:12px;right:auto;width:min(270px,calc(100% - 90px));padding:10px 14px}#hh{font-size:26px}
+ #credit{top:max(12px,env(safe-area-inset-top));bottom:auto;right:12px}}
+@media (max-height:480px) and (min-width:761px){#side{bottom:16px;width:200px}#dock{left:232px;right:78px;transform:none;width:auto}#tools{bottom:16px}#tools button{height:40px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="東京の3D地図。矢印キーで移動できます"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<nav id="side" class="p" aria-label="名所"><header><h1>東京3D</h1><button type="button" class="txt" id="tour" aria-pressed="false">名所めぐり</button></header><div id="places"></div></nav>
+<section id="card" class="p" aria-live="polite" hidden><button type="button" class="x" id="cardx" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><p id="cn"></p><p id="hh"><span id="ch"></span><span>m</span></p><p id="ce"></p></section>
+<div id="tools" class="p"><button type="button" id="zin" aria-label="近づく" title="近づく"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="zout" aria-label="遠ざかる" title="遠ざかる"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button type="button" id="north" aria-label="北を上にする" title="北を上にする"><svg id="needle" viewBox="0 0 24 24"><path d="M12 2.5l4 9.5H8z" fill="#d23c1a" stroke="#d23c1a"/><path d="M12 21.5l4-9.5H8z"/></svg></button><button type="button" id="home" aria-label="最初の眺めに戻る" title="最初の眺めに戻る"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6.5 9.5V20h11V9.5"/></svg></button><button type="button" id="info" aria-label="使い方とデータについて" title="使い方とデータについて"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg></button></div>
+<section id="dock" class="p" aria-label="時刻と表示"><div id="clock">17:50</div><div id="tw"><input id="time" type="range" min="0" max="24" step="0.0833" value="17.9" aria-label="時刻"></div><div id="opts"><button type="button" class="txt" id="run" aria-pressed="false">時間を流す</button><button type="button" class="txt" id="move" aria-pressed="true">車と電車</button><button type="button" class="txt" id="names" aria-pressed="true">名前</button></div></section>
+<div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
+<dialog id="about" aria-labelledby="abt"><button type="button" class="x" id="aboutx" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2 id="abt">使い方</h2>
+<ul><li>パソコン：左ドラッグで移動、右ドラッグで向きと角度、ホイールで拡大</li><li>スマホ：一本指で移動、二本指で拡大・回転</li><li>建物を押すと、名前と高さが出ます</li><li>下の帯で時刻を変えられます</li></ul>
+<h3>本物と同じところ</h3><p>都心およそ14km四方の建物 <span id="cnt"></span> 棟の位置と形、道路、線路、川、海岸線、公園。</p>
+<h3>本物と違うところ</h3><ul><li>高さの登録がある建物は <span id="cntk"></span> 棟（部分ごとの形を含む）。ほかは広さと周りの建物から推定しています</li><li>土地の高低差はなく、平らです</li><li>壁の色・窓・木の位置、車と電車の動きは見た目のために作ったものです</li><li>富士山は、方角は本物どおりで、少し大きく描いています</li></ul>
+<h3>データ</h3><p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>（ODbL）。3D表示は three.js（MIT License）。</p></dialog>
+<div id="load"><strong>東京3D</strong><div id="bar"><i></i></div><p id="loadmsg" role="status">読み込んでいます</p></div>
+<script type="text/plain" id="data">/*DATA*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
