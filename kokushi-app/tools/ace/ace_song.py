@@ -74,6 +74,19 @@ os.environ.setdefault("ACESTEP_LM_BACKEND", "mlx")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 
+def with_rhyme(g):
+    """韻を踏んでいない組（「さあ考えろ／答えは」「声に出せ／【答え】」で終わる症例など）の最後を、new_rhyme.json の韻を踏んだ解説に入れかえる（2026-12-30 利用者の希望：韻を大事に）"""
+    p = os.path.join(HERE, "new_rhyme.json")
+    r = (json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}).get(str(g[0][4]))
+    if not r:
+        return g
+    g = [list(x) for x in g]
+    if r["q"]:   # 「問い／【答え】」の1行にまとめ、空いた行に解説を入れる
+        g[-2][0], g[-2][1] = r["q"] + "／" + g[-1][0].split("／")[1].strip(), r["qy"] + " ／ " + g[-1][1].split("／")[1].strip()
+    g[-1][0], g[-1][1] = "／".join(r["e"]), " ／ ".join(r["ey"])
+    return g
+
+
 def pick_lines(sub, n_groups, take=1, avoid=None):
     """分野の2行の組から n_groups 組を選ぶ（分野名で決まる順。毎回同じ組になる）。1行を前半・後半の2行に分けて歌う。
     take 曲目は、その順の次の n_groups 組（曲ごとに別の過去問になる）"""
@@ -99,7 +112,7 @@ def pick_lines(sub, n_groups, take=1, avoid=None):
         pick = groups[n_groups * (take - 1):n_groups * take]
     if avoid is None and want is not None:   # 割り当てた過去問の順に使う（4行の症例の組も使う）
         by = {str(g[0][4]): g for g in gen.get(sub, [])}
-        pick = [by[q] for q in want]
+        pick = [with_rhyme(by[q]) for q in want]
     for g in pick:
         qid = g[0][4]
         for x in g:
