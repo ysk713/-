@@ -48,6 +48,7 @@ DUET_CAPTION = ("Japanese hip hop duet, male rapper and female singer trading pa
 SONGS_PER = {s: 20 for s in SUBJECTS}   # 1分野3曲のときも、全分野20曲にする（2026-12-30 利用者の希望。それまでは10曲）
 SONGS_PER.update({"必修": 25, "公衆衛生": 25})   # 必修と公衆衛生は25曲（2026-12-30 利用者の希望。それまでは20曲）
 NEW = os.path.join(HERE, "new_songs.json")   # 増やした曲の過去問の割り当て（new_songs.py で作る）
+NEW_LY = os.path.join(HERE, "new_lyrics.json")   # 使える歌詞が足りない22曲のために新しく書いた歌詞 {曲のキー: [{text, yomi, qid}…]}（2026-12-30。行の終わりの母音をそろえて韻を踏む）
 
 
 def plan(sub, takes):
@@ -77,6 +78,10 @@ def pick_lines(sub, n_groups, take=1, avoid=None):
     """分野の2行の組から n_groups 組を選ぶ（分野名で決まる順。毎回同じ組になる）。1行を前半・後半の2行に分けて歌う。
     take 曲目は、その順の次の n_groups 組（曲ごとに別の過去問になる）"""
     gen = json.load(open(os.path.join(APP, "data", "rapgen.json"), encoding="utf-8"))
+    if avoid is None and os.path.exists(NEW_LY):   # 新しく書いた歌詞だけで作る曲
+        ly = json.load(open(NEW_LY, encoding="utf-8")).get(f"{sub}#{take}")
+        if ly:
+            return [dict(l) for l in ly]
     want = (json.load(open(NEW, encoding="utf-8")) if os.path.exists(NEW) else {}).get(f"{sub}#{take}")
     if avoid is None and want is None and take > (20 if sub in ("必修", "公衆衛生") else 10):
         return []   # 増やす曲で、まだ過去問を割り当てていないもの（歌詞が足りない）は作らない
