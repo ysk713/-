@@ -562,28 +562,29 @@ body.map-folded .layout { grid-template-columns: 1fr; grid-template-rows: auto; 
 .callout.side:not(.mission-card) { max-width: min(calc(260px * var(--fs)), 62vw); }
 
 /* ---- アプリのアイコンにそろえた見た目（2026-12-27）
-   青緑 #13b9b0・海の青 #4fa8ff・陸の緑 #7ee05b・ピンの赤 #ff4d6d・墨 #1b1530 ---- */
+   青緑 #13b9b0・海の青 #4fa8ff・陸の緑 #7ee05b・ピンの赤 #ff4d6d・墨 #1b1530。地図の海・陸・濃淡はやわらかい色にする（2026-12-30） ---- */
 :root {
   --bg: #e3f7f5; --surface: #ffffff; --text: #1b1530; --muted: #55566e; --border: #b4dedb;
-  --accent: #08706b; --on-accent: #ffffff; --accent-soft: #cff2ef; --ocean: #a9d5ff; --land-empty: #c9efb9;
-  --hover: #ffd23f; --selected: #13b9b0; --edge: #1b1530; --top: #13b9b0; --cta: #ffd23f;
-  --heat-0: #ffe3e8; --heat-1: #ffb3c1; --heat-2: #ff7d95; --heat-3: #f03e60; --heat-4: #a50f33;
+  --accent: #08706b; --on-accent: #ffffff; --accent-soft: #cff2ef; --ocean: #d3e6f3; --land-empty: #dcebd3;
+  --hover: #ffe39a; --selected: #6cc3bc; --edge: #1b1530; --top: #13b9b0; --cta: #ffd23f;
+  --heat-0: #fbe7e2; --heat-1: #f6cbc4; --heat-2: #eba8a3; --heat-3: #d87f80; --heat-4: #b05862;
+  --dz-0: #e9e6f5; --dz-1: #ccc5e8; --dz-2: #aca1d8; --dz-3: #8878c2; --dz-4: #62529e;
   --shadow: 0 3px 10px rgba(27, 21, 48, .14);
   --maru: "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "Arial Rounded MT Bold", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #1b1530; --surface: #272043; --text: #f3f1ff; --muted: #bbb5d8; --border: #4b4275;
-    --accent: #5fe0d8; --on-accent: #1b1530; --accent-soft: #1f4a55; --ocean: #22406b; --land-empty: #3e6243;
+    --accent: #5fe0d8; --on-accent: #1b1530; --accent-soft: #1f4a55; --ocean: #2b3d5a; --land-empty: #4a6150;
     --edge: #8f86c4; --top: #0c6d68;
-    --heat-0: #57303f; --heat-1: #8a3a52; --heat-2: #c24a66; --heat-3: #ff6d88; --heat-4: #ffb3c1;
+    --heat-0: #5b404b; --heat-1: #855260; --heat-2: #ae6c78; --heat-3: #d2929a; --heat-4: #f0c4c6;
   }
 }
 :root[data-theme="dark"] {
   --bg: #1b1530; --surface: #272043; --text: #f3f1ff; --muted: #bbb5d8; --border: #4b4275;
-  --accent: #5fe0d8; --on-accent: #1b1530; --accent-soft: #1f4a55; --ocean: #22406b; --land-empty: #3e6243;
+  --accent: #5fe0d8; --on-accent: #1b1530; --accent-soft: #1f4a55; --ocean: #2b3d5a; --land-empty: #4a6150;
   --edge: #8f86c4; --top: #0c6d68;
-  --heat-0: #57303f; --heat-1: #8a3a52; --heat-2: #c24a66; --heat-3: #ff6d88; --heat-4: #ffb3c1;
+  --heat-0: #5b404b; --heat-1: #855260; --heat-2: #ae6c78; --heat-3: #d2929a; --heat-4: #f0c4c6;
 }
 .topbar { background: linear-gradient(var(--top), var(--top)); border-bottom: 3px solid #1b1530; }
 .brand { align-items: center; }
