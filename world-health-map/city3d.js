@@ -516,28 +516,15 @@
 
   const REAL = {
     tokyo: { ground: "#dcdedc", edge: "#a9c08a", under: "#b59a7c", yaw: 0.6, big: ["#b8cbdc", "#c8d6df", "#a9bfd2", "#d6d3cc", "#bfcdc9", "#cbd3dc"], small: ["#efe6da", "#e6e2dc", "#f3ece1", "#dfe3e6", "#ead8ca", "#e9e7e2"], roof: ["#d3d6d6", "#c9cdce", "#dcdcd8", "#c4cbc8"], tall: 24,
-      extra: (m, at) => stamp(m, (t) => tokyoTower(t, 0, 0, 19, 3.1, "#ee6a45", "#fbf7f0"), ...at(35.65858, 139.74544), 0.62, 0.81),
-      labels: [[35.65858, 139.74544, 333, "東京タワー", "Tokyo Tower", "1958年に完成した高さ333メートルの電波塔。", "A 333 m broadcasting tower completed in 1958."],
-        [35.66085, 139.74066, 325, "麻布台ヒルズ 森JPタワー", "Azabudai Hills Mori JP Tower", "2023年に開業した高さ約325メートルのビル。", "A tower of about 325 m, opened in 2023."],
-        [35.66687, 139.74915, 256, "虎ノ門ヒルズ", "Toranomon Hills", "森タワーなど、高層ビルが集まる一角。", "A cluster of high-rises around Mori Tower."],
-        [35.6574, 139.7483, 24, "増上寺", "Zojo-ji", "徳川将軍家の墓所があるお寺。", "A temple holding the graves of Tokugawa shoguns."]] },
+      extra: (m, at) => stamp(m, (t) => tokyoTower(t, 0, 0, 19, 3.1, "#ee6a45", "#fbf7f0"), ...at(35.65858, 139.74544), 0.62, 0.81) },
     paris: { ground: "#e6e0d5", edge: "#b3c795", under: "#c2a888", yaw: 0.45, big: ["#f1e6d0", "#eee0c6", "#f4ebd9", "#e9dcc3"], small: ["#f1e6d0", "#eee0c6", "#f4ebd9", "#e9dcc3", "#f0e2cf"], roof: ["#8b99a8", "#94a1ae", "#8291a1", "#9aa5b0"], tall: 40, mansard: true,
-      extra: (m, at) => { stamp(m, (t) => eiffelTower(t, 0, 0), ...at(48.85826, 2.2945), 0.72, 0.645); stamp(m, (t) => arcDeTriomphe(t, 0, 0), ...at(48.87379, 2.29504), 0.577); },
-      labels: [[48.85826, 2.2945, 330, "エッフェル塔", "Eiffel Tower", "1889年の万国博覧会のために建てられた。高さ330メートル。", "Built for the 1889 World's Fair. 330 m tall."],
-        [48.87379, 2.29504, 50, "凱旋門", "Arc de Triomphe", "1836年に完成。12本の大通りがここから広がる。", "Completed in 1836; twelve avenues radiate from it."],
-        [48.8622, 2.2884, 34, "シャイヨー宮（トロカデロ）", "Palais de Chaillot (Trocadéro)", "1937年の万国博覧会のときに建てられた。エッフェル塔の正面にある。", "Built for the 1937 exposition, facing the Eiffel Tower."],
-        [48.8662, 2.3115, 40, "グラン・パレ", "Grand Palais", "1900年の万国博覧会のために建てられた、ガラス屋根の展示館。", "A glass-roofed exhibition hall built for the 1900 exposition."]] },
-    nairobi: { ground: "#d9d0b8", edge: "#c08a63", under: "#a96f4e", yaw: 0.3, big: ["#e6dcc8", "#c8d6dc", "#d9cfc0", "#b8cfd4", "#e3c9b2", "#ece7db"], small: ["#f3e9d8", "#efe0cc", "#f6f0e4", "#e8dcc6"], roof: ["#c9c5ba", "#d3cdbf", "#c2c2bd"], tin: ["#d98b6c", "#c97d63", "#e0a07c", "#8fb0a8", "#b9c3c4"], tall: 16,
-      labels: [[-1.28872, 36.82305, 106, "ケニヤッタ国際会議場（KICC）", "KICC", "1973年に完成した、丸い塔が目印の会議場。", "The conference centre completed in 1973, known for its round tower."],
-        [-1.29052, 36.8239, 142, "タイムズタワー", "Times Tower", "2000年ごろに完成した、高さ約140メートルのビル。", "A tower of about 140 m, completed around 2000."],
-        [-1.28638, 36.81923, 122, "テレポスタタワー", "Teleposta Towers", "高さ約120メートルのビル。", "A tower of about 120 m."],
-        [-1.2902, 36.8168, 8, "ウフル公園", "Uhuru Park", "「ウフル」はスワヒリ語で自由という意味。街の中心にある公園。", "The park in the city centre; \"uhuru\" is Swahili for freedom."],
-        [-1.29173, 36.82844, 14, "ナイロビ中央駅", "Nairobi Central Railway Station", "街の南東にある、古くからの鉄道の駅。", "The city's historic railway station."]] },
+      extra: (m, at) => { stamp(m, (t) => eiffelTower(t, 0, 0), ...at(48.85826, 2.2945), 0.72, 0.645); stamp(m, (t) => arcDeTriomphe(t, 0, 0), ...at(48.87379, 2.29504), 0.577); } },
+    nairobi: { ground: "#d9d0b8", edge: "#c08a63", under: "#a96f4e", yaw: 0.3, big: ["#e6dcc8", "#c8d6dc", "#d9cfc0", "#b8cfd4", "#e3c9b2", "#ece7db"], small: ["#f3e9d8", "#efe0cc", "#f6f0e4", "#e8dcc6"], roof: ["#c9c5ba", "#d3cdbf", "#c2c2bd"], tin: ["#d98b6c", "#c97d63", "#e0a07c", "#8fb0a8", "#b9c3c4"], tall: 16 },
   };
   const files = new Map();
   function fetchCity(k) {
     if (!files.has(k)) files.set(k, (async () => {
-      const r = await fetch(`data/city3d/${k}.dat?v=20261230`); if (!r.ok) throw new Error(`city3d ${r.status}`);
+      const r = await fetch(`data/city3d/${k}.dat?v=20261230b`); if (!r.ok) throw new Error(`city3d ${r.status}`);
       const buf = await r.arrayBuffer(), z = new Uint8Array(buf);
       // 配信する側が先に展開していることもあるので、gzip の印があるときだけ展開する
       return z[0] === 0x1f && z[1] === 0x8b ? new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()) : z;
@@ -594,7 +581,10 @@
     const tiny = (c) => { const q = new Mesh(makeRng(6)); stamp(q, (t) => { t.v = c.v.slice(); }, 0, 0, 0.26); return q; };
     const cars = ["#f4a6a0", "#8fb8f0", "#ffffff", "#ffd66b"].map((c) => tiny(car(c)));
     ways.sort((a, b) => b.len - a.len).slice(0, 26).forEach((w, j) => run(city, makeTrack(w.g, false, w.y), cars.slice(j % 4).concat(cars), Math.min(4, Math.ceil(w.len / 6)), 1.1 + (j % 3) * 0.2, { side: Math.min(0.12, w.wd * 0.2) }));
-    for (const [la, lo, h, ja, en, dja, den] of style.labels) { const [x, z] = at(la, lo); label(city, x, h * S + 0.4, z, ja, en, dja, den); }
+    for (const [x, z, h, tier, kind, ja, en, dja, den] of head.names) {
+      const [kj, ke] = head.kinds[kind], mark = kind === "hospital" ? "🏥 " : "";
+      label(city, x * S, h * S + 0.4, z * S, mark + ja, mark + (en || ja), dja || kj, den || ke); city.labels[city.labels.length - 1].tier = tier;
+    }
     city.info = head;
     return city;
   }
@@ -715,7 +705,7 @@ precision mediump float; void main(){}`;
 .c3d button[aria-pressed=true]{background:#08706b;color:#fff}.c3d button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 .c3d .c3d-close{margin-left:auto;width:44px;padding:0;font-size:22px;line-height:1}
 .c3d-labels{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
-.c3d .c3d-label{position:absolute;left:0;top:0;min-height:32px;padding:2px 11px;font-size:13px;white-space:nowrap;border-width:1.5px;background:rgba(255,255,255,.93);will-change:transform}
+.c3d .c3d-label{position:absolute;left:0;top:0;min-height:32px;padding:2px 11px;font-size:13px;white-space:nowrap;border-width:1.5px;background:rgba(255,255,255,.93)}
 .c3d .c3d-label[aria-pressed=true]{background:#ffd23f;color:#1b1530}
 .c3d-info{position:relative;z-index:2;margin:auto auto 0;max-width:min(440px,calc(100% - 28px));padding:10px 16px;border-radius:16px;border:2px solid #1b1530;background:#fff;color:#1b1530;font-size:15px;line-height:1.6}
 .c3d-info strong{display:block;font-size:17px}.c3d-info:not([hidden])~.c3d-bottom{margin-top:10px}
@@ -752,10 +742,10 @@ precision mediump float; void main(){}`;
     function reset() { s.goal = { target: [0, 2, 0], zoom: 1 }; pickLabel(null); }
     function pickLabel(l) {
       s.picked = l; s.dirty = true; info.hidden = !l;
-      for (const q of s.labels) q.el.setAttribute("aria-pressed", q === l);
+      for (const q of s.labels) q.el?.setAttribute("aria-pressed", q === l);
       if (!l) return;
       info.replaceChildren(h("strong", {}, L(l.ja, l.en)), L(l.dja, l.den));
-      s.goal = { target: [l.p[0], l.p[1] * 0.42, l.p[2]], zoom: s.real ? 3.6 : 2.7 };
+      s.goal = { target: [l.p[0], l.p[1] * 0.42, l.p[2]], zoom: s.real ? Math.max(3.6, s.zoom) : 2.7 };
     }
     async function load(k, real = s.real) {
       if (!view) return;
@@ -774,13 +764,13 @@ precision mediump float; void main(){}`;
       view.load(city); view.city = { id: k, info: city.info };
       const tall = root.clientHeight > root.clientWidth;   // 縦長の画面では少し近くから見下ろす
       s.time = 0; s.yaw = real ? REAL[k].yaw : c.yaw; s.pitch = tall ? 0.85 : 0.62; s.zoom = tall ? 1.15 : 1; s.target = [0, 2, 0]; s.goal = null; s.picked = null; info.hidden = true; s.dirty = true;
-      s.labels = city.labels.map((l) => { const q = { ...l }; q.el = btn(L(l.ja, l.en), () => pickLabel(s.picked === q ? null : q), "false"); q.el.className = "c3d-label"; q.w = 0; return q; });
-      labelBox.replaceChildren(...s.labels.map((l) => l.el));
-      for (const l of s.labels) l.w = l.el.offsetWidth;
+      s.labels = city.labels.map((l) => ({ tier: 1, ...l, el: null, w: 0, on: false }));
+      labelBox.replaceChildren();
       canvas.setAttribute("aria-label", L(`${c.ja}の3Dの街。矢印キーで回す`, `3D model of ${c.en}. Use the arrow keys to turn it`));
       if (real) {
         const { n, known, r } = city.info, no = (v) => v.toLocaleString("en-US");
-        hint.replaceChildren(L(`中心部の半径${(r / 1000).toFixed(1)}km・建物${no(n)}棟。高さの登録があるのは${no(known)}棟で、ほかは推定。形のデータ `, `${(r / 1000).toFixed(1)} km around the centre, ${no(n)} buildings. ${no(known)} have recorded heights; the rest are estimates. Data `),
+        const touch = matchMedia("(pointer:coarse)").matches;
+        hint.replaceChildren(L(`近づくと名前が増えます。${touch ? "二本指" : "Shift＋ドラッグ"}で移動。半径${(r / 1000).toFixed(1)}km・${no(n)}棟（高さの登録は${no(known)}棟、ほかは推定） `, `Zoom in for more names; ${touch ? "two fingers" : "Shift-drag"} to move. ${(r / 1000).toFixed(1)} km radius, ${no(n)} buildings (${no(known)} with recorded heights, the rest estimated). `),
           h("a", { href: "https://www.openstreetmap.org/copyright", target: "_blank", rel: "noopener noreferrer" }, "© OpenStreetMap contributors"));
       } else hint.textContent = L("ドラッグで回す・二本指かホイールで拡大。位置と大きさは正確ではありません（試作）", "Drag to turn, pinch or scroll to zoom. Not to scale (trial).");
       api.stats = { city: k, real, buildMs: Math.round(performance.now() - t0), triangles: view.vaos.reduce((a, g) => a + g.n / 3, 0), gpuMB: +(view.vaos.reduce((a, g) => a + g.bytes, 0) / 1048576).toFixed(2) };
@@ -801,26 +791,52 @@ precision mediump float; void main(){}`;
       const eye = [s.target[0] + dist * cp * Math.sin(s.yaw), s.target[1] + dist * Math.sin(s.pitch), s.target[2] + dist * cp * Math.cos(s.yaw)];
       const VP = mul(perspective(fov, asp, Math.max(2, dist - 140), dist + 140), lookAt(eye, s.target));
       view.draw(VP, s.time, s.nightMix);
-      if (s.names) placeLabels(VP, w, H);
+      if (s.names) placeLabels(VP, w, H, dist);
     }
-    // 名前の札: 手前のものから置き、重なるものは隠す
-    function placeLabels(VP, w, H) {
-      const floor = (info.hidden ? bottom : info).offsetTop - 4, used = [], q = s.labels.map((l) => { const [x, y, z] = l.p, W = VP[3] * x + VP[7] * y + VP[11] * z + VP[15]; return { l, W, sx: ((VP[0] * x + VP[4] * y + VP[8] * z + VP[12]) / W * 0.5 + 0.5) * w, sy: (0.5 - (VP[1] * x + VP[5] * y + VP[9] * z + VP[13]) / W * 0.5) * H }; });
-      q.sort((a, b) => (b.l === s.picked) - (a.l === s.picked) || a.W - b.W);
-      for (const { l, W, sx, sy } of q) {
-        const lw = l.w / 2 + 3, box = [sx - lw, sy - 38, sx + lw, sy - 2], ok = W > 0 && box[0] > 0 && box[2] < w && box[1] > 110 && box[3] < floor && !used.some((u) => box[0] < u[2] && box[2] > u[0] && box[1] < u[3] && box[3] > u[1]);
-        l.el.style.visibility = ok ? "" : "hidden"; if (ok) { used.push(box); l.el.style.transform = `translate(${Math.round(sx - l.w / 2)}px,${Math.round(sy - 36)}px)`; }
+    // 名前の札: 大事なもの・手前のものから置き、重なるものは隠す。細かい名前は近づくと出る
+    const ruler = D.createElement("canvas").getContext("2d");
+    function makeLabel(q) {
+      q.el = btn(L(q.ja, q.en), () => pickLabel(s.picked === q ? null : q), String(s.picked === q)); q.el.className = "c3d-label"; q.el.style.visibility = "hidden"; labelBox.append(q.el);
+    }
+    function placeLabels(VP, w, H, dist) {
+      const floor = (info.hidden ? bottom : info).offsetTop - 4, used = [], q = [], tier = s.zoom >= 4.2 ? 3 : s.zoom >= 1.9 ? 2 : 1, most = Math.max(9, Math.round(w * H / 30000));
+      for (const l of s.labels) {
+        const [x, top, z] = l.p; if (l !== s.picked && l.tier > tier) continue;
+        for (const k of top > 3 ? [1, 0.7, 0.45, 0.2] : [1]) {   // 屋上が画面の上に切れる高い建物は、札を下げて付ける
+          const y = top * k, W = VP[3] * x + VP[7] * y + VP[11] * z + VP[15]; if (W <= 0 || (l !== s.picked && l.tier > 1 && W > dist * 1.3)) break;
+          const sy = (0.5 - (VP[1] * x + VP[5] * y + VP[9] * z + VP[13]) / W * 0.5) * H; if (sy < 150 && k > 0.2 && top > 3) continue;
+          q.push({ l, W, sx: ((VP[0] * x + VP[4] * y + VP[8] * z + VP[12]) / W * 0.5 + 0.5) * w, sy, rank: l === s.picked ? -1 : l.tier }); break;
+        }
       }
+      q.sort((a, b) => a.rank - b.rank || (a.W - (a.l.on ? 4 : 0)) - (b.W - (b.l.on ? 4 : 0)));   // いま出ている札を少し優先して、ちらつきを防ぐ
+      const now = new Set();
+      for (const { l, W, sx, sy } of q) {
+        if (used.length >= most) break;
+        if (sx < 0 || sx > w || sy < 110 || sy > floor + 40) continue;
+        if (!l.w) { if (!ruler.set) { makeLabel(l); ruler.font = getComputedStyle(l.el).font; ruler.set = true; } l.w = Math.ceil(ruler.measureText(L(l.ja, l.en)).width) + 26; }
+        const lw = l.w / 2 + 3, box = [sx - lw, sy - 38, sx + lw, sy - 2];
+        if (!(W > 0 && box[0] > 0 && box[2] < w && box[1] > 110 && box[3] < floor) || used.some((u) => box[0] < u[2] && box[2] > u[0] && box[1] < u[3] && box[3] > u[1])) continue;
+        if (!l.el) makeLabel(l);
+        used.push(box); now.add(l); l.el.style.transform = `translate(${Math.round(sx - l.w / 2)}px,${Math.round(sy - 36)}px)`;
+      }
+      for (const l of s.labels) { const on = now.has(l); if (l.el && (on !== l.on || !on)) l.el.style.visibility = on ? "" : "hidden"; l.on = on; }
     }
     const zoomBy = (k) => { s.zoom = Math.max(0.75, Math.min(s.real ? 14 : 6, s.zoom * k)); s.goal = null; s.dirty = true; };
     const turn = (dx, dy) => { s.yaw -= dx; s.pitch = Math.max(0.16, Math.min(1.45, s.pitch + dy)); s.dirty = true; };
+    // 見ている場所を横に動かす（画面の動きに地面がついてくる）
+    const pan = (dx, dy) => {
+      const w = root.clientWidth, H = root.clientHeight, dist = 66 / Math.sin(0.3) / Math.min(1.18, w / H * 1.02) / s.zoom, k = 2 * dist * Math.tan(0.3) / H, f = dy * k / Math.max(0.35, Math.sin(s.pitch)), sn = Math.sin(s.yaw), cs = Math.cos(s.yaw);
+      let x = s.target[0] - dx * k * cs - f * sn, z = s.target[2] + dx * k * sn - f * cs; const far = Math.hypot(x, z), lim = R * 0.95; if (far > lim) { x *= lim / far; z *= lim / far; }
+      s.target = [x, s.target[1], z]; s.goal = null; s.dirty = true;
+    };
     const pointers = new Map(); let gap = 0;
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; });
     canvas.addEventListener("pointermove", (e) => {
       const p = pointers.get(e.pointerId); if (!p) return;
       const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
-      if (pointers.size === 1) { turn(dx * 0.006, dy * 0.005); return; }
-      const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap && d) zoomBy(d / gap); gap = d;
+      if (pointers.size === 1) { if (e.buttons === 2 || e.shiftKey) { pan(dx, dy); return; } turn(dx * 0.006, dy * 0.005); return; }
+      const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap && d) zoomBy(d / gap); gap = d; pan(dx / 2, dy / 2);
     });
     for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(t, (e) => { pointers.delete(e.pointerId); gap = 0; });
     canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoomBy(Math.exp(-e.deltaY * 0.0015)); }, { passive: false });

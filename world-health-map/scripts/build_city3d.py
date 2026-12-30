@@ -6,6 +6,7 @@
 地図データ © OpenStreetMap contributors（ODbL）。
 """
 import gzip, json, math, os, random, re, struct, sys
+from city3d_names import KIND, names
 from fetch_city3d import CITIES, RADIUS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -324,8 +325,9 @@ def build(city, src):
     w.u(len(allt))
     w.path(allt, 1, last)
 
-    head = {"lat": lat0, "lon": lon0, "r": RADIUS, "n": len(keep), "known": sum(not b["est"] for b in keep), "date": "2026-12-30"}
-    hj = json.dumps(head).encode()
+    head = {"lat": lat0, "lon": lon0, "r": RADIUS, "n": len(keep), "known": sum(not b["est"] for b in keep), "date": "2026-12-30",
+            "kinds": KIND, "names": names(city, src, keep, lat0, lon0, RADIUS - 2, inside)}
+    hj = json.dumps(head, ensure_ascii=False, separators=(",", ":")).encode()
     gz = gzip.compress(struct.pack("<I", len(hj)) + hj + bytes(w.b), 9, mtime=0)
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, city + ".dat"), "wb") as f:

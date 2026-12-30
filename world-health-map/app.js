@@ -637,7 +637,7 @@ function city3dButton(match) {
   const b = el("button", { type: "button", class: "callout-tour quiet", onclick: async () => {
     b.disabled = true;
     try {
-      city3dLoad ||= new Promise((ok, ng) => document.head.append(el("script", { src: "city3d.js?v=20261230b", onload: ok, onerror: ng })));
+      city3dLoad ||= new Promise((ok, ng) => document.head.append(el("script", { src: "city3d.js?v=20261230c", onload: ok, onerror: ng })));
       await city3dLoad;
       window.City3D.open(c.id, { lang: state.lang });
     } catch (e) {

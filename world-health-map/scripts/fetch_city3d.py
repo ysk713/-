@@ -13,9 +13,6 @@ CITIES = {"tokyo": (35.6600, 139.7470), "paris": (48.8655, 2.2965), "nairobi": (
 
 
 def fetch(city, out):
-    path = os.path.join(out, city + ".json")
-    if os.path.exists(path):
-        return
     lat, lon = CITIES[city]
     r = RADIUS + 60
     dy, dx = r / 110950, r / (111320 * math.cos(math.radians(lat)))
@@ -26,6 +23,17 @@ way[railway~"^(rail|light_rail|monorail)$"];
 way[natural~"^(water|wood|coastline)$"];relation[natural=water];way[waterway=riverbank];
 way[leisure~"^(park|garden)$"];relation[leisure~"^(park|garden)$"];way[landuse~"^(grass|forest|cemetery|recreation_ground)$"];
 node[natural=tree];);out body geom;"""
+    get(city, q, os.path.join(out, city + ".json"))
+    # 名前を出す場所（病院・大使館・駅・寺社や教会・美術館・公園など）
+    a = f"(around:{RADIUS + 20},{lat},{lon})[name]"
+    get(city + " の名前", f"""[out:json][timeout:120];
+(nwr{a}[amenity~"^(hospital|clinic|place_of_worship|theatre|university|college|library|townhall|arts_centre)$"];nwr{a}[office=diplomatic];
+nwr{a}[tourism~"^(museum|attraction|gallery|aquarium)$"];nwr{a}[railway~"^(station|halt)$"];nwr{a}[leisure~"^(park|garden|stadium)$"];);out center tags;""", os.path.join(out, city + "_poi.json"))
+
+
+def get(city, q, path):
+    if os.path.exists(path):
+        return
     for k in range(6):
         try:
             req = urllib.request.Request("https://overpass-api.de/api/interpreter", data=urllib.parse.urlencode({"data": q}).encode(),
