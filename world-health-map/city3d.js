@@ -520,11 +520,31 @@
     paris: { ground: "#e6e0d5", edge: "#b3c795", under: "#c2a888", yaw: 0.45, big: ["#f1e6d0", "#eee0c6", "#f4ebd9", "#e9dcc3"], small: ["#f1e6d0", "#eee0c6", "#f4ebd9", "#e9dcc3", "#f0e2cf"], roof: ["#8b99a8", "#94a1ae", "#8291a1", "#9aa5b0"], tall: 40, mansard: true,
       extra: (m, at) => { stamp(m, (t) => eiffelTower(t, 0, 0), ...at(48.85826, 2.2945), 0.72, 0.645); stamp(m, (t) => arcDeTriomphe(t, 0, 0), ...at(48.87379, 2.29504), 0.577); } },
     nairobi: { ground: "#d9d0b8", edge: "#c08a63", under: "#a96f4e", yaw: 0.3, big: ["#e6dcc8", "#c8d6dc", "#d9cfc0", "#b8cfd4", "#e3c9b2", "#ece7db"], small: ["#f3e9d8", "#efe0cc", "#f6f0e4", "#e8dcc6"], roof: ["#c9c5ba", "#d3cdbf", "#c2c2bd"], tin: ["#d98b6c", "#c97d63", "#e0a07c", "#8fb0a8", "#b9c3c4"], tall: 16 },
+    beijing: { ground: "#dcd8cd", edge: "#a9c08a", under: "#b08d6e", yaw: 0.2, big: ["#d9d3c6", "#c9d2d8", "#e2dccf", "#cfd6d6"], small: ["#d8d2c8", "#e0d6c8", "#cfc9c0", "#d9b8a6"], roof: ["#b9b5ac", "#c3beb3", "#aeaba5", "#cbc5b8"], tall: 34,
+      // 故宮は、赤い壁と黄色い瑠璃瓦の色にする
+      zones: [{ box: [39.9070, 116.3856, 39.9229, 116.3966], wall: ["#cf7a64", "#c9705c", "#d68a72"], roof: ["#e6b752", "#dfae48", "#ebc265"] }] },
+    bangkok: { ground: "#ded9ca", edge: "#9fc487", under: "#b08e68", yaw: 0.5, big: ["#e9e2d2", "#d3dbe0", "#f0e6d6", "#c9d5d8"], small: ["#f5ead6", "#f0dfc6", "#f7f1e6", "#e6d8c8", "#f1d9cc"], roof: ["#d08a66", "#c97a58", "#cfc9bd", "#c2bfb6", "#dba07a"], tall: 26,
+      // ワット・アルンの仏塔は建物として登録されていないので、形を作って置く
+      extra: (m, at, P, S) => {
+        const [cx, cz] = at(13.74372, 100.48893), ring = (x, z, q) => [[1, 0.4], [0.4, 1], [-0.4, 1], [-1, 0.4], [-1, -0.4], [-0.4, -1], [0.4, -1], [1, -0.4]].map(([a, b]) => [x + a * q * S, z + b * q * S]);
+        const spire = (x, z, h, w) => { const st = [[1, 0], [0.92, 0.1], [0.74, 0.12], [0.66, 0.26], [0.48, 0.29], [0.36, 0.48], [0.27, 0.52], [0.21, 0.8], [0.08, 0.9], [0, 1]]; for (let j = 1; j < st.length; j++) P.taper(ring(x, z, w * st[j - 1][0]), h * S * st[j - 1][1], ring(x, z, w * st[j][0]), h * S * st[j][1], rgb(j % 2 ? "#e9e2d3" : "#d6cdbb")); };
+        spire(cx, cz, 67, 25); for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) spire(cx + a * 32 * S, cz + b * 32 * S, 27, 8);
+      } },
+    delhi: { ground: "#dbd3bd", edge: "#a7bf83", under: "#b48a66", yaw: 0.15, big: ["#e3d3c0", "#d6cfc4", "#e8ddcc", "#cbd3d6"], small: ["#f2ead9", "#ecdcc6", "#e9cdb4", "#f5efe3"], roof: ["#d2c9b8", "#c8bfae", "#dcd4c4"], tall: 24, zones: [{ box: [28.6122, 77.2287, 28.6136, 77.2303], wall: ["#e2c49c"], roof: ["#e8cfab"], plain: true }] },
+    singapore: { ground: "#dadcd6", edge: "#8fc07c", under: "#b0906c", yaw: 0.7, big: ["#b9cfdc", "#c9d9e0", "#a8c2d2", "#dcdcd6", "#c2d2cf"], small: ["#f3e9da", "#efe3d2", "#f7f0e6", "#e6ddd0"], roof: ["#d2d5d2", "#c6cbca", "#cf9274", "#d9dad4"], tall: 30 },
+    london: { ground: "#dcdad2", edge: "#9fc08a", under: "#ad8d70", yaw: 0.6, big: ["#d9d0bf", "#c4d0d8", "#e2dac9", "#cfd2d0"], small: ["#e6dcc8", "#d9b99e", "#efe6d6", "#d6c6b0", "#c9a48a"], roof: ["#8d929a", "#989ca2", "#a39a92", "#858b94"], tall: 40 },
+    rome: { ground: "#e2d9c6", edge: "#aebf86", under: "#b8906a", yaw: 0.5, big: ["#ecd3ac", "#e8c79c", "#f1dfc0", "#e6bf96"], small: ["#ecd3ac", "#e8c79c", "#f1dfc0", "#e9b991", "#f3e6cf"], roof: ["#d69a76", "#d08f6b", "#dda685", "#cc9576"], tall: 45,
+      // コロッセオと、フォロ・ロマーノなどの遺跡は石の色にする
+      zones: [{ box: [41.8890, 12.4906, 41.8914, 12.4940], wall: ["#e3cda6"], roof: ["#eddcbd"] }, { box: [41.8868, 12.4838, 41.8938, 12.4905], wall: ["#dcc5a0", "#d3b994", "#e3cfae"], roof: ["#e3d2b3", "#dac7a6"] }] },
+    newyork: { ground: "#d6d6d4", edge: "#a3bd8c", under: "#a98d74", yaw: 0.65, big: ["#b7c8d8", "#d8cdbd", "#c5b5a2", "#a9bccd", "#cdd3d6", "#c9a995"], small: ["#cfa58d", "#dcc9b2", "#c08f78", "#e2d6c4"], roof: ["#b9b8b4", "#c6c4be", "#aaaba9", "#cfcdc6"], tall: 30 },
+    saopaulo: { ground: "#dcd7cc", edge: "#8fbb7a", under: "#b07a58", yaw: 0.8, big: ["#ece4d6", "#d6dcdf", "#e3d6c6", "#f1ece2", "#c9d3d8"], small: ["#f3e6d3", "#efd9c2", "#f7efe3", "#e9cdb8"], roof: ["#d29a7c", "#cfcbc2", "#c6c3bb", "#d8d3c8"], tall: 80 },
+    dubai: { ground: "#e8ddc4", edge: "#d6c39a", under: "#c9a679", yaw: 0.4, big: ["#b5cddd", "#c9dbe4", "#a5c0d3", "#e6dccb", "#d5dde0"], small: ["#f3e8d2", "#eeddc0", "#f7f0e2"], roof: ["#dcd6c8", "#d0ccc2", "#e4ddcf"], tall: 26 },
+    cairo: { ground: "#e2d5b8", edge: "#a9b87c", under: "#c09a6a", yaw: 0.5, big: ["#e3d0ae", "#d9c6a6", "#eadcc2", "#cfd2cf"], small: ["#e6d2ae", "#dcc49c", "#efe0c4", "#d8bd98"], roof: ["#d2c2a2", "#c8b896", "#dccdb0"], tall: 30 },
   };
   const files = new Map();
   function fetchCity(k) {
     if (!files.has(k)) files.set(k, (async () => {
-      const r = await fetch(`data/city3d/${k}.dat?v=20261230b`); if (!r.ok) throw new Error(`city3d ${r.status}`);
+      const r = await fetch(`data/city3d/${k}.dat?v=20261231a`); if (!r.ok) throw new Error(`city3d ${r.status}`);
       const buf = await r.arrayBuffer(), z = new Uint8Array(buf);
       // 配信する側が先に展開していることもあるので、gzip の印があるときだけ展開する
       return z[0] === 0x1f && z[1] === 0x8b ? new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()) : z;
@@ -538,12 +558,14 @@
     const u = () => { let v = 0, k2 = 1, b; do { b = d[i++]; v += (b & 127) * k2; k2 *= 128; } while (b & 128); return v; }, sg = () => { const v = u(); return v & 1 ? -(v + 1) / 2 : v / 2; };
     const path = (n, q) => { const o = []; const f = S / q; for (let j = 0; j < n; j++) { lx += sg(); lz += sg(); o.push([lx * f, lz * f]); } return o; };
     const P = city.packed = new Packed(), at = (la, lo) => [(lo - head.lon) * 111320 * Math.cos(head.lat * Math.PI / 180) * S, -(la - head.lat) * 110950 * S];
+    const zones = (style.zones || []).map((q) => ({ ...q, a: at(q.box[0], q.box[1]), b: at(q.box[2], q.box[3]) }));   // 色を変える区域（南西・北東の角）
     const orient = (r, pos) => ((area2(r) > 0) === pos ? r : r.reverse());
     for (let b = u(); b > 0; b--) {
       const f = u(), top = u() / 2 * S, lo = f & 2 ? u() / 2 * S : 0, rf = (f >> 3) & 3, rh = rf ? u() / 2 * S : 0, holes = f & 4 ? u() : 0;
       const rs = []; for (let j = 0; j <= holes; j++) rs.push(orient(path(u(), 4), j === 0));
       const h = (top - lo) * M, size = Math.abs(area2(rs[0])) / 2 * M * M, big = top * M > style.tall, low = style.tin && size < 420 && h < 9;
-      const col = rgb(pick(rng, big ? style.big : style.small)), roof = rgb(pick(rng, low ? style.tin : style.roof)), kind = f & 32 ? PLAIN : big ? WINDOW : HOUSE;
+      const p0 = rs[0][0], zone = zones.find((q) => p0[0] > q.a[0] && p0[0] < q.b[0] && p0[1] < q.a[1] && p0[1] > q.b[1]);
+      const col = rgb(pick(rng, zone ? zone.wall : big ? style.big : style.small)), roof = rgb(pick(rng, zone ? zone.roof : low ? style.tin : style.roof)), kind = f & 32 || zone?.plain ? PLAIN : big ? WINDOW : HOUSE;
       const sc = big ? [M / (3.3 * 1.9), M / (3.6 * 1.75)] : [M / (3.4 * 1.55), M / (3.3 * 1.5)], eave = top - rh, attic = style.mansard && !(f & 32) && !rf && h > 12 && !lo ? 3.4 * S : 0;
       let w = Math.floor(rng() * 180);
       for (const r of rs) for (let a = 0; a < r.length; a++) { const p = r[a], q = r[(a + 1) % r.length]; if (attic) P.wall(p, q, eave - attic, eave, roof, 0, [0, 0], PLAIN); w = P.wall(p, q, lo, eave - attic, col, w, sc, kind); }
@@ -576,7 +598,7 @@
       P.taper(low2, h * 0.25, mid, h * 0.58, g); P.taper(mid, h * 0.58, tip, h, g);
       P.wall([x - r * 0.12, z], [x + r * 0.12, z], 0, h * 0.35, bark, 0, [0, 0], PLAIN);
     }
-    style.extra?.(m, at);
+    style.extra?.(m, at, P, S);
     // 車は本物の道の上を走らせる
     const tiny = (c) => { const q = new Mesh(makeRng(6)); stamp(q, (t) => { t.v = c.v.slice(); }, 0, 0, 0.26); return q; };
     const cars = ["#f4a6a0", "#8fb8f0", "#ffffff", "#ffd66b"].map((c) => tiny(car(c)));
@@ -593,6 +615,10 @@
     tokyo: { ja: "東京", en: "Tokyo", a2: "JP", make: tokyo, yaw: 0.5 },
     paris: { ja: "パリ", en: "Paris", a2: "FR", make: paris, yaw: 0.35 },
     nairobi: { ja: "ナイロビ", en: "Nairobi", a2: "KE", make: nairobi, yaw: 0.25 },
+    // ここから下は「実際の建物」だけ（ミニチュアは無い）
+    beijing: { ja: "北京", en: "Beijing", a2: "CN" }, bangkok: { ja: "バンコク", en: "Bangkok", a2: "TH" }, delhi: { ja: "ニューデリー", en: "New Delhi", a2: "IN" }, singapore: { ja: "シンガポール", en: "Singapore", a2: "SG" },
+    london: { ja: "ロンドン", en: "London", a2: "GB" }, rome: { ja: "ローマ", en: "Rome", a2: "IT" }, newyork: { ja: "ニューヨーク", en: "New York", a2: "US" }, saopaulo: { ja: "サンパウロ", en: "São Paulo", a2: "BR" },
+    dubai: { ja: "ドバイ", en: "Dubai", a2: "AE" }, cairo: { ja: "カイロ", en: "Cairo", a2: "EG" },
   };
 
   /* ---------- 描画（WebGL2） ---------- */
@@ -701,6 +727,7 @@ precision mediump float; void main(){}`;
 .c3d-top,.c3d-bottom{position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none;padding:12px max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))}
 .c3d-top{padding-top:calc(12px + env(safe-area-inset-top))}.c3d-bottom{margin-top:auto;padding-bottom:calc(14px + env(safe-area-inset-bottom));justify-content:center}
 .c3d button{pointer-events:auto;font:inherit;font-weight:600;font-size:15px;min-height:44px;padding:6px 16px;border-radius:999px;border:2px solid #1b1530;background:#fff;color:#1b1530;cursor:pointer}
+.c3d select{pointer-events:auto;font:inherit;font-weight:700;font-size:17px;min-height:44px;padding:6px 38px 6px 16px;border-radius:999px;border:2px solid #1b1530;color:#1b1530;cursor:pointer;-webkit-appearance:none;appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%231b1530' stroke-width='2.4'/%3E%3C/svg%3E") no-repeat right 15px center}.c3d select:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}.c3d button[hidden]{display:none}
 .c3d-bottom::after{content:"";order:1;flex-basis:100%}.c3d-hint{order:2}
 .c3d button[aria-pressed=true]{background:#08706b;color:#fff}.c3d button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 .c3d .c3d-close{margin-left:auto;width:44px;padding:0;font-size:22px;line-height:1}
@@ -723,7 +750,7 @@ precision mediump float; void main(){}`;
     const canvas = h("canvas", { tabindex: "0", role: "img" }), labelBox = h("div", { class: "c3d-labels" }), info = h("div", { class: "c3d-info", role: "status" }); info.hidden = true;
     const s = { yaw: 0, pitch: 0.62, zoom: 1, target: [0, 2, 0], goal: null, spin: !calm, night: false, nightMix: 0, names: true, time: 0, picked: null, labels: [], dead: false, dirty: true, city: id, real: false, turn: 0 };
     const btn = (text, on, press) => { const b = h("button", { type: "button", onclick: on }, text); if (press != null) b.setAttribute("aria-pressed", press); return b; };
-    const tabs = Object.entries(CITIES).map(([k, c]) => { const b = btn(L(c.ja, c.en), () => load(k), "false"); b.dataset.k = k; return b; });
+    const cityPick = h("select", { "aria-label": L("都市を選ぶ", "Choose a city"), onchange: () => load(cityPick.value) }, ...Object.entries(CITIES).map(([k, c]) => h("option", { value: k }, L(c.ja, c.en))));
     const kinds = [btn(L("ミニチュア", "Miniature"), () => load(s.city, false), "true"), btn(L("実際の建物", "Real buildings"), () => load(s.city, true), "false")], hint = h("div", { class: "c3d-hint" }), wait = h("div", { class: "c3d-wait", role: "status" }); wait.hidden = true;
     const bNight = btn(L("🌙 夜にする", "🌙 Night"), () => { s.night = !s.night; root.classList.toggle("night", s.night); bNight.textContent = s.night ? L("☀️ 昼にする", "☀️ Day") : L("🌙 夜にする", "🌙 Night"); s.dirty = true; });
     const bSpin = btn(L("⟳ 自動で回す", "⟳ Auto-rotate"), () => { s.spin = !s.spin; bSpin.setAttribute("aria-pressed", s.spin); }, s.spin);
@@ -731,7 +758,7 @@ precision mediump float; void main(){}`;
     const bAll = btn(L("⟲ 全体を見る", "⟲ Whole city"), () => reset());
     const bottom = h("div", { class: "c3d-bottom" });
     const root = h("div", { class: "c3d", role: "dialog", "aria-modal": "true", "aria-label": L("3Dの街（試作）", "3D cities (trial)") }, canvas, labelBox,
-      h("div", { class: "c3d-top" }, ...tabs, h("button", { type: "button", class: "c3d-close", "aria-label": L("閉じる", "Close"), onclick: () => close() }, "×"), h("div", { class: "c3d-kinds", role: "group", "aria-label": L("街の作り方", "City style") }, ...kinds)), wait, info,
+      h("div", { class: "c3d-top" }, cityPick, h("button", { type: "button", class: "c3d-close", "aria-label": L("閉じる", "Close"), onclick: () => close() }, "×"), h("div", { class: "c3d-kinds", role: "group", "aria-label": L("街の作り方", "City style") }, ...kinds)), wait, info,
       bottom);
     bottom.append(bNight, bSpin, bNames, bAll, hint);
     D.body.append(root);
@@ -747,17 +774,19 @@ precision mediump float; void main(){}`;
       info.replaceChildren(h("strong", {}, L(l.ja, l.en)), L(l.dja, l.den));
       s.goal = { target: [l.p[0], l.p[1] * 0.42, l.p[2]], zoom: s.real ? Math.max(3.6, s.zoom) : 2.7 };
     }
+    const mark = () => { cityPick.value = s.city; kinds.forEach((b, i) => b.setAttribute("aria-pressed", !!i === s.real)); kinds[0].hidden = !CITIES[s.city].make; };
     async function load(k, real = s.real) {
       if (!view) return;
+      real ||= !CITIES[k].make;
       const c = CITIES[k], turnNo = ++s.turn;
-      s.city = k; s.real = real; for (const b of tabs) b.setAttribute("aria-pressed", b.dataset.k === k); kinds.forEach((b, i) => b.setAttribute("aria-pressed", !!i === real));
+      s.city = k; s.real = real; mark();
       let city, t0 = performance.now();
       if (real) {
         wait.hidden = false; wait.textContent = L("建物のデータを読み込んでいます…", "Loading building data…");
         try { const d = await fetchCity(k); if (s.dead || turnNo !== s.turn) return; t0 = performance.now(); city = realCity(k, d); } catch (e) {
           console.error(e); if (s.dead || turnNo !== s.turn) return;
-          s.real = !!view.city?.info; s.city = view.city?.id || k; for (const b of tabs) b.setAttribute("aria-pressed", b.dataset.k === s.city); kinds.forEach((b, i) => b.setAttribute("aria-pressed", !!i === s.real));
-          wait.textContent = typeof DecompressionStream === "undefined" ? L("この端末では「実際の建物」を表示できません。iPhone は iOS 16.4 以降が必要です。ミニチュアは見られます。", "Real buildings can't be shown on this device (iPhone needs iOS 16.4 or later). The miniature still works.") : L("建物のデータを読み込めませんでした。もう一度「実際の建物」を押してください。", "Couldn't load the building data. Tap \"Real buildings\" to try again."); return;
+          s.real = !!view.city?.info; s.city = view.city?.id || k; mark();
+          wait.textContent = typeof DecompressionStream === "undefined" ? L("この端末では「実際の建物」を表示できません。iPhone は iOS 16.4 以降が必要です。東京・パリ・ナイロビのミニチュアは見られます。", "Real buildings can't be shown on this device (iPhone needs iOS 16.4 or later). The Tokyo, Paris and Nairobi miniatures still work.") : s.city !== k ? L(`${c.ja}の建物のデータを読み込めませんでした。もう一度、都市を選んでください。`, `Couldn't load the building data for ${c.en}. Choose the city again.`): L("建物のデータを読み込めませんでした。もう一度「実際の建物」を押してください。", "Couldn't load the building data. Tap \"Real buildings\" to try again."); return;
         }
       } else city = c.make();
       wait.hidden = true;
@@ -843,7 +872,7 @@ precision mediump float; void main(){}`;
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (!s.dead) close(); });
     const onKey = (e) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
-      if (e.key === "Tab") { const f = [...root.querySelectorAll("button,canvas")].filter((b) => b.offsetParent && b.style.visibility !== "hidden"), a = f[0], z = f[f.length - 1]; if (e.shiftKey && D.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && D.activeElement === z) { e.preventDefault(); a.focus(); } return; }
+      if (e.key === "Tab") { const f = [...root.querySelectorAll("button,select,canvas")].filter((b) => b.offsetParent && b.style.visibility !== "hidden"), a = f[0], z = f[f.length - 1]; if (e.shiftKey && D.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && D.activeElement === z) { e.preventDefault(); a.focus(); } return; }
       const k = { ArrowLeft: () => turn(-0.12, 0), ArrowRight: () => turn(0.12, 0), ArrowUp: () => turn(0, 0.08), ArrowDown: () => turn(0, -0.08), "+": () => zoomBy(1.2), "=": () => zoomBy(1.2), "-": () => zoomBy(1 / 1.2) }[e.key];
       if (k) { e.preventDefault(); e.stopPropagation(); k(); }
     };

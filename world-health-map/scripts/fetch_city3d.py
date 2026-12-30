@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """3Dの街（実際の建物）の元データを OpenStreetMap から取る。
 
-使い方: python3 scripts/fetch_city3d.py <生データを置くフォルダ>
+使い方: python3 scripts/fetch_city3d.py <生データを置くフォルダ> [都市]
 続けて:  python3 scripts/build_city3d.py <同じフォルダ>
 生データは大きいのでコミットしない。
 """
@@ -9,7 +9,10 @@ import gzip, json, math, os, sys, time, urllib.parse, urllib.request
 
 RADIUS = 1300  # m
 # 中心（緯度, 経度）: 名所が入るように選んだ
-CITIES = {"tokyo": (35.6600, 139.7470), "paris": (48.8655, 2.2965), "nairobi": (-1.2875, 36.8215)}
+CITIES = {"tokyo": (35.6600, 139.7470), "paris": (48.8655, 2.2965), "nairobi": (-1.2875, 36.8215),
+          "beijing": (39.9120, 116.3970), "bangkok": (13.7500, 100.4940), "delhi": (28.6222, 77.2235), "singapore": (1.2865, 103.8555),
+          "london": (51.5035, -0.1235), "rome": (41.8950, 12.4845), "newyork": (40.7530, -73.9790), "saopaulo": (-23.5610, -46.6580),
+          "dubai": (25.1980, 55.2760), "cairo": (30.0445, 31.2310)}
 
 
 def fetch(city, out):
@@ -57,5 +60,5 @@ def get(city, q, path):
 
 if __name__ == "__main__":
     os.makedirs(sys.argv[1], exist_ok=True)
-    for c in CITIES:
+    for c in sys.argv[2:] or CITIES:
         fetch(c, sys.argv[1])

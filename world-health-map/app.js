@@ -629,7 +629,10 @@ function hideMapCards() {
   if (tip) tip.hidden = true;
 }
 // 3Dの街（試作）: ある都市だけボタンを出し、押したときに初めて city3d.js を読み込む
-const CITY3D = [{ id: "tokyo", a2: "JP", ja: "東京", en: "Tokyo" }, { id: "paris", a2: "FR", ja: "パリ", en: "Paris" }, { id: "nairobi", a2: "KE", ja: "ナイロビ", en: "Nairobi" }];
+const CITY3D = [{ id: "tokyo", a2: "JP", ja: "東京", en: "Tokyo" }, { id: "paris", a2: "FR", ja: "パリ", en: "Paris" }, { id: "nairobi", a2: "KE", ja: "ナイロビ", en: "Nairobi" },
+  { id: "beijing", a2: "CN", ja: "北京", en: "Beijing" }, { id: "bangkok", a2: "TH", ja: "バンコク", en: "Bangkok" }, { id: "delhi", a2: "IN", ja: "ニューデリー", en: "New Delhi" }, { id: "singapore", a2: "SG", ja: "シンガポール", en: "Singapore" },
+  { id: "london", a2: "GB", ja: "ロンドン", en: "London" }, { id: "rome", a2: "IT", ja: "ローマ", en: "Rome" }, { id: "newyork", a2: "US", ja: "ニューヨーク", en: "New York" }, { id: "saopaulo", a2: "BR", ja: "サンパウロ", en: "São Paulo" },
+  { id: "dubai", a2: "AE", ja: "ドバイ", en: "Dubai" }, { id: "cairo", a2: "EG", ja: "カイロ", en: "Cairo" }];
 let city3dLoad = null;
 function city3dButton(match) {
   const c = ARTIFACT ? null : CITY3D.find(match);
@@ -637,7 +640,7 @@ function city3dButton(match) {
   const b = el("button", { type: "button", class: "callout-tour quiet", onclick: async () => {
     b.disabled = true;
     try {
-      city3dLoad ||= new Promise((ok, ng) => document.head.append(el("script", { src: "city3d.js?v=20261230c", onload: ok, onerror: ng })));
+      city3dLoad ||= new Promise((ok, ng) => document.head.append(el("script", { src: "city3d.js?v=20261231a", onload: ok, onerror: ng })));
       await city3dLoad;
       window.City3D.open(c.id, { lang: state.lang });
     } catch (e) {
@@ -645,7 +648,7 @@ function city3dButton(match) {
       b.textContent = L("読み込めませんでした。もう一度押してください", "Couldn't load. Tap to try again");
     }
     b.disabled = false;
-  } }, L(`🏙 ${c.ja}を3Dで見る（試作）`, `🏙 ${c.en} in 3D (trial)`));
+  } }, L(`🏙 ${c.ja}を3Dで見る`, `🏙 ${c.en} in 3D`));
   return b;
 }
 

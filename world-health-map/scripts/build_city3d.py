@@ -13,7 +13,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "data", "city3d")
 # 専用の形で描く名所（緯度, 経度, 外す半径 m）。この中の建物は入れない
 LANDMARKS = {"tokyo": [(35.65858, 139.74544, 48)], "paris": [(48.85826, 2.2945, 78), (48.87379, 2.29504, 36)], "nairobi": []}
-FLOOR = {"tokyo": 3.6, "paris": 3.3, "nairobi": 3.5}
+FLOOR = {"tokyo": 3.6, "paris": 3.3, "nairobi": 3.5, "newyork": 3.7, "dubai": 3.7}
+# 高さの登録がない建物の見積もり（小さい建物の高さ, 広さによる増え方）
+BASE = {"tokyo": (7, 4.2), "paris": (9, 3), "nairobi": (3.6, 2.4), "beijing": (3.6, 2.3), "bangkok": (6, 2.4), "delhi": (5, 2.6), "singapore": (8, 4), "london": (9, 3), "rome": (12, 2.2),
+        "newyork": (12, 6), "saopaulo": (6, 3.5), "dubai": (5, 4), "cairo": (10, 3.6)}
 MAX_TREES = 4500
 ROADS = {"motorway": (0, 15), "motorway_link": (0, 8), "trunk": (1, 20), "trunk_link": (1, 8), "primary": (1, 18), "primary_link": (1, 8), "secondary": (1, 15),
          "tertiary": (2, 11), "residential": (2, 7), "unclassified": (2, 7), "living_street": (2, 6), "pedestrian": (2, 7)}
@@ -139,7 +142,7 @@ def build(city, src):
     kx, ky = 111320 * math.cos(math.radians(lat0)), 110950
     xy = lambda p: ((p["lon"] - lon0) * kx, -(p["lat"] - lat0) * ky)
     els = json.load(open(os.path.join(src, city + ".json")))["elements"]
-    cut = [((lo - lon0) * kx, -(la - lat0) * ky, r) for la, lo, r in LANDMARKS[city]]
+    cut = [((lo - lon0) * kx, -(la - lat0) * ky, r) for la, lo, r in LANDMARKS.get(city, [])]
 
     def rings(e):
         if e["type"] == "way":
@@ -168,8 +171,8 @@ def build(city, src):
             lv, ml = num(t.get("building:levels")), num(t.get("building:min_level"))
             h = num(t.get("height"))
             if h is None and lv:
-                h = lv * FLOOR[city] + 1.5
-            lo = num(t.get("min_height")) or (ml or 0) * FLOOR[city]
+                h = lv * FLOOR.get(city, 3.4) + 1.5
+            lo = max(0, num(t.get("min_height")) or (ml or 0) * FLOOR.get(city, 3.4))
             for o, hs in rings(e):
                 a = abs(area(o))
                 c = centre(o)
@@ -220,13 +223,20 @@ def build(city, src):
                     k = math.exp(-abs(math.log(o["a"] / a)) * 1.6 - ((o["c"][0] - b["c"][0]) ** 2 + (o["c"][1] - b["c"][1]) ** 2) / 30000)
                     s += k * min(o["top"], 45)
                     w += k
-        base = {"tokyo": 7 + 4.2 * math.log(max(a, 40) / 40), "paris": 9 + 3 * math.log(max(a, 40) / 40), "nairobi": 3.6 + 2.4 * math.log(max(a, 40) / 40)}[city]
+        base = BASE[city][0] + BASE[city][1] * math.log(max(a, 40) / 40)
         h = base * rng.uniform(.75, 1.25)
         if w > .15:
             h = h * .4 + s / w * .6 * rng.uniform(.85, 1.15)
         cap = {"roof": 6, "house": 8, "hut": 4, "shed": 4, "garage": 4, "kiosk": 4, "school": 14, "temple": 15, "shrine": 11, "church": 18, "mosque": 12, "train_station": 13, "warehouse": 12, "industrial": 12, "toilets": 4, "greenhouse": 5}
         b["top"] = max(3, min(h, cap.get(kind, 60)))
     keep = [b for b in B if not b.get("skip") and b["top"] > b["lo"]]
+    # 支えになる建物が登録されていない「上の階だけ」の形は、地面から建てる（宙に浮いて見えるため）
+    n_fix = 0
+    for b in keep:
+        if b["lo"] > 12 and not any(o is not b and o["lo"] < b["lo"] and o["top"] > b["lo"] * .7 and math.hypot(o["c"][0] - b["c"][0], o["c"][1] - b["c"][1]) < math.sqrt(b["a"]) + math.sqrt(o["a"]) for o in keep):
+            b["lo"], n_fix = 0, n_fix + 1
+    if n_fix:
+        print(f"  {city}: 浮いていた部分を地面につけた {n_fix}")
     keep.sort(key=lambda b: (b["c"][0] // 150, b["c"][1] * (1 if int(b["c"][0] // 150) % 2 else -1)))
 
     w, last = Out(), [0, 0]
@@ -325,7 +335,7 @@ def build(city, src):
     w.u(len(allt))
     w.path(allt, 1, last)
 
-    head = {"lat": lat0, "lon": lon0, "r": RADIUS, "n": len(keep), "known": sum(not b["est"] for b in keep), "date": "2026-12-30",
+    head = {"lat": lat0, "lon": lon0, "r": RADIUS, "n": len(keep), "known": sum(not b["est"] for b in keep), "date": "2026-12-30" if city in ("tokyo", "paris", "nairobi") else "2026-12-31",
             "kinds": KIND, "names": names(city, src, keep, lat0, lon0, RADIUS - 2, inside)}
     hj = json.dumps(head, ensure_ascii=False, separators=(",", ":")).encode()
     gz = gzip.compress(struct.pack("<I", len(hj)) + hj + bytes(w.b), 9, mtime=0)
