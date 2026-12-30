@@ -211,6 +211,35 @@
   };
   const label = (city, x, y, z, ja, en, dja, den) => city.labels.push({ p: [x, y, z], ja, en, dja, den });
 
+  /* ---------- 名所の形（ミニチュアと実際の建物の両方で使う） ---------- */
+  const tokyoTower = (m, x, z, h, w, red, white) => {
+      const prof = (t) => w * Math.pow(1 - t, 1.9) + 0.22, N = 9;
+      for (let i = 0; i < N; i++) {
+        const a = (i / N), b = (i + 1) / N, A = prof(a), B = prof(b), col = i % 2 && i > 3 ? white : red, th = 0.42 - a * 0.26;
+        const ca = rect(x, z, A * 2, A * 2, 0.3), cb = rect(x, z, B * 2, B * 2, 0.3);
+        for (let k = 0; k < 4; k++) {
+          const q = (k + 1) % 4, P = (c, y) => [c[0], y * h * 0.82, c[1]];
+          m.beam(P(ca[k], a), P(cb[k], b), th, col, th * 0.92);
+          if (i) m.beam(P(ca[k], a), P(ca[q], a), th * 0.7, col);
+          m.beam(P(ca[k], a), P(cb[q], b), th * 0.5, col); m.beam(P(ca[q], a), P(cb[k], b), th * 0.5, col);
+        }
+      }
+      m.box(x, z, prof(0.42) * 2.6, prof(0.42) * 2.6, h * 0.35, h * 0.41, "#f7f4ec", { rot: 0.3, kind: LAMP }); m.box(x, z, 1.1, 1.1, h * 0.66, h * 0.7, "#f7f4ec", { rot: 0.3, kind: LAMP });
+      m.beam([x, h * 0.8, z], [x, h, z], 0.22, white, 0.08);
+    };
+  const eiffelTower = (m, x, z) => { const h = 23, col = "#a9805c", rot = 0.75;
+      const prof = (t) => 3.5 * Math.pow(1 - t, 2.3) + 0.16, N = 11, th = (t) => 0.46 * (1 - t) + 0.1;
+      for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N, A = rect(x, z, prof(a) * 2, prof(a) * 2, rot), B = rect(x, z, prof(b) * 2, prof(b) * 2, rot), P = (c, t) => [c[0], t * h * 0.94, c[1]];
+        for (let k = 0; k < 4; k++) { const q = (k + 1) % 4; m.beam(P(A[k], a), P(B[k], b), th(a), col, th(b));
+          if (i < 2) { // 足もとは4本の脚に分かれる
+            const mixP = (u, v, t) => [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t], t0 = 0.3, A1 = mixP(A[k], A[q], t0), B1 = mixP(B[k], B[q], t0), A2 = mixP(A[q], A[k], t0), B2 = mixP(B[q], B[k], t0);
+            m.beam(P(A1, a), P(B1, b), 0.26, col); m.beam(P(A2, a), P(B2, b), 0.26, col); m.beam(P(A[k], a), P(B1, b), 0.15, col); m.beam(P(A[q], a), P(B2, b), 0.15, col); m.beam(P(A1, a), P(B[k], b), 0.15, col); m.beam(P(A2, a), P(B[q], b), 0.15, col);
+          } else { m.beam(P(A[k], a), P(A[q], a), th(a) * 0.6, col); m.beam(P(A[k], a), P(B[q], b), th(a) * 0.45, col); m.beam(P(A[q], a), P(B[k], b), th(a) * 0.45, col); } } }
+      for (const [t, w] of [[0.19, 5], [0.37, 3]]) m.box(x, z, w, w, t * h * 0.94, t * h * 0.94 + 0.5, "#b98f69", { rot, kind: LAMP });
+      for (let k = 0; k < 4; k++) { const A = rect(x, z, prof(0) * 1.7, prof(0) * 1.7, rot), p = A[k], q = A[(k + 1) % 4]; for (let i = 0; i < 8; i++) { const f = (t) => [p[0] + (q[0] - p[0]) * t, 0.6 + 3 * Math.sin(Math.PI * t), p[1] + (q[1] - p[1]) * t]; m.beam(f(i / 8), f((i + 1) / 8), 0.2, col); } }
+      m.box(x, z, 0.8, 0.8, h * 0.9, h * 0.93, "#b98f69", { rot, kind: LAMP }); m.beam([x, h * 0.92, z], [x, h + 0.6, z], 0.2, col, 0.06); };
+  const arcDeTriomphe = (m, x, z) => { const rot = 0.485, c = Math.cos(rot), s = Math.sin(rot), at = (a, b) => [x + a * c - b * s, z + a * s + b * c]; for (const k of [-1, 1]) m.box(...at(0, k * 1.15), 1.7, 1, 0, 2.7, "#eee3cd", { rot }); m.box(x, z, 1.7, 3.3, 2.7, 4, "#f2e8d4", { rot }); m.box(x, z, 1.95, 3.55, 3.45, 3.62, "#ddd0b6", { rot }); };
+
   /* ---------- 東京 ---------- */
   function tokyo() {
     const city = startCity(11, { ground: "#d9dcdb", edge: "#a9c08a", under: "#b59a7c" }), { m, rng } = city;
@@ -239,22 +268,7 @@
     run(city, makeTrack(smooth(chuo), false, 1.5), trainCar("#dfe5e6", "#f2843c"), 1, 5.5, { cars: 4 });
 
     // 東京タワー
-    const tower = (x, z, h, w, red, white) => {
-      const prof = (t) => w * Math.pow(1 - t, 1.9) + 0.22, N = 9;
-      for (let i = 0; i < N; i++) {
-        const a = (i / N), b = (i + 1) / N, A = prof(a), B = prof(b), col = i % 2 && i > 3 ? white : red, th = 0.42 - a * 0.26;
-        const ca = rect(x, z, A * 2, A * 2, 0.3), cb = rect(x, z, B * 2, B * 2, 0.3);
-        for (let k = 0; k < 4; k++) {
-          const q = (k + 1) % 4, P = (c, y) => [c[0], y * h * 0.82, c[1]];
-          m.beam(P(ca[k], a), P(cb[k], b), th, col, th * 0.92);
-          if (i) m.beam(P(ca[k], a), P(ca[q], a), th * 0.7, col);
-          m.beam(P(ca[k], a), P(cb[q], b), th * 0.5, col); m.beam(P(ca[q], a), P(cb[k], b), th * 0.5, col);
-        }
-      }
-      m.box(x, z, prof(0.42) * 2.6, prof(0.42) * 2.6, h * 0.35, h * 0.41, "#f7f4ec", { rot: 0.3, kind: LAMP }); m.box(x, z, 1.1, 1.1, h * 0.66, h * 0.7, "#f7f4ec", { rot: 0.3, kind: LAMP });
-      m.beam([x, h * 0.8, z], [x, h, z], 0.22, white, 0.08);
-    };
-    tower(2, 21, 19, 3.1, "#ee6a45", "#fbf7f0");
+    tokyoTower(m, 2, 21, 19, 3.1, "#ee6a45", "#fbf7f0");
     // 東京スカイツリー
     const sk = [39, -25];
     for (let i = 0; i < 10; i++) { const r0 = 2.1 - i * 0.13, r1 = 2.1 - (i + 1) * 0.13, y0 = i * 2.1, y1 = y0 + 2.1; for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU, b = ((k + 1) / 6) * TAU, P = (r, t, y) => [sk[0] + r * Math.cos(t), y, sk[1] + r * Math.sin(t)]; m.beam(P(r0, a, y0), P(r1, a, y1), 0.2, "#eef3f6"); m.beam(P(r0, a, y0), P(r1, b, y1), 0.12, "#dfe8ee"); m.beam(P(r1, a, y1), P(r1, b, y1), 0.12, "#dfe8ee"); } }
@@ -321,23 +335,11 @@
     for (const a of avenues) m.ribbon(a, 1.3, 0.04, "#cfcac2"); for (const a of [south, east, north, pont]) m.ribbon(smooth(a), 1.6, 0.04, "#cfcac2"); m.ribbon([arc, conc], 2.6, 0.05, "#c9c4bc"); m.flat(ring(...arc, 3.8, 28), 0.055, "#c9c4bc");
     const roads = [...avenues, [arc, conc], south, east, north, pont];
     for (const [x, z, r] of [[-12, -5.5, -1.2], [-28.5, 2, -0.35], [-1, -0.5, -1.1], [27, 18, -0.7]]) { m.box(x, z, 6.6, 1.3, 0.35, 0.62, "#f0e8da", { rot: r }); for (const k of [-1.4, 1.4]) m.box(x + k * Math.cos(r), z + k * Math.sin(r), 0.5, 1.2, 0, 0.35, "#ddd4c4", { rot: r }); }
-    // エッフェル塔
-    { const [x, z] = eif, h = 23, col = "#a9805c", rot = 0.75;
-      const prof = (t) => 3.5 * Math.pow(1 - t, 2.3) + 0.16, N = 11, th = (t) => 0.46 * (1 - t) + 0.1;
-      for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N, A = rect(x, z, prof(a) * 2, prof(a) * 2, rot), B = rect(x, z, prof(b) * 2, prof(b) * 2, rot), P = (c, t) => [c[0], t * h * 0.94, c[1]];
-        for (let k = 0; k < 4; k++) { const q = (k + 1) % 4; m.beam(P(A[k], a), P(B[k], b), th(a), col, th(b));
-          if (i < 2) { // 足もとは4本の脚に分かれる
-            const mixP = (u, v, t) => [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t], t0 = 0.3, A1 = mixP(A[k], A[q], t0), B1 = mixP(B[k], B[q], t0), A2 = mixP(A[q], A[k], t0), B2 = mixP(B[q], B[k], t0);
-            m.beam(P(A1, a), P(B1, b), 0.26, col); m.beam(P(A2, a), P(B2, b), 0.26, col); m.beam(P(A[k], a), P(B1, b), 0.15, col); m.beam(P(A[q], a), P(B2, b), 0.15, col); m.beam(P(A1, a), P(B[k], b), 0.15, col); m.beam(P(A2, a), P(B[q], b), 0.15, col);
-          } else { m.beam(P(A[k], a), P(A[q], a), th(a) * 0.6, col); m.beam(P(A[k], a), P(B[q], b), th(a) * 0.45, col); m.beam(P(A[q], a), P(B[k], b), th(a) * 0.45, col); } } }
-      for (const [t, w] of [[0.19, 5], [0.37, 3]]) m.box(x, z, w, w, t * h * 0.94, t * h * 0.94 + 0.5, "#b98f69", { rot, kind: LAMP });
-      for (let k = 0; k < 4; k++) { const A = rect(x, z, prof(0) * 1.7, prof(0) * 1.7, rot), p = A[k], q = A[(k + 1) % 4]; for (let i = 0; i < 8; i++) { const f = (t) => [p[0] + (q[0] - p[0]) * t, 0.6 + 3 * Math.sin(Math.PI * t), p[1] + (q[1] - p[1]) * t]; m.beam(f(i / 8), f((i + 1) / 8), 0.2, col); } }
-      m.box(x, z, 0.8, 0.8, h * 0.9, h * 0.93, "#b98f69", { rot, kind: LAMP }); m.beam([x, h * 0.92, z], [x, h + 0.6, z], 0.2, col, 0.06); }
+    eiffelTower(m, ...eif);
     const mars = rect(-14.6, 12.2, 9.4, 4.6, 0.8); m.prism(mars, 0, 0.12, "#a9cf92"); m.box(-14.6, 12.2, 9.2, 0.7, 0.12, 0.15, "#eadfc8", { rot: 0.8 });
     // トロカデロ（対岸の広場）
     for (let i = 0; i < 9; i++) { const a = 2.5 + i * 0.22; m.box(-31 + 5.4 * Math.cos(a), -2 + 5.4 * Math.sin(a), 1.1, 1.3, 0, 1.7, "#efe5d2", { rot: a, kind: HOUSE }); }
-    // 凱旋門
-    { const [x, z] = arc, rot = 0.485, c = Math.cos(rot), s = Math.sin(rot), at = (a, b) => [x + a * c - b * s, z + a * s + b * c]; for (const k of [-1, 1]) m.box(...at(0, k * 1.15), 1.7, 1, 0, 2.7, "#eee3cd", { rot }); m.box(x, z, 1.7, 3.3, 2.7, 4, "#f2e8d4", { rot }); m.box(x, z, 1.95, 3.55, 3.45, 3.62, "#ddd0b6", { rot }); }
+    arcDeTriomphe(m, ...arc);
     // コンコルド広場・チュイルリー・ルーブル
     m.prism(ring(...conc, 3, 20), 0, 0.1, "#ddd6ca"); m.box(...conc, 0.45, 0.45, 0.1, 3.4, "#e7cf9d", { s: 0.6, rot: 0.3 }); m.prism(rect(conc[0], conc[1], 0.27, 0.27, 0.3), 3.4, 3.7, "#e6b94a", { s: 0 });
     const tuil = [(conc[0] + louvre[0]) / 2 + 0.4, (conc[1] + louvre[1]) / 2 + 0.1], tr = Math.atan2(louvre[1] - conc[1], louvre[0] - conc[0]); m.box(...tuil, 5.4, 3.4, 0, 0.13, "#a9cf92", { rot: tr });
@@ -452,6 +454,151 @@
     return city;
   }
 
+  /* ---------- 実際の建物（OpenStreetMap の形と高さ） ---------- */
+  // 建物は数が多いので、1点24バイトの詰めた形で持つ（ふつうの Mesh は48バイト）
+  const PQ = 500, UQ = 64;
+  class Packed {
+    constructor() { this.n = 0; this.grow(1 << 17); }
+    grow(cap) { const b = new ArrayBuffer(cap * 24); if (this.i8) new Uint8Array(b).set(new Uint8Array(this.i8.buffer)); this.cap = cap; this.i16 = new Int16Array(b); this.i8 = new Int8Array(b); this.u8 = new Uint8Array(b); }
+    pt(x, y, z, n, col, u = 0, v = 0, kind = PLAIN) {
+      if (this.n === this.cap) this.grow(this.cap * 2);
+      const s = this.n * 12, b = this.n * 24; this.n++;
+      this.i16[s] = Math.round(x * PQ); this.i16[s + 1] = Math.round(y * PQ); this.i16[s + 2] = Math.round(z * PQ);
+      this.i8[b + 8] = Math.round(n[0] * 127); this.i8[b + 9] = Math.round(n[1] * 127); this.i8[b + 10] = Math.round(n[2] * 127);
+      this.u8[b + 12] = Math.min(255, col[0] * 255); this.u8[b + 13] = Math.min(255, col[1] * 255); this.u8[b + 14] = Math.min(255, col[2] * 255);
+      this.i16[s + 8] = Math.round(u * UQ); this.i16[s + 9] = Math.round(v * UQ); this.i16[s + 10] = kind;
+    }
+    data() { return new Uint8Array(this.i8.buffer, 0, this.n * 24); }
+    wall(a, b, y0, y1, col, u, scale, kind) {
+      const dx = b[0] - a[0], dz = b[1] - a[1], w = Math.hypot(dx, dz); if (w < 1e-4) return u;
+      const n = [dz / w, 0, -dx / w], u1 = u + w * scale[0], h = (y1 - y0) * scale[1];
+      this.pt(a[0], y0, a[1], n, col, u, 0, kind); this.pt(b[0], y0, b[1], n, col, u1, 0, kind); this.pt(b[0], y1, b[1], n, col, u1, h, kind);
+      this.pt(a[0], y0, a[1], n, col, u, 0, kind); this.pt(b[0], y1, b[1], n, col, u1, h, kind); this.pt(a[0], y1, a[1], n, col, u, h, kind);
+      return u1;
+    }
+    face(tris, y, col, kind = PLAIN) { for (const p of tris) this.pt(p[0], y, p[1], [0, 1, 0], col, 0, 0, kind); }
+    // 面を上の点・上の輪へすぼめる（とがり屋根・ドーム）
+    taper(ring0, y0, ring1, y1, col) {
+      for (let i = 0; i < ring0.length; i++) {
+        const j = (i + 1) % ring0.length, a = [ring0[i][0], y0, ring0[i][1]], b = [ring0[j][0], y0, ring0[j][1]], c = [ring1[j][0], y1, ring1[j][1]], d = [ring1[i][0], y1, ring1[i][1]];
+        let n = norm(cross(sub(b, a), sub(d, a))); if (n[1] < 0) n = n.map((v) => -v);
+        for (const p of [a, b, c, a, c, d]) this.pt(p[0], p[1], p[2], n, col);
+      }
+    }
+  }
+  const area2 = (r) => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1]; return a; };
+  const turnOf = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  // 多角形（穴あり）を三角形に分ける。返すのは3点ずつ並べた点の列
+  function triangulate(outer, holes = []) {
+    let p = outer.slice();
+    if (holes.length) {
+      const maxX = (h) => h.reduce((m, q, i) => (q[0] > h[m][0] ? i : m), 0);
+      const list = holes.map((h) => ({ h, i: maxX(h) })).sort((a, b) => b.h[b.i][0] - a.h[a.i][0]);
+      for (const { h, i } of list) {   // 穴を、見える外側の点とつないで1本の輪にする
+        const m = h[i], order = p.map((q, k) => [Math.hypot(q[0] - m[0], q[1] - m[1]), k]).sort((a, b) => a[0] - b[0]);
+        const hits = (q) => { for (const r of [p, h]) for (let a = 0, b = r.length - 1; a < r.length; b = a++) { const A = r[a], B = r[b]; if (A === q || B === q || A === m || B === m || (A[0] === q[0] && A[1] === q[1]) || (B[0] === q[0] && B[1] === q[1])) continue; if (turnOf(m, q, A) * turnOf(m, q, B) < 0 && turnOf(A, B, m) * turnOf(A, B, q) < 0) return true; } return false; };
+        const k = (order.find(([, j]) => !hits(p[j])) || order[0])[1];
+        p = [...p.slice(0, k + 1), ...h.slice(i), ...h.slice(0, i + 1), ...p.slice(k)];
+      }
+    }
+    const out = [], n = p.length, prev = p.map((_, i) => (i + n - 1) % n), next = p.map((_, i) => (i + 1) % n);
+    let left = n, i = 0, miss = 0;
+    while (left > 3) {
+      const a = prev[i], c = next[i], A = p[a], B = p[i], C = p[c], t = turnOf(A, B, C); let ear = t > 0;
+      if (ear) for (let k = next[c]; k !== a; k = next[k]) { const q = p[k]; if ((q[0] === A[0] && q[1] === A[1]) || (q[0] === B[0] && q[1] === B[1]) || (q[0] === C[0] && q[1] === C[1])) continue; if (turnOf(A, B, q) >= 0 && turnOf(B, C, q) >= 0 && turnOf(C, A, q) >= 0) { ear = false; break; } }
+      if (ear || Math.abs(t) < 1e-9 || miss > left) { if (t > 0) out.push(A, B, C); next[a] = c; prev[c] = a; left--; i = c; miss = 0; if (miss > left) break; } else { i = c; miss++; }
+    }
+    if (turnOf(p[prev[i]], p[i], p[next[i]]) > 0) out.push(p[prev[i]], p[i], p[next[i]]);
+    return out;
+  }
+  // 専用に作った形を、大きさと場所を変えて置く
+  const stamp = (m, make, x, z, sx, sy = sx) => { const t = new Mesh(makeRng(5)); make(t); for (let i = 0; i < t.v.length; i += 12) m.v.push(t.v[i] * sx + x, t.v[i + 1] * sy, t.v[i + 2] * sx + z, ...t.v.slice(i + 3, i + 9), t.v[i + 9], t.v[i + 10], t.v[i + 11]); };
+
+  const REAL = {
+    tokyo: { ground: "#dcdedc", edge: "#a9c08a", under: "#b59a7c", yaw: 0.6, big: ["#b8cbdc", "#c8d6df", "#a9bfd2", "#d6d3cc", "#bfcdc9", "#cbd3dc"], small: ["#efe6da", "#e6e2dc", "#f3ece1", "#dfe3e6", "#ead8ca", "#e9e7e2"], roof: ["#d3d6d6", "#c9cdce", "#dcdcd8", "#c4cbc8"], tall: 24,
+      extra: (m, at) => stamp(m, (t) => tokyoTower(t, 0, 0, 19, 3.1, "#ee6a45", "#fbf7f0"), ...at(35.65858, 139.74544), 0.62, 0.81),
+      labels: [[35.65858, 139.74544, 333, "東京タワー", "Tokyo Tower", "1958年に完成した高さ333メートルの電波塔。", "A 333 m broadcasting tower completed in 1958."],
+        [35.66085, 139.74066, 325, "麻布台ヒルズ 森JPタワー", "Azabudai Hills Mori JP Tower", "2023年に開業した高さ約325メートルのビル。", "A tower of about 325 m, opened in 2023."],
+        [35.66687, 139.74915, 256, "虎ノ門ヒルズ", "Toranomon Hills", "森タワーなど、高層ビルが集まる一角。", "A cluster of high-rises around Mori Tower."],
+        [35.6574, 139.7483, 24, "増上寺", "Zojo-ji", "徳川将軍家の墓所があるお寺。", "A temple holding the graves of Tokugawa shoguns."]] },
+    paris: { ground: "#e6e0d5", edge: "#b3c795", under: "#c2a888", yaw: 0.45, big: ["#f1e6d0", "#eee0c6", "#f4ebd9", "#e9dcc3"], small: ["#f1e6d0", "#eee0c6", "#f4ebd9", "#e9dcc3", "#f0e2cf"], roof: ["#8b99a8", "#94a1ae", "#8291a1", "#9aa5b0"], tall: 40, mansard: true,
+      extra: (m, at) => { stamp(m, (t) => eiffelTower(t, 0, 0), ...at(48.85826, 2.2945), 0.72, 0.645); stamp(m, (t) => arcDeTriomphe(t, 0, 0), ...at(48.87379, 2.29504), 0.577); },
+      labels: [[48.85826, 2.2945, 330, "エッフェル塔", "Eiffel Tower", "1889年の万国博覧会のために建てられた。高さ330メートル。", "Built for the 1889 World's Fair. 330 m tall."],
+        [48.87379, 2.29504, 50, "凱旋門", "Arc de Triomphe", "1836年に完成。12本の大通りがここから広がる。", "Completed in 1836; twelve avenues radiate from it."],
+        [48.8622, 2.2884, 34, "シャイヨー宮（トロカデロ）", "Palais de Chaillot (Trocadéro)", "1937年の万国博覧会のときに建てられた。エッフェル塔の正面にある。", "Built for the 1937 exposition, facing the Eiffel Tower."],
+        [48.8662, 2.3115, 40, "グラン・パレ", "Grand Palais", "1900年の万国博覧会のために建てられた、ガラス屋根の展示館。", "A glass-roofed exhibition hall built for the 1900 exposition."]] },
+    nairobi: { ground: "#d9d0b8", edge: "#c08a63", under: "#a96f4e", yaw: 0.3, big: ["#e6dcc8", "#c8d6dc", "#d9cfc0", "#b8cfd4", "#e3c9b2", "#ece7db"], small: ["#f3e9d8", "#efe0cc", "#f6f0e4", "#e8dcc6"], roof: ["#c9c5ba", "#d3cdbf", "#c2c2bd"], tin: ["#d98b6c", "#c97d63", "#e0a07c", "#8fb0a8", "#b9c3c4"], tall: 16,
+      labels: [[-1.28872, 36.82305, 106, "ケニヤッタ国際会議場（KICC）", "KICC", "1973年に完成した、丸い塔が目印の会議場。", "The conference centre completed in 1973, known for its round tower."],
+        [-1.29052, 36.8239, 142, "タイムズタワー", "Times Tower", "2000年ごろに完成した、高さ約140メートルのビル。", "A tower of about 140 m, completed around 2000."],
+        [-1.28638, 36.81923, 122, "テレポスタタワー", "Teleposta Towers", "高さ約120メートルのビル。", "A tower of about 120 m."],
+        [-1.2902, 36.8168, 8, "ウフル公園", "Uhuru Park", "「ウフル」はスワヒリ語で自由という意味。街の中心にある公園。", "The park in the city centre; \"uhuru\" is Swahili for freedom."],
+        [-1.29173, 36.82844, 14, "ナイロビ中央駅", "Nairobi Central Railway Station", "街の南東にある、古くからの鉄道の駅。", "The city's historic railway station."]] },
+  };
+  const files = new Map();
+  function fetchCity(k) {
+    if (!files.has(k)) files.set(k, (async () => {
+      const r = await fetch(`data/city3d/${k}.dat?v=20261230`); if (!r.ok) throw new Error(`city3d ${r.status}`);
+      const buf = await r.arrayBuffer(), z = new Uint8Array(buf);
+      // 配信する側が先に展開していることもあるので、gzip の印があるときだけ展開する
+      return z[0] === 0x1f && z[1] === 0x8b ? new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()) : z;
+    })().catch((e) => { files.delete(k); throw e; }));
+    return files.get(k);
+  }
+  function realCity(k, d) {
+    const style = REAL[k], city = startCity(3, style), { m, rng } = city, hl = new DataView(d.buffer, d.byteOffset).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(d.subarray(4, 4 + hl)));
+    const S = R / head.r, M = 1 / S;   // 1 = 約22m
+    let i = 4 + hl, lx = 0, lz = 0;
+    const u = () => { let v = 0, k2 = 1, b; do { b = d[i++]; v += (b & 127) * k2; k2 *= 128; } while (b & 128); return v; }, sg = () => { const v = u(); return v & 1 ? -(v + 1) / 2 : v / 2; };
+    const path = (n, q) => { const o = []; const f = S / q; for (let j = 0; j < n; j++) { lx += sg(); lz += sg(); o.push([lx * f, lz * f]); } return o; };
+    const P = city.packed = new Packed(), at = (la, lo) => [(lo - head.lon) * 111320 * Math.cos(head.lat * Math.PI / 180) * S, -(la - head.lat) * 110950 * S];
+    const orient = (r, pos) => ((area2(r) > 0) === pos ? r : r.reverse());
+    for (let b = u(); b > 0; b--) {
+      const f = u(), top = u() / 2 * S, lo = f & 2 ? u() / 2 * S : 0, rf = (f >> 3) & 3, rh = rf ? u() / 2 * S : 0, holes = f & 4 ? u() : 0;
+      const rs = []; for (let j = 0; j <= holes; j++) rs.push(orient(path(u(), 4), j === 0));
+      const h = (top - lo) * M, size = Math.abs(area2(rs[0])) / 2 * M * M, big = top * M > style.tall, low = style.tin && size < 420 && h < 9;
+      const col = rgb(pick(rng, big ? style.big : style.small)), roof = rgb(pick(rng, low ? style.tin : style.roof)), kind = f & 32 ? PLAIN : big ? WINDOW : HOUSE;
+      const sc = big ? [M / (3.3 * 1.9), M / (3.6 * 1.75)] : [M / (3.4 * 1.55), M / (3.3 * 1.5)], eave = top - rh, attic = style.mansard && !(f & 32) && !rf && h > 12 && !lo ? 3.4 * S : 0;
+      let w = Math.floor(rng() * 180);
+      for (const r of rs) for (let a = 0; a < r.length; a++) { const p = r[a], q = r[(a + 1) % r.length]; if (attic) P.wall(p, q, eave - attic, eave, roof, 0, [0, 0], PLAIN); w = P.wall(p, q, lo, eave - attic, col, w, sc, kind); }
+      if (rf) {
+        const c = [rs[0].reduce((s, p) => s + p[0], 0) / rs[0].length, rs[0].reduce((s, p) => s + p[1], 0) / rs[0].length], to = (t) => rs[0].map((p) => [c[0] + (p[0] - c[0]) * t, c[1] + (p[1] - c[1]) * t]);
+        const steps = rf === 2 ? [[1, 0], [0.87, 0.5], [0.5, 0.87], [0, 1]] : [[1, 0], [0, 1]];
+        for (let j = 1; j < steps.length; j++) P.taper(to(steps[j - 1][0]), eave + rh * steps[j - 1][1], to(steps[j][0]), eave + rh * steps[j][1], roof);
+      } else P.face(triangulate(rs[0], rs.slice(1)), top, roof);
+    }
+    const layer = (y, color, kind) => { for (let n = u(); n > 0; n--) { const rs = []; for (let c = u(), j = 0; j < c; j++) rs.push(orient(path(u(), 2), j === 0)); P.face(triangulate(rs[0], rs.slice(1)), y, rgb(color), kind); } };
+    layer(0.045, "#93c6e2", WATER); layer(0.02, "#aed394", FLAT);   // ファイルの並び順（水・緑）。高さの差で重なりを決める
+    const ways = [];
+    for (let n = u(); n > 0; n--) {
+      const t = u(), wd = u() * S, g = path(u(), 2), cls = t & 3, high = !!(t & 4), up = high && cls === 0;
+      const y = up ? 0.5 : high ? 0.075 : 0.05 + (3 - cls) * 0.004, n2 = g.length;
+      const col = rgb(cls === 3 ? "#9a948c" : up ? "#c6c9cb" : cls < 2 ? "#c3c2bf" : "#cbc9c4");
+      const side = g.map((_, j) => { const a = g[Math.max(0, j - 1)], b = g[Math.min(n2 - 1, j + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l * wd / 2, (b[0] - a[0]) / l * wd / 2]; });
+      for (let j = 0; j + 1 < n2; j++) {
+        const p = g[j], q = g[j + 1], s = side[j], e = side[j + 1], A = [p[0] + s[0], p[1] + s[1]], B = [p[0] - s[0], p[1] - s[1]], C = [q[0] - e[0], q[1] - e[1]], D = [q[0] + e[0], q[1] + e[1]];
+        P.face([A, B, C, A, C, D], y, col, FLAT);
+        if (up) { P.wall(A, D, y - 0.12, y + 0.05, shade(col, 0.85), 0, [0, 0], FLAT); P.wall(C, B, y - 0.12, y + 0.05, shade(col, 0.85), 0, [0, 0], FLAT); }
+      }
+      let len = 0; for (let j = 1; j < n2; j++) len += Math.hypot(g[j][0] - g[j - 1][0], g[j][1] - g[j - 1][1]);
+      if (cls < 2 && len > 5) ways.push({ g, y: y + 0.005, len, wd });
+    }
+    const greens = ["#86b579", "#7fb274", "#8fbf82", "#79ab6d"].map(rgb), bark = rgb("#94745a");
+    for (const [x, z] of path(u(), 1)) {   // 木は点を減らした簡単な形
+      const h = (7 + rng() * 6) * S, r = h * 0.36, g = pick(rng, k === "nairobi" && rng() < 0.12 ? [rgb("#b79bd8")] : greens), a = rng() * TAU, mid = [], low2 = [], tip = [];
+      for (let j = 0; j < 5; j++) { const t = a + (j / 5) * TAU; mid.push([x + r * Math.cos(t), z + r * Math.sin(t)]); low2.push([x + r * 0.45 * Math.cos(t), z + r * 0.45 * Math.sin(t)]); tip.push([x, z]); }
+      P.taper(low2, h * 0.25, mid, h * 0.58, g); P.taper(mid, h * 0.58, tip, h, g);
+      P.wall([x - r * 0.12, z], [x + r * 0.12, z], 0, h * 0.35, bark, 0, [0, 0], PLAIN);
+    }
+    style.extra?.(m, at);
+    // 車は本物の道の上を走らせる
+    const tiny = (c) => { const q = new Mesh(makeRng(6)); stamp(q, (t) => { t.v = c.v.slice(); }, 0, 0, 0.26); return q; };
+    const cars = ["#f4a6a0", "#8fb8f0", "#ffffff", "#ffd66b"].map((c) => tiny(car(c)));
+    ways.sort((a, b) => b.len - a.len).slice(0, 26).forEach((w, j) => run(city, makeTrack(w.g, false, w.y), cars.slice(j % 4).concat(cars), Math.min(4, Math.ceil(w.len / 6)), 1.1 + (j % 3) * 0.2, { side: Math.min(0.12, w.wd * 0.2) }));
+    for (const [la, lo, h, ja, en, dja, den] of style.labels) { const [x, z] = at(la, lo); label(city, x, h * S + 0.4, z, ja, en, dja, den); }
+    city.info = head;
+    return city;
+  }
+
   const CITIES = {
     tokyo: { ja: "東京", en: "Tokyo", a2: "JP", make: tokyo, yaw: 0.5 },
     paris: { ja: "パリ", en: "Paris", a2: "FR", make: paris, yaw: 0.35 },
@@ -467,8 +614,8 @@
 
   const VS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 c; layout(location=3) in vec3 u;
-uniform mat4 VP, M, S; out vec3 vN, vC, vU, vP; out vec4 vS;
-void main(){ vec4 w = M * vec4(p,1.); vN = mat3(M)*n; vC = c; vU = u; vP = w.xyz; vS = S * vec4(w.xyz + vN*.12, 1.); gl_Position = VP * w; }`;
+uniform mat4 VP, M, S; uniform vec2 K; out vec3 vN, vC, vU, vP; out vec4 vS;
+void main(){ vec4 w = M * vec4(p*K.x,1.); vN = mat3(M)*n; vC = c; vU = vec3(u.xy*K.y, u.z); vP = w.xyz; vS = S * vec4(w.xyz + vN*.12, 1.); gl_Position = VP * w; }`;
   const FS = `#version 300 es
 precision highp float; precision highp sampler2DShadow;
 in vec3 vN, vC, vU, vP; in vec4 vS; uniform sampler2DShadow shadow; uniform vec3 sun; uniform float night, time; out vec4 o;
@@ -498,8 +645,8 @@ void main(){
   o = vec4(min(col*mix(day,nit,night) + glow, vec3(1.)), 1.);
 }`;
   const SVS = `#version 300 es
-layout(location=0) in vec3 p; layout(location=3) in vec3 u; uniform mat4 S;
-void main(){ gl_Position = S*vec4(p,1.); if (u.z>2.5&&u.z<4.5&&p.y<.3) gl_Position = vec4(2.,2.,2.,1.); }`;
+layout(location=0) in vec3 p; layout(location=3) in vec3 u; uniform mat4 S; uniform vec2 K;
+void main(){ gl_Position = S*vec4(p*K.x,1.); if (u.z>2.5&&u.z<4.5&&p.y*K.x<.3) gl_Position = vec4(2.,2.,2.,1.); }`;
   const SFS = `#version 300 es
 precision mediump float; void main(){}`;
 
@@ -510,7 +657,7 @@ precision mediump float; void main(){}`;
       this.canvas = canvas;
       const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
       this.main = prog(VS, FS); this.depth = prog(SVS, SFS);
-      this.loc = Object.fromEntries(["VP", "M", "S", "sun", "night", "time", "shadow"].map((k) => [k, gl.getUniformLocation(this.main, k)])); this.dS = gl.getUniformLocation(this.depth, "S");
+      this.loc = Object.fromEntries(["VP", "M", "S", "sun", "night", "time", "shadow", "K"].map((k) => [k, gl.getUniformLocation(this.main, k)])); this.dS = gl.getUniformLocation(this.depth, "S"); this.dK = gl.getUniformLocation(this.depth, "K");
       this.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 2048, 2048);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       this.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.tex, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -525,19 +672,27 @@ precision mediump float; void main(){}`;
       gl.bindVertexArray(null);
       const g = { vao, buf, n: data.length / 12, bytes: data.byteLength }; this.vaos.push(g); return g;
     }
+    uploadPacked(p) {
+      const gl = this.gl, data = p.data(), vao = gl.createVertexArray(), buf = gl.createBuffer();
+      gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      [[gl.SHORT, false, 0], [gl.BYTE, true, 8], [gl.UNSIGNED_BYTE, true, 12], [gl.SHORT, false, 16]].forEach(([t, nz, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, t, nz, 24, o); });
+      gl.bindVertexArray(null);
+      const g = { vao, buf, n: p.n, bytes: data.byteLength, k: [1 / PQ, 1 / UQ] }; this.vaos.push(g); return g;
+    }
     load(city) {
       const gl = this.gl;
       for (const g of this.vaos) { gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.buf); } this.vaos = [];
-      this.world = this.upload(city.m); city.m.v = null;
+      this.world = [this.upload(city.m)]; city.m.v = null; if (city.packed) { this.world.push(this.uploadPacked(city.packed)); city.packed = null; }
       const seen = new Map(); this.movers = city.movers.map((c) => { if (!seen.has(c.mesh)) seen.set(c.mesh, this.upload(c.mesh)); return { ...c, g: seen.get(c.mesh) }; });
       // 影は動かないので、街を読み込んだときに1回だけ描く
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.useProgram(this.depth); gl.uniformMatrix4fv(this.dS, false, this.S); gl.bindVertexArray(this.world.vao); gl.drawArrays(gl.TRIANGLES, 0, this.world.n); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.useProgram(this.depth); gl.uniformMatrix4fv(this.dS, false, this.S); for (const g of this.world) { gl.uniform2fv(this.dK, g.k || [1, 1]); gl.bindVertexArray(g.vao); gl.drawArrays(gl.TRIANGLES, 0, g.n); } gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
     draw(VP, time, night) {
       const gl = this.gl, L = this.loc;
       gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
       gl.useProgram(this.main); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(L.shadow, 0); gl.uniformMatrix4fv(L.VP, false, VP); gl.uniformMatrix4fv(L.S, false, this.S); gl.uniform3fv(L.sun, this.sun); gl.uniform1f(L.night, night); gl.uniform1f(L.time, time);
-      gl.uniformMatrix4fv(L.M, false, IDENT); gl.bindVertexArray(this.world.vao); gl.drawArrays(gl.TRIANGLES, 0, this.world.n);
+      gl.uniformMatrix4fv(L.M, false, IDENT); for (const g of this.world) { gl.uniform2fv(L.K, g.k || [1, 1]); gl.bindVertexArray(g.vao); gl.drawArrays(gl.TRIANGLES, 0, g.n); }
+      gl.uniform2f(L.K, 1, 1);
       for (const c of this.movers) {
         const p = c.track.at(c.start + c.speed * time), cs = Math.cos(p.rot), sn = Math.sin(p.rot), x = p.x - sn * c.side, z = p.z + cs * c.side;
         if (Math.hypot(x, z) > R - 1.4) continue;   // 台の外にははみ出さない
@@ -564,6 +719,8 @@ precision mediump float; void main(){}`;
 .c3d .c3d-label[aria-pressed=true]{background:#ffd23f;color:#1b1530}
 .c3d-info{position:relative;z-index:2;margin:auto auto 0;max-width:min(440px,calc(100% - 28px));padding:10px 16px;border-radius:16px;border:2px solid #1b1530;background:#fff;color:#1b1530;font-size:15px;line-height:1.6}
 .c3d-info strong{display:block;font-size:17px}.c3d-info:not([hidden])~.c3d-bottom{margin-top:10px}
+.c3d-kinds{display:flex;gap:8px;flex-basis:100%}
+.c3d-wait{position:absolute;z-index:3;left:50%;top:45%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - 40px);padding:12px 18px;border-radius:14px;border:2px solid #1b1530;background:#fff;color:#1b1530;font-size:15px}.c3d-hint a{pointer-events:auto;color:#08706b}
 .c3d-hint{max-width:100%;padding:3px 12px;border-radius:12px;background:rgba(255,255,255,.86);color:#1b1530;text-align:center;font-size:13px}.c3d-msg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-size:17px;line-height:1.7}
 @media(max-width:600px){.c3d-top button{padding:6px 13px}.c3d-bottom button{padding:6px 12px;font-size:14px}}`;
 
@@ -574,18 +731,19 @@ precision mediump float; void main(){}`;
     if (!D.getElementById("c3d-css")) D.head.append(h("style", { id: "c3d-css" }, CSS));
     const back = D.activeElement, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const canvas = h("canvas", { tabindex: "0", role: "img" }), labelBox = h("div", { class: "c3d-labels" }), info = h("div", { class: "c3d-info", role: "status" }); info.hidden = true;
-    const s = { yaw: 0, pitch: 0.62, zoom: 1, target: [0, 2, 0], goal: null, spin: !calm, night: false, nightMix: 0, names: true, time: 0, picked: null, labels: [], dead: false, dirty: true };
+    const s = { yaw: 0, pitch: 0.62, zoom: 1, target: [0, 2, 0], goal: null, spin: !calm, night: false, nightMix: 0, names: true, time: 0, picked: null, labels: [], dead: false, dirty: true, city: id, real: false, turn: 0 };
     const btn = (text, on, press) => { const b = h("button", { type: "button", onclick: on }, text); if (press != null) b.setAttribute("aria-pressed", press); return b; };
     const tabs = Object.entries(CITIES).map(([k, c]) => { const b = btn(L(c.ja, c.en), () => load(k), "false"); b.dataset.k = k; return b; });
+    const kinds = [btn(L("ミニチュア", "Miniature"), () => load(s.city, false), "true"), btn(L("実際の建物", "Real buildings"), () => load(s.city, true), "false")], hint = h("div", { class: "c3d-hint" }), wait = h("div", { class: "c3d-wait", role: "status" }); wait.hidden = true;
     const bNight = btn(L("🌙 夜にする", "🌙 Night"), () => { s.night = !s.night; root.classList.toggle("night", s.night); bNight.textContent = s.night ? L("☀️ 昼にする", "☀️ Day") : L("🌙 夜にする", "🌙 Night"); s.dirty = true; });
     const bSpin = btn(L("⟳ 自動で回す", "⟳ Auto-rotate"), () => { s.spin = !s.spin; bSpin.setAttribute("aria-pressed", s.spin); }, s.spin);
     const bNames = btn(L("🏷 名前", "🏷 Names"), () => { s.names = !s.names; bNames.setAttribute("aria-pressed", s.names); labelBox.hidden = !s.names; s.dirty = true; }, true);
     const bAll = btn(L("⟲ 全体を見る", "⟲ Whole city"), () => reset());
     const bottom = h("div", { class: "c3d-bottom" });
     const root = h("div", { class: "c3d", role: "dialog", "aria-modal": "true", "aria-label": L("3Dの街（試作）", "3D cities (trial)") }, canvas, labelBox,
-      h("div", { class: "c3d-top" }, ...tabs, h("button", { type: "button", class: "c3d-close", "aria-label": L("閉じる", "Close"), onclick: () => close() }, "×")), info,
+      h("div", { class: "c3d-top" }, ...tabs, h("button", { type: "button", class: "c3d-close", "aria-label": L("閉じる", "Close"), onclick: () => close() }, "×"), h("div", { class: "c3d-kinds", role: "group", "aria-label": L("街の作り方", "City style") }, ...kinds)), wait, info,
       bottom);
-    bottom.append(bNight, bSpin, bNames, bAll, h("div", { class: "c3d-hint" }, L("ドラッグで回す・二本指かホイールで拡大。位置と大きさは正確ではありません（試作）", "Drag to turn, pinch or scroll to zoom. Not to scale (trial).")));
+    bottom.append(bNight, bSpin, bNames, bAll, hint);
     D.body.append(root);
     const overflow = D.body.style.overflow; D.body.style.overflow = "hidden";
     let view = null;
@@ -597,19 +755,35 @@ precision mediump float; void main(){}`;
       for (const q of s.labels) q.el.setAttribute("aria-pressed", q === l);
       if (!l) return;
       info.replaceChildren(h("strong", {}, L(l.ja, l.en)), L(l.dja, l.den));
-      s.goal = { target: [l.p[0], l.p[1] * 0.42, l.p[2]], zoom: 2.7 };
+      s.goal = { target: [l.p[0], l.p[1] * 0.42, l.p[2]], zoom: s.real ? 3.6 : 2.7 };
     }
-    function load(k) {
+    async function load(k, real = s.real) {
       if (!view) return;
-      const t0 = performance.now(), c = CITIES[k], city = c.make();
-      view.load(city); s.time = 0; s.yaw = c.yaw; const tall = root.clientHeight > root.clientWidth; s.pitch = tall ? 0.85 : 0.62; s.zoom = tall ? 1.15 : 1;   // 縦長の画面では少し近くから見下ろす
-      s.target = [0, 2, 0]; s.goal = null; s.picked = null; info.hidden = true; s.dirty = true;
+      const c = CITIES[k], turnNo = ++s.turn;
+      s.city = k; s.real = real; for (const b of tabs) b.setAttribute("aria-pressed", b.dataset.k === k); kinds.forEach((b, i) => b.setAttribute("aria-pressed", !!i === real));
+      let city, t0 = performance.now();
+      if (real) {
+        wait.hidden = false; wait.textContent = L("建物のデータを読み込んでいます…", "Loading building data…");
+        try { const d = await fetchCity(k); if (s.dead || turnNo !== s.turn) return; t0 = performance.now(); city = realCity(k, d); } catch (e) {
+          console.error(e); if (s.dead || turnNo !== s.turn) return;
+          s.real = !!view.city?.info; s.city = view.city?.id || k; for (const b of tabs) b.setAttribute("aria-pressed", b.dataset.k === s.city); kinds.forEach((b, i) => b.setAttribute("aria-pressed", !!i === s.real));
+          wait.textContent = typeof DecompressionStream === "undefined" ? L("この端末では「実際の建物」を表示できません。iPhone は iOS 16.4 以降が必要です。ミニチュアは見られます。", "Real buildings can't be shown on this device (iPhone needs iOS 16.4 or later). The miniature still works.") : L("建物のデータを読み込めませんでした。もう一度「実際の建物」を押してください。", "Couldn't load the building data. Tap \"Real buildings\" to try again."); return;
+        }
+      } else city = c.make();
+      wait.hidden = true;
+      view.load(city); view.city = { id: k, info: city.info };
+      const tall = root.clientHeight > root.clientWidth;   // 縦長の画面では少し近くから見下ろす
+      s.time = 0; s.yaw = real ? REAL[k].yaw : c.yaw; s.pitch = tall ? 0.85 : 0.62; s.zoom = tall ? 1.15 : 1; s.target = [0, 2, 0]; s.goal = null; s.picked = null; info.hidden = true; s.dirty = true;
       s.labels = city.labels.map((l) => { const q = { ...l }; q.el = btn(L(l.ja, l.en), () => pickLabel(s.picked === q ? null : q), "false"); q.el.className = "c3d-label"; q.w = 0; return q; });
       labelBox.replaceChildren(...s.labels.map((l) => l.el));
       for (const l of s.labels) l.w = l.el.offsetWidth;
-      canvas.setAttribute("aria-label", L(`${c.ja}のミニチュア。矢印キーで回す`, `Miniature of ${c.en}. Use the arrow keys to turn it`));
-      for (const b of tabs) b.setAttribute("aria-pressed", b.dataset.k === k);
-      api.stats = { city: k, buildMs: Math.round(performance.now() - t0), triangles: view.vaos.reduce((a, g) => a + g.n / 3, 0), gpuMB: +(view.vaos.reduce((a, g) => a + g.bytes, 0) / 1048576).toFixed(2) };
+      canvas.setAttribute("aria-label", L(`${c.ja}の3Dの街。矢印キーで回す`, `3D model of ${c.en}. Use the arrow keys to turn it`));
+      if (real) {
+        const { n, known, r } = city.info, no = (v) => v.toLocaleString("en-US");
+        hint.replaceChildren(L(`中心部の半径${(r / 1000).toFixed(1)}km・建物${no(n)}棟。高さの登録があるのは${no(known)}棟で、ほかは推定。形のデータ `, `${(r / 1000).toFixed(1)} km around the centre, ${no(n)} buildings. ${no(known)} have recorded heights; the rest are estimates. Data `),
+          h("a", { href: "https://www.openstreetmap.org/copyright", target: "_blank", rel: "noopener noreferrer" }, "© OpenStreetMap contributors"));
+      } else hint.textContent = L("ドラッグで回す・二本指かホイールで拡大。位置と大きさは正確ではありません（試作）", "Drag to turn, pinch or scroll to zoom. Not to scale (trial).");
+      api.stats = { city: k, real, buildMs: Math.round(performance.now() - t0), triangles: view.vaos.reduce((a, g) => a + g.n / 3, 0), gpuMB: +(view.vaos.reduce((a, g) => a + g.bytes, 0) / 1048576).toFixed(2) };
     }
     function frame(now) {
       if (s.dead) return;
@@ -634,11 +808,11 @@ precision mediump float; void main(){}`;
       const floor = (info.hidden ? bottom : info).offsetTop - 4, used = [], q = s.labels.map((l) => { const [x, y, z] = l.p, W = VP[3] * x + VP[7] * y + VP[11] * z + VP[15]; return { l, W, sx: ((VP[0] * x + VP[4] * y + VP[8] * z + VP[12]) / W * 0.5 + 0.5) * w, sy: (0.5 - (VP[1] * x + VP[5] * y + VP[9] * z + VP[13]) / W * 0.5) * H }; });
       q.sort((a, b) => (b.l === s.picked) - (a.l === s.picked) || a.W - b.W);
       for (const { l, W, sx, sy } of q) {
-        const lw = l.w / 2 + 3, box = [sx - lw, sy - 38, sx + lw, sy - 2], ok = W > 0 && box[0] > 0 && box[2] < w && box[1] > 58 && box[3] < floor && !used.some((u) => box[0] < u[2] && box[2] > u[0] && box[1] < u[3] && box[3] > u[1]);
+        const lw = l.w / 2 + 3, box = [sx - lw, sy - 38, sx + lw, sy - 2], ok = W > 0 && box[0] > 0 && box[2] < w && box[1] > 110 && box[3] < floor && !used.some((u) => box[0] < u[2] && box[2] > u[0] && box[1] < u[3] && box[3] > u[1]);
         l.el.style.visibility = ok ? "" : "hidden"; if (ok) { used.push(box); l.el.style.transform = `translate(${Math.round(sx - l.w / 2)}px,${Math.round(sy - 36)}px)`; }
       }
     }
-    const zoomBy = (k) => { s.zoom = Math.max(0.75, Math.min(6, s.zoom * k)); s.goal = null; s.dirty = true; };
+    const zoomBy = (k) => { s.zoom = Math.max(0.75, Math.min(s.real ? 14 : 6, s.zoom * k)); s.goal = null; s.dirty = true; };
     const turn = (dx, dy) => { s.yaw -= dx; s.pitch = Math.max(0.16, Math.min(1.45, s.pitch + dy)); s.dirty = true; };
     const pointers = new Map(); let gap = 0;
     canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; });
