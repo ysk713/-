@@ -45,8 +45,9 @@ DUET_CAPTION = ("Japanese hip hop duet, male rapper and female singer trading pa
                 "the female sings soft emotional ballad melodies, piano and strings, punchy drums, clear Japanese vocals")
 
 
-SONGS_PER = {s: 10 for s in SUBJECTS}   # 1分野3曲のときも、全分野10曲にする（2026-12-08 利用者の希望）
-SONGS_PER.update({"必修": 20, "公衆衛生": 20})   # 必修と公衆衛生は20曲（2026-12-08 利用者の希望）
+SONGS_PER = {s: 20 for s in SUBJECTS}   # 1分野3曲のときも、全分野20曲にする（2026-12-30 利用者の希望。それまでは10曲）
+SONGS_PER.update({"必修": 25, "公衆衛生": 25})   # 必修と公衆衛生は25曲（2026-12-30 利用者の希望。それまでは20曲）
+NEW = os.path.join(HERE, "new_songs.json")   # 増やした曲の過去問の割り当て（new_songs.py で作る）
 
 
 def plan(sub, takes):
@@ -76,6 +77,9 @@ def pick_lines(sub, n_groups, take=1, avoid=None):
     """分野の2行の組から n_groups 組を選ぶ（分野名で決まる順。毎回同じ組になる）。1行を前半・後半の2行に分けて歌う。
     take 曲目は、その順の次の n_groups 組（曲ごとに別の過去問になる）"""
     gen = json.load(open(os.path.join(APP, "data", "rapgen.json"), encoding="utf-8"))
+    want = (json.load(open(NEW, encoding="utf-8")) if os.path.exists(NEW) else {}).get(f"{sub}#{take}")
+    if avoid is None and want is None and take > (20 if sub in ("必修", "公衆衛生") else 10):
+        return []   # 増やす曲で、まだ過去問を割り当てていないもの（歌詞が足りない）は作らない
     groups = [g for g in gen.get(sub, []) if len(g) == 2]
     rng = random.Random("ace-" + sub)
     rng.shuffle(groups)
@@ -88,6 +92,9 @@ def pick_lines(sub, n_groups, take=1, avoid=None):
         pick = [groups[(n_groups * (take - 1) + i) % len(groups)] for i in range(min(n_groups, len(groups)))]
     else:
         pick = groups[n_groups * (take - 1):n_groups * take]
+    if avoid is None and want is not None:   # 割り当てた過去問の順に使う（4行の症例の組も使う）
+        by = {str(g[0][4]): g for g in gen.get(sub, [])}
+        pick = [by[q] for q in want]
     for g in pick:
         qid = g[0][4]
         for x in g:
