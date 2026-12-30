@@ -11,6 +11,7 @@
       確認用の歌詞 songs-raw/<id>.txt（リポジトリには入れない）
 """
 import json, os, re, sys, random, hashlib, time
+import new_styles   # 増やす160曲のジャンル・声・歌い方（2026-12-30）
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(os.path.dirname(HERE))
@@ -192,6 +193,13 @@ def lyrics_for(lines, rap=True):
                 out.append(tag)
             out.append(sing_text(l["yomi"], l["text"]))
         return "\n".join(out)
+    if isinstance(rap, tuple):   # 増やす曲（new_styles.py）：問題の側と、答え・解説の側で区切りを変える
+        out, prev = [], None
+        for l, s in zip(lines, new_styles.sections(lines, rap)):
+            if s != prev:
+                out.append(rap[s]); prev = s
+            out.append(sing_text(l["yomi"], l["text"]))
+        return "\n".join(out)
     out = ["[Verse - rap]" if rap else "[Verse]"]
     out += [sing_text(l["yomi"], l["text"]) for l in lines]
     return "\n".join(out)
@@ -343,7 +351,10 @@ def main():
         sub = key.split("#")[0]
         if key in duet:
             genre, voice = "duet", "mf"
-        if genre == "duet":
+        bpm, ks, st = BPM, "A major", new_styles.style(key)
+        if st:
+            genre, voice, rap, cap, bpm, ks = st["genre"], st["voice"], st["tags"], st["caption"], st["bpm"], st["keyscale"]
+        elif genre == "duet":
             rap, cap = "duet", DUET_CAPTION
         else:
             rap, cap = (True, CAPTION[voice]) if genre == "hiphop" else (SONG_GENRES[genre][0], SONG_GENRES[genre][1].format(v="female" if voice == "f" else "male"))
@@ -375,7 +386,7 @@ def main():
         best = None
         for tr in range(int(os.environ.get("TRIES", "4"))):
             params = GenerationParams(task_type="text2music", caption=cap, lyrics=ly, vocal_language="ja",
-                                      bpm=BPM, keyscale="A major", duration=dur, thinking=True, use_cot_caption=False,
+                                      bpm=bpm, keyscale=ks, duration=dur, thinking=True, use_cot_caption=False,
                                       use_cot_language=False, shift=3.0)
             cfg = GenerationConfig(batch_size=1, audio_format="mp3")
             try:
@@ -429,10 +440,10 @@ def main():
         _, a, lrc, marks, nbad = best
         fid = "k" + hashlib.sha1(key.encode()).hexdigest()[:10]
         os.replace(a["path"], os.path.join(OUT, fid + ".mp3"))
-        meta[key] = {"sub": sub, "take": take, "genre": genre, "file": fid + ".mp3", "bpm": BPM, "dur": dur, "voice": voice, "lines": lines, "marks": marks, "lrc": lrc}
+        meta[key] = {"sub": sub, "take": take, "genre": genre, "file": fid + ".mp3", "bpm": bpm, "dur": dur, "voice": voice, "lines": lines, "marks": marks, "lrc": lrc}
         json.dump(meta, open(mp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         with open(os.path.join(OUT, fid + ".txt"), "w", encoding="utf-8") as f:
-            f.write(f"{key}（{genre}・{'女性' if voice == 'f' else '男性'}、{fid}.mp3）\n\n")
+            f.write(f"{key}（{genre}・{dict(f='女性', m='男性').get(voice, '男女')}、{fid}.mp3）\n\n")
             for i, l in enumerate(lines):
                 m = marks[i] if i < len(marks) and marks[i] is not None else None
                 f.write(f"{'%6.1f' % m if m is not None else '     -'}  {l['text']}　（{l['yomi']}）  [{l['qid']}]\n")
