@@ -628,6 +628,27 @@ function hideMapCards() {
   const tip = $("#tooltip");
   if (tip) tip.hidden = true;
 }
+// 3Dの街（試作）: ある都市だけボタンを出し、押したときに初めて city3d.js を読み込む
+const CITY3D = [{ id: "tokyo", a2: "JP", ja: "東京", en: "Tokyo" }, { id: "paris", a2: "FR", ja: "パリ", en: "Paris" }, { id: "nairobi", a2: "KE", ja: "ナイロビ", en: "Nairobi" }];
+let city3dLoad = null;
+function city3dButton(match) {
+  const c = ARTIFACT ? null : CITY3D.find(match);
+  if (!c) return null;
+  const b = el("button", { type: "button", class: "callout-tour quiet", onclick: async () => {
+    b.disabled = true;
+    try {
+      city3dLoad ||= new Promise((ok, ng) => document.head.append(el("script", { src: "city3d.js?v=20261230a", onload: ok, onerror: ng })));
+      await city3dLoad;
+      window.City3D.open(c.id, { lang: state.lang });
+    } catch (e) {
+      console.error(e); city3dLoad = null;
+      b.textContent = L("読み込めませんでした。もう一度押してください", "Couldn't load. Tap to try again");
+    }
+    b.disabled = false;
+  } }, L(`🏙 ${c.ja}を3Dで見る（試作）`, `🏙 ${c.en} in 3D (trial)`));
+  return b;
+}
+
 function fillCallout() {
   calloutDismissed = false;
   const box = $("#callout");
@@ -642,6 +663,7 @@ function fillCallout() {
     NO_DOMESTIC_TOUR.has(c.a2) ? null : el("button", { type: "button", class: "callout-tour", onclick: () => startTour(c.a2) },
       L("🧭 国内ツアーを始める", "🧭 Start a tour of this country")),
     el("button", { type: "button", class: "callout-tour quiet", onclick: () => goToCountryAirport(c.a2) }, L("✈ ここへ行く", "✈ Go here")),
+    city3dButton((x) => x.a2 === c.a2),
     anthemButton(c.a2, { compact: true }),
     // アプリ版: このカードから通知の登録（国・都市）ができる
     alertButton(c.a2, { compact: true }),
@@ -1583,6 +1605,7 @@ function openMissionCard(m) {
       link(MEDI_INDEX, L("世界の医療事情・国の一覧 ↗", "MOFA medical info index ↗"))),
     c ? el("button", { type: "button", class: "callout-tour", onclick: () => { closeMissionCard(); location.hash = m.a2; } }, L(`📰 ${cname(c)}のニュースを見る`, `📰 ${cname(c)} news`)) : null,
     el("button", { type: "button", class: "callout-tour quiet", onclick: () => { closeMissionCard(); goToNearestAirport(m.center); } }, L("✈ ここへ行く", "✈ Go here")),
+    city3dButton((x) => x.en === m.city_en),
     el("p", { class: "muted small mc-note" }, L("「世界の医療事情」は外務省のサイト内をその国名で検索した結果を開きます。", "The MOFA link searches the ministry's site for this country.")),
   ].filter(Boolean));
   card.hidden = false;
@@ -1838,6 +1861,7 @@ function openCityCard(c) {
     el("div", { class: "city-aqi" }, aqiBadge(c.aqi), c.pm25 != null ? el("span", { class: "muted" }, ` PM2.5 ${c.pm25} µg/m³`) : null),
     el("p", { class: "city-note" }, L(`目安：${lv.note[0]}`, `Guide: ${lv.note[1]}`)),
     d?.generated_at ? el("p", { class: "muted small mc-note" }, L(`${fmtDateTime(d.generated_at)} 時点の値（毎朝更新・予測値）`, `As of ${fmtDateTime(d.generated_at)} (updated daily, forecast data)`)) : null,
+    city3dButton((x) => x.en === c.en),
     el("div", { class: "city-air" }, el("span", { class: "muted small" }, L("近くの空港を探しています…", "Finding nearby airports…"))),
     country ? el("button", { type: "button", class: "callout-tour quiet", onclick: () => { closeCityCard(); location.hash = c.a2; } },
       L(`📰 ${cname(country)}のいまの値とニュース`, `📰 ${cname(country)}: live values and news`)) : null,
