@@ -9633,7 +9633,7 @@ const rp = {
     const t = rp.el("table", "rp-table");
     if (widths) t.innerHTML = `<colgroup>${widths.map((w) => `<col style="width:${w}%">`).join("")}</colgroup>`;
     t.insertAdjacentHTML("beforeend", `<thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${
-      rows.map((r, i) => r && r.full !== undefined ? `<tr class="rp-full"><td colspan="${head.length}">${esc(r.full)}</td></tr>` : `<tr${bold.has(i) ? ' class="b"' : ""}>${r.map((v, j) => `<td${typeof v === "number" || /^[+\-]?\d+(\.\d+)?$/.test(String(v ?? "")) ? ' class="num"' : ""}>${esc(tableNum(v, head[j]))}</td>`).join("")}</tr>`).join("")}</tbody>`);
+      rows.map((r, i) => r && r.full !== undefined ? `<tr class="rp-full"><td colspan="${head.length}">${esc(r.full)}</td></tr>` : `<tr${bold.has(i) ? ' class="b"' : ""}>${r.map((v, j) => `<td${typeof v === "number" || /^[+\-]?\d{1,3}(,\d{3})*(\.\d+)?$|^[+\-]?\d+(\.\d+)?$/.test(String(v ?? "")) ? ' class="num"' : ""}>${esc(tableNum(v, head[j]))}</td>`).join("")}</tr>`).join("")}</tbody>`);
     return t;
   },
   BREAK: "break",
@@ -10111,7 +10111,7 @@ async function statsBlocks(m, span, items, noteIds = null) {
     out.push(P("※箱は中央の半分（第1〜第3四分位）、箱の中の線は中央値、点は各公館の各月の値。", "rp-note"));
   }
   if (on("share")) {
-    out.push(H("構成比（地域別）", 2));
+    out.push(H(regs.length < 2 ? "受診者の構成比" : "構成比（地域別）", 2));
     const vrows = regs.map((g) => { const fs = facts.filter((f) => f.region === g), t = sum(fs, (f) => f.total); return [g, ...VISIT_KEYS.map(([k]) => (t ? (100 * sum(fs, (f) => f[k]) / t).toFixed(1) + "%" : "―")), String(t)]; });
     out.push(TABLE(["地域", ...VISIT_KEYS.map((v) => v[1]), "受診者数"], vrows));
     const catTot = {};
@@ -10125,7 +10125,7 @@ async function statsBlocks(m, span, items, noteIds = null) {
     out.push(TABLE(["地域", ...topC.map(shortCat), "その他", "実患件数"], crows));
   }
   if (on("heatcat")) {
-    out.push(H("疾病分類×地域", 2));
+    out.push(H(regs.length < 2 ? "疾病分類別の件数" : "疾病分類×地域", 2));
     const catTot = {};
     for (const f of facts) for (const [c, v] of Object.entries(f.cats)) catTot[c] = (catTot[c] || 0) + v;
     const cs = Object.entries(catTot).sort((a, b) => b[1] - a[1]).slice(0, 10).map((x) => x[0]);
@@ -10265,16 +10265,17 @@ async function statsBlocks(m, span, items, noteIds = null) {
     }
   }
   if (on("change")) {
-    out.push(H(span === 1 ? "前月と比べて増えた・減った公館" : "前の期間と比べて増えた・減った公館", 2));
-    if (span === 0) out.push(P("全期間のレポートでは、比べる前の期間がありません"));
+    const chH = H(span === 1 ? "前月と比べて増えた・減った公館" : "前の期間と比べて増えた・減った公館", 2);
+    if (span === 0) { out.push(chH); out.push(P("全期間のレポートでは、比べる前の期間がありません")); }
     else {
       const pms = spanMonths(prevMonth(ms[0]), span);
       const cur = {}, prv = {};
       for (const f of facts) cur[f.post] = (cur[f.post] || 0) + (Number(f.total) || 0);
       for (const mm of pms) for (const r of reportsOf(mm)) prv[r.post] = (prv[r.post] || 0) + (Number(r.total) || 0);
       const diffs = Object.keys(cur).filter((p) => p in prv).map((p) => [p, cur[p], prv[p], cur[p] - prv[p]]);
-      if (!diffs.length) out.push(P("前の期間のデータがありません"));
-      else {
+      // 比べられる公館がないとき（前の期間の月報がない）は、節ごと出さない（目次にも載せない。12-30）
+      if (diffs.length) {
+        out.push(chH);
         const pct = (a, b) => (b ? `${a - b >= 0 ? "+" : ""}${Math.round((100 * (a - b)) / b)}%` : "―");
         const up = diffs.filter((d) => d[3] > 0).sort((a, b) => b[3] - a[3]).slice(0, 8), dn = diffs.filter((d) => d[3] < 0).sort((a, b) => a[3] - b[3]).slice(0, 8);
         out.push(P(`${span === 1 ? "前月" : "前の期間"}と比べられる${diffs.length}公館のうち、増えたのは${diffs.filter((d) => d[3] > 0).length}公館、減ったのは${diffs.filter((d) => d[3] < 0).length}公館。`));
@@ -10501,7 +10502,8 @@ async function submitBlocks(ms, m = ms[ms.length - 1], part = "submit") {
   if (rows.length > 1) {
     const sumN = sum(rows, (x) => x.n), sumE = sum(rows, (x) => x.exp.size);
     out.push(LI(`期間の提出率：${pc(sumN, sumE)}（提出 ${sumN}件／対象 ${sumE}件）。`));
-    out.push(IMG(await figUrl([{ type: "bar", x: rows.map((x) => fmtMonth(x.mm)), y: rows.map((x) => Math.round((100 * x.n) / x.exp.size)), marker: { color: "#2a78d6" }, text: rows.map((x) => `${x.n}/${x.exp.size}`), textposition: "outside", cliponaxis: false }],
+    // 毎月すべての公館が提出しているときは同じ高さの棒が並ぶだけなので、グラフは出さない（12-30）
+    if (rows.some((x) => x.n < x.exp.size)) out.push(IMG(await figUrl([{ type: "bar", x: rows.map((x) => fmtMonth(x.mm)), y: rows.map((x) => Math.round((100 * x.n) / x.exp.size)), marker: { color: "#2a78d6" }, text: rows.map((x) => `${x.n}/${x.exp.size}`), textposition: "outside", cliponaxis: false }],
       Object.assign({ title: "月ごとの提出率（提出公館／対象公館）", yaxis: { title: { text: "%" }, range: [0, 110] }, showlegend: false, margin: { l: 50, r: 20, t: 56, b: 60 } }, { template: chartTemplate(true) }), 1000, 340), 600));
   }
   // 公館×月の表：期間中に1回でも未提出のあった公館だけ（すべて提出した公館は数だけ）。12か月を超えるときは月の列を省いて回数だけ

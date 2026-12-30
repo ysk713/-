@@ -3878,6 +3878,18 @@ def t_daily_fix_1229(app):
     eq(app.js("evacBreakdownText([{ means: 'エアアンビュランス', cond: '' }, { means: '', cond: '' }, { means: '', cond: '' }]).replace(/^.*手段：/, '')"), "エアアンビュランス 1、手段の記載がないもの 2。", "手段の内訳")
     eq(app.errors, [], "画面のエラー")
 
+@test("12-30 の日替わりチェックの指摘：表の「,」入りの数を右寄せ、全提出なら提出率のグラフなし、前の期間がなければ比較の節なし、1地域の見出し、分類")
+def t_daily_fix_1230(app):
+    c = app.js("['自家中毒', '周期性嘔吐症', '寝汗', 'シェーグレン症候群', 'むちゃ食い障害', 'ナルコレプシー', 'リストカット', '自傷行為', '血管性浮腫', 'スナノミ症', '淋菌性結膜炎', '遠視', '逆子', '排卵痛', '凍死', 'ボツリヌス症'].map(n => shortCat(classify(n)))")
+    eq(c, ["消化器", "消化器", "症状・徴候", "筋骨格", "精神・行動", "神経", "外傷・中毒", "精神・行動", "外傷・中毒", "感染症", "感染症", "眼", "妊娠・出産", "腎尿路生殖器", "外傷・中毒", "感染症"], "分類")
+    eq(app.js("[...rp.TABLE(['a', 'b'], [['x', '2,317'], ['y', '546']]).tBodies[0].rows].map(r => r.cells[1].classList.contains('num'))"), [True, True], "「,」入りの数も右寄せ")
+    blk = """async (secs, o) => { const bl = (await reportBlocksFor('2026-08', new Set(secs), null, o)).blocks.filter(e => e && e.nodeType === 1);
+      return { heads: bl.filter(e => /^H/.test(e.tagName)).map(e => e.textContent), imgs: bl.flatMap(e => [...(e.tagName === 'IMG' ? [e] : e.querySelectorAll('img'))]).length }; }"""
+    r = app.js(f"({blk})(['stats'], {{ span: 12, regions: ['アフリカ'], posts: [], stats: ['change', 'share', 'heatcat'] }})")
+    ok(not any("前の期間と比べて" in h for h in r["heads"]), f"前の期間がないのに比較の節がある: {r['heads']}")
+    ok("受診者の構成比" in r["heads"] and "疾病分類別の件数" in r["heads"] and not any("地域" in h for h in r["heads"] if h in ("構成比（地域別）", "疾病分類×地域")), f"1地域の見出し: {r['heads']}")
+    eq(app.errors, [], "画面のエラー")
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")
