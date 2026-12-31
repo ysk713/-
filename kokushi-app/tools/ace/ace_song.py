@@ -15,7 +15,7 @@ import new_styles   # 増やす160曲のジャンル・声・歌い方（2026-12
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(os.path.dirname(HERE))
-OUT = os.path.join(HERE, "songs-raw")
+OUT = os.environ.get("ACE_OUT") or os.path.join(HERE, "songs-raw")   # ACE_OUT：増やす曲を、いまの曲と混ざらない別の場所に作る（2026-12-30）
 ACE = os.path.expanduser("~/AIworkplace/tools-ext/ACE-Step-1.5")
 BPM = 96
 SUBJECTS = ["必修", "循環器", "呼吸器", "消化器", "腎・泌尿器", "内分泌・代謝", "血液", "神経", "感染症", "小児",
@@ -209,7 +209,77 @@ H2K = str.maketrans({chr(c): chr(c + 0x60) for c in range(0x3041, 0x3097)})
 K2H = str.maketrans({chr(c + 0x60): chr(c) for c in range(0x3041, 0x3097)})
 
 
+_TOK = None
+VOWEL = {c: v for v, cs in {"あ": "あかさたなはまやらわがざだばぱゃぁ", "い": "いきしちにひみりぎじぢびぴぃ", "う": "うくすつぬふむゆるぐずづぶぷゅぅ",
+                            "え": "えけせてねへめれげぜでべぺぇ", "お": "おこそとのほもよろをごぞどぼぽょぉ"}.items() for c in cs}
+
+
+def broken(s):
+    """ACE の歌詞トークン（Qwen3）に渡したとき、文字の途中で割れる数。割れた字は別の音に化けやすい（リドカイン→ヨドカイン。2026-12-30 予備試験で見つけ、国試でも確認）"""
+    global _TOK
+    if _TOK is None:
+        from tokenizers import Tokenizer
+        _TOK = Tokenizer.from_file(os.path.join(ACE, "checkpoints", "Qwen3-Embedding-0.6B", "tokenizer.json"))
+    return sum("\ufffd" in _TOK.decode([i]) for i in _TOK.encode(s).ids)
+
+
+def nobar(w):
+    """のばす音「ー」を、前の字の母音の字に替える（音は同じ。シー→シイ）"""
+    out = ""
+    for c in w:
+        v = VOWEL.get(out[-1:].translate(K2H)) if c == "ー" else None
+        out += (v.translate(H2K) if "ァ" <= out[-1] <= "ヶ" else v) if v else c
+    return out
+
+
+PART = ("から", "まで", "には", "でわ", "なら", "わ", "お", "を", "え", "が", "の", "に", "と", "で", "も", "や")
+_SP = {}
+
+
+def spell_word(w):
+    """1語を、文字の途中で割れない書き方にする（ひらがな・カタカナ・のばす音の書き方だけを変え、読みの音は変えない）。割れなければそのまま"""
+    if w in _SP:
+        return _SP[w]
+    cand = [w]
+    for x in (w, nobar(w)):
+        h, k = x.translate(K2H), x.translate(H2K)
+        cand.append(x)
+        # 助詞を残して本体だけカタカナ → 全部カタカナ → 頭の1字だけカタカナ → 全部ひらがな（「は」は「わ」と歌われるのでカタカナのまま）
+        cand += [k[:-len(p)] + h[-len(p):] for p in PART if h.endswith(p) and len(h) > len(p) + 1]
+        cand += [k, k[:1] + h[1:].replace("は", "ハ"), h.replace("は", "ハ")]
+        cand += [k[:i] + h[i:].replace("は", "ハ") for i in range(2, len(k))] + [h[:i].replace("は", "ハ") + k[i:] for i in range(1, len(k))]
+    _SP[w] = min(cand, key=lambda c: broken("　" + c))   # 同じ数なら先のもの
+    return _SP[w]
+
+
+SING = "now"   # 渡し方。main が環境変数 SING（例 now,kobun＝1回ごとに替える）で切り替える
+
+
+def sing_kobun(y):
+    """古文式の渡し方（2026-12-31。kobun-project/docs/yomi-no-watashikata.md の sing() を国試の読みに合わせたもの。利用者「日本語の読み方は、ラップで古文が一番正確なのでそのやり方を学んで」）。
+    全部ひらがな／「ー」は母音の字（え段は い、お段は う）／語の途中の「は」だけ「ハ」／空白のあとのラ行は前の語につなぐ（行の頭はそのまま）／「し」の後の ぎ・ぜ はカタカナ／助詞の「を」は「お」。
+    区切りの空白は、字が割れにくい全角にする（古文は半角）"""
+    out = ""
+    for c in y.translate(K2H):
+        v = VOWEL.get(out[-1:]) if c == "ー" else None
+        out += {"え": "い", "お": "う"}.get(v, v) if v else c
+    s = re.sub("[ 　]+", " ", out.replace("を", "お")).strip()
+    s = re.sub(r" (?=[らりるれろ])", "", s)
+    s = re.sub(r"(?<=[ぁ-ゖ])は", "ハ", s)
+    s = s.replace("しぎ", "しギ").replace("しぜ", "しゼ").replace("まったく", "マッタク").replace("えいえん", "エイエン")
+    s = re.sub(r"^むらさき", "むうらさき", re.sub(r" (?=むらさき)", "", s))
+    return s.replace(" ", "　")
+
+
 def sing_text(y, text=""):
+    """ACE に渡す歌詞。語の間を全角空白にし（半角空白は次の字とくっついて割れる）、割れる語は書き方を変える（2026-12-30）。SPELL=0 で前の渡し方"""
+    if SING == "kobun":
+        return sing_kobun(y)
+    s = sing_text0(y, text)
+    return s if os.environ.get("SPELL") == "0" else "　".join(spell_word(w) for w in re.split("[ 　]+", s) if w)
+
+
+def sing_text0(y, text=""):
     """ACE に渡す歌詞。助詞の「は」は読みで「わ」にしてあるので、残る「は」は語の中の「は」（肺炎・背部など）。
     ひらがなの「は」だと ACE が「わ」と歌うことがあるので、カタカナの「ハ」で渡す（2026-12-09）"""
     # KANA_MODE=hira：読みのひらがなをそのまま渡す。kata：全部カタカナで渡す。ほか（mix）：下の手直しをして渡す（2026-12-15 比べるため）
@@ -224,6 +294,7 @@ def sing_text(y, text=""):
     y = y.replace("ください", "くだ さい").replace("は", "ハ")
     # ACE が崩して歌う語は、その語を含む語ごとカタカナで渡す（語の途中だけカタカナにすると頭の音を飛ばすことがあるため）。2026-12-15 利用者の指摘：
     # りすく→よすく、ろーしゅつ→でっしゅつ、しひょー→しのう、るびー→のびー、かんそく→けんそく（逆の意味）、べっど→飛ばす、しぼー→しおう
+    # 2026-12-30 利用者の指摘：「優先度が 低いのは」→「ゆうせん」の後が崩れて聞き取れない、「労働が」→「れーどうが」。歌詞では言いかえ（後で いい、働きすぎ）、出る曲は検査で必ず見る
     HARD = ("りすく", "ろーしゅつ", "しひょー", "るびー", "かんそく", "べっど", "しぼー", "ほハば")
     y = " ".join(w.translate(H2K) if any(h in w for h in HARD) else w for w in y.split(" "))
     # 「ふぁ」「てぃ」など小さい ぁぃぅぇぉ の入った外来語は、ひらがなだと「ふあ」と分けて歌うので、その語をカタカナで渡す（2026-12-09 セファゾリン）
@@ -302,6 +373,8 @@ def marks_for(lines, lrc):
 
 
 def main():
+    global SING
+    styles = os.environ.get("SING", "now").split(",")
     args = sys.argv[1:]
     n_groups = int(args[args.index("--groups") + 1]) if "--groups" in args else 6
     voice = "m" if "--male" in args else "f"
@@ -332,6 +405,10 @@ def main():
         # 読みを直したあと：指定した曲だけ、同じ過去問の行のまま、今の rapgen.json の読みで作り直す
         relines = set(json.load(open(args[args.index("--relines") + 1], encoding="utf-8")))
         todo = [p for s in names for p in plan(s, max(takes, 3)) if p[0] in relines]
+    if "--only" in args:   # 決めた曲だけを、この順に作る（増やす曲。ACE_OUT の songs.json にもうある曲は作らない）
+        only = json.load(open(args[args.index("--only") + 1], encoding="utf-8"))
+        by = {p[0]: p for s in SUBJECTS for p in plan(s, 25)}
+        todo = [by[k] for k in only if "--redo" in args or k not in meta]
     if takes == 1 and voice == "m":
         todo = [(k, t, g, "m") for k, t, g, v in todo]
     duet = set(json.load(open(os.environ["DUET"], encoding="utf-8"))) if os.environ.get("DUET") else set()
@@ -385,6 +462,7 @@ def main():
         t1 = time.time()
         best = None
         for tr in range(int(os.environ.get("TRIES", "4"))):
+            SING = styles[tr % len(styles)]; ly = lyrics_for(lines, rap)
             params = GenerationParams(task_type="text2music", caption=cap, lyrics=ly, vocal_language="ja",
                                       bpm=bpm, keyscale=ks, duration=dur, thinking=True, use_cot_caption=False,
                                       use_cot_language=False, shift=3.0)
@@ -427,20 +505,20 @@ def main():
                     note = f"  聞き取れない行 {len(bad)} {[lines[i]['text'][:12] for i in bad]}" + (f"  指摘の言葉が聞き取れない {[lines[i]['text'][:12] for i in mbad]}" if mbad else "") + ("  最後の行が終わりぎりぎり" if late else "")
                 except Exception as e:
                     note = f"  聞き取り失敗 {e}"
-            print(f"  {key} {tr + 1} 回目  点 {sc:.1f}{note}", flush=True)
+            print(f"  {key} {tr + 1} 回目（{SING}）  点 {sc:.1f}{note}", flush=True)
             if best is None or sc < best[0]:
                 if best: os.remove(best[1]["path"])
-                best = (sc, a, lrc, mk, nbad)
+                best = (sc, a, lrc, mk, nbad, SING)
             else:
                 os.remove(a["path"])
-            if sc == 0:
+            if sc == 0 and len(styles) == 1:
                 break
         if best is None:
             continue
-        _, a, lrc, marks, nbad = best
+        _, a, lrc, marks, nbad, sing = best
         fid = "k" + hashlib.sha1(key.encode()).hexdigest()[:10]
         os.replace(a["path"], os.path.join(OUT, fid + ".mp3"))
-        meta[key] = {"sub": sub, "take": take, "genre": genre, "file": fid + ".mp3", "bpm": bpm, "dur": dur, "voice": voice, "lines": lines, "marks": marks, "lrc": lrc}
+        meta[key] = {"sub": sub, "take": take, "genre": genre, "file": fid + ".mp3", "bpm": bpm, "dur": dur, "voice": voice, "sing": sing, "lines": lines, "marks": marks, "lrc": lrc}
         json.dump(meta, open(mp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         with open(os.path.join(OUT, fid + ".txt"), "w", encoding="utf-8") as f:
             f.write(f"{key}（{genre}・{dict(f='女性', m='男性').get(voice, '男女')}、{fid}.mp3）\n\n")
