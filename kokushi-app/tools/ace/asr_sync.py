@@ -17,6 +17,7 @@ OUT = os.path.join(HERE, 'sync.json')
 
 
 def ph(s):
+    s = re.sub(r'（[^）]*）', '', s)   # （T4）のような、画面に出すだけで歌わない字
     s = re.sub(r'[\s、。「」【】・!?！？…／]', '', s)
     try:
         return [p.lower() for p in pyopenjtalk.g2p(s).split() if p not in ('pau', 'cl', 'N')] if s else []

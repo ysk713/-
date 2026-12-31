@@ -61,7 +61,7 @@ def kobun(x, t, i, y, text):
     値は -3 以下が疑いになるようにそろえる：抜けは「差が0未満」、語の崩れは「差が-1.5未満」。[弱い] は参考（数えない）"""
     a = t[i] - (3 if i == 0 else .9); b = t[i + 1] + .3 if i + 1 < len(t) else min(len(x) / 16000, t[i] + 8)
     e = enc(x[int(max(0, a) * 16000):int(b * 16000)]); out = []; hs = re.sub("[ 　]+", " ", y.translate(S.K2H)).strip()
-    for f, form in enumerate((hs, re.sub("[【】「」・]", "", text))):
+    for f, form in enumerate((hs, re.sub("（[^）]*）|[【】「」・]", "", text))):
         w = form.split()
         if len(w) < 2:
             continue
