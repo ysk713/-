@@ -30,11 +30,24 @@ def fill(marks, n, dur):
     return m
 
 
+def trim_af(c):
+    """trim.json の1曲分 → ffmpeg の -af（前奏は start 秒まで切り、後奏は cut 秒で小さくして終わる）"""
+    if not c:
+        return []
+    a = c.get("start", 0)
+    f = ["atrim=" + ":".join(([f"start={a}"] if a else []) + ([f"end={c['cut']}"] if c.get("cut") else []))]
+    if a:
+        f += ["asetpts=PTS-STARTPTS", "afade=t=in:d=0.03"]
+    if c.get("cut"):
+        f += [f"afade=t=out:st={c['cut'] - a - 2.5:.2f}:d=2.5:curve=hsin"]
+    return ["-af", ",".join(f)]
+
+
 def main():
     meta = json.load(open(os.path.join(RAW, "songs.json"), encoding="utf-8"))
     sp = os.path.join(HERE, "sync.json")   # asr_sync.py が Whisper の聞き取りで合わせた各行の秒
     sync = json.load(open(sp, encoding="utf-8")) if os.path.exists(sp) else {}
-    tp = os.path.join(HERE, "trim.json")   # 後奏を10秒以内に切る所（2026-12-31 利用者「前奏後奏は長くても10秒」）。元の音は切らずに残し、書き出すときに切る。曲を作り直したら（元の音の大きさが変わったら）使わない
+    tp = os.path.join(HERE, "trim.json")   # 前奏と後奏を10秒以内に切る所（2026-12-31 利用者「前奏後奏は長くても10秒」）。元の音は切らずに残し、書き出すときに切る。曲を作り直したら（元の音の大きさが変わったら）使わない
     trim = json.load(open(tp, encoding="utf-8")) if os.path.exists(tp) else {}
     os.makedirs(OUT, exist_ok=True)
     songs, keep = [], set()
@@ -42,9 +55,11 @@ def main():
         name = f"{SUBJECTS.index(v['sub']) + 1:02d}_{v['take']:02d}.m4a"
         src, dst = os.path.join(RAW, v["file"]), os.path.join(OUT, name)
         keep.add(name)
+        c = trim.get(name)
+        c = c if c and c.get("src") == v["file"] and c.get("size") == os.path.getsize(src) else {}
+        a = c.get("start", 0)   # 前奏を切る秒。行の秒も同じだけ早くする
         if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
-            c = trim.get(name)
-            af = ["-af", f"atrim=end={c['cut']},afade=t=out:st={c['cut'] - 2.5:.2f}:d=2.5:curve=hsin"] if c and c.get("src") == v["file"] and c.get("size") == os.path.getsize(src) else []
+            af = trim_af(c)
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-map_metadata", "-1", *af, "-ac", "2", "-ar", "44100",
                             "-c:a", "aac", "-b:a", "80k", "-movflags", "+faststart", dst], check=True)
         dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", dst],
@@ -54,6 +69,8 @@ def main():
         st = sync.get(name)
         if st and len(st) == len(ls) and os.path.getmtime(sp) > os.path.getmtime(dst):
             ts = st   # 曲を作り直したあとの古い合わせ方は使わない（asr_transcribe と asr_sync をやり直す）
+        if a:
+            ts = [round(t - a, 2) for t in c["first"] + list(ts[2:])]   # first：測り直した1行目と2行目の秒（切る前の秒）
         songs.append({"sub": v["sub"], "take": v["take"], "genre": GENRE_NAME.get(v["genre"], v["genre"]),
                       "voice": {"f": "女性", "m": "男性", "mf": "男女"}.get(v["voice"], "男性"), "file": name, "dur": round(dur, 1),
                       "lines": [[t, l["text"], l["qid"]] for t, l in zip(ts, ls)],
