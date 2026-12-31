@@ -34,6 +34,8 @@ def main():
     meta = json.load(open(os.path.join(RAW, "songs.json"), encoding="utf-8"))
     sp = os.path.join(HERE, "sync.json")   # asr_sync.py が Whisper の聞き取りで合わせた各行の秒
     sync = json.load(open(sp, encoding="utf-8")) if os.path.exists(sp) else {}
+    tp = os.path.join(HERE, "trim.json")   # 後奏を10秒以内に切る所（2026-12-31 利用者「前奏後奏は長くても10秒」）。元の音は切らずに残し、書き出すときに切る。曲を作り直したら（元の音の大きさが変わったら）使わない
+    trim = json.load(open(tp, encoding="utf-8")) if os.path.exists(tp) else {}
     os.makedirs(OUT, exist_ok=True)
     songs, keep = [], set()
     for key, v in sorted(meta.items(), key=lambda kv: (SUBJECTS.index(kv[1]["sub"]), kv[1]["take"])):
@@ -41,7 +43,9 @@ def main():
         src, dst = os.path.join(RAW, v["file"]), os.path.join(OUT, name)
         keep.add(name)
         if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-map_metadata", "-1", "-ac", "2", "-ar", "44100",
+            c = trim.get(name)
+            af = ["-af", f"atrim=end={c['cut']},afade=t=out:st={c['cut'] - 2.5:.2f}:d=2.5:curve=hsin"] if c and c.get("src") == v["file"] and c.get("size") == os.path.getsize(src) else []
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-map_metadata", "-1", *af, "-ac", "2", "-ar", "44100",
                             "-c:a", "aac", "-b:a", "80k", "-movflags", "+faststart", dst], check=True)
         dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", dst],
                                    capture_output=True, text=True).stdout.strip() or v["dur"])
