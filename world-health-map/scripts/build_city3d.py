@@ -6,7 +6,9 @@
 地図データ © OpenStreetMap contributors（ODbL）。
 """
 import gzip, json, math, os, random, re, struct, sys
+from city3d_more import BASE as MORE_BASE
 from city3d_names import KIND, names
+from city3d_world import WORLD
 from fetch_city3d import CITIES, RADIUS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -16,7 +18,7 @@ LANDMARKS = {"tokyo": [(35.65858, 139.74544, 48)], "paris": [(48.85826, 2.2945, 
 FLOOR = {"tokyo": 3.6, "paris": 3.3, "nairobi": 3.5, "newyork": 3.7, "dubai": 3.7}
 # 高さの登録がない建物の見積もり（小さい建物の高さ, 広さによる増え方）
 BASE = {"tokyo": (7, 4.2), "paris": (9, 3), "nairobi": (3.6, 2.4), "beijing": (3.6, 2.3), "bangkok": (6, 2.4), "delhi": (5, 2.6), "singapore": (8, 4), "london": (9, 3), "rome": (12, 2.2),
-        "newyork": (12, 6), "saopaulo": (6, 3.5), "dubai": (5, 4), "cairo": (10, 3.6)}
+        "newyork": (12, 6), "saopaulo": (6, 3.5), "dubai": (5, 4), "cairo": (10, 3.6), **MORE_BASE, **{k: v["base"] for k, v in WORLD.items()}}
 MAX_TREES = 4500
 ROADS = {"motorway": (0, 15), "motorway_link": (0, 8), "trunk": (1, 20), "trunk_link": (1, 8), "primary": (1, 18), "primary_link": (1, 8), "secondary": (1, 15),
          "tertiary": (2, 11), "residential": (2, 7), "unclassified": (2, 7), "living_street": (2, 6), "pedestrian": (2, 7)}
@@ -115,6 +117,92 @@ def clip(r, s):
     return r
 
 
+def sea(ways, s):
+    """海岸線（進む向きの右側が海）から、四角い範囲 ±s の中の海の形を作る。返すのは [(外形, [島])]"""
+    ws = [[(x, -z) for x, z in w] for w in ways if len(w) > 1]   # 北を上にする
+    chains = []
+    while ws:
+        c, go = ws.pop(), True
+        while go and not near(c[0], c[-1]):
+            go = False
+            for i, w in enumerate(ws):
+                if near(w[0], c[-1]):
+                    c = c + w[1:]
+                elif near(w[-1], c[0]):
+                    c = w + c[1:]
+                else:
+                    continue
+                ws.pop(i)
+                go = True
+                break
+        chains.append(c)
+    ok = lambda p: max(abs(p[0]), abs(p[1])) < s
+
+    def cross(a, b):
+        """線分 a-b と枠の交点（a からの割合の順）"""
+        o = []
+        for ax in (0, 1):
+            for lim in (-s, s):
+                if (a[ax] - lim) * (b[ax] - lim) < 0:
+                    k = (lim - a[ax]) / (b[ax] - a[ax])
+                    p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]
+                    p[ax] = lim
+                    if abs(p[1 - ax]) <= s:
+                        o.append((k, tuple(p)))
+        return [p for _, p in sorted(o)]
+
+    runs, islands, pools = [], [], []
+    for c in chains:
+        closed = near(c[0], c[-1])
+        if closed and all(map(ok, c)):
+            (islands if area(c[:-1]) > 0 else pools).append(c[:-1])
+            continue
+        if closed and ok(c[0]):   # 枠の外の点から始める
+            k = next(i for i, p in enumerate(c) if not ok(p))
+            c = c[k:-1] + c[:k + 1]
+        run, entered = [c[0]] if ok(c[0]) else [], not ok(c[0])
+        for a, b in zip(c, c[1:]):
+            x = cross(a, b)
+            if ok(a) and not ok(b):
+                if entered and x:
+                    runs.append(run + [x[0]])
+                run, entered = [], True
+            elif not ok(a) and ok(b):
+                run = [x[-1], b] if x else [b]
+            elif ok(a) and ok(b):
+                run.append(b)
+            elif len(x) == 2:
+                runs.append(x)
+        if run and len(run) > 1:
+            print("  海岸線が途中で切れています", len(run))
+
+    def t(p):   # 枠の上の位置（左上から時計回り）
+        x, y = p
+        return x + s if y == s else 2 * s + s - y if x == s else 4 * s + s - x if y == -s else 6 * s + y + s
+
+    corners = [(2 * s, (s, s)), (4 * s, (s, -s)), (6 * s, (-s, -s)), (8 * s, (-s, s))]
+    out, left = [], runs[:]
+    while left:
+        first = left.pop()
+        ring, cur = list(first), first
+        while True:
+            e = t(cur[-1])
+            gap = lambda r: (t(r[0]) - e) % (8 * s)
+            nxt = min(left + [first], key=gap)
+            g = gap(nxt)
+            ring += [p for _, p in sorted((((k - e) % (8 * s)), p) for k, p in corners if 0 < (k - e) % (8 * s) < g)]
+            if nxt is first:
+                break
+            left.remove(nxt)
+            ring += nxt
+            cur = nxt
+        out.append((ring, [i for i in islands if inside(i[0], ring)]))
+    out += [(p, [i for i in islands if inside(i[0], p)]) for p in pools]
+    if islands and not out:   # 島だけの都市（マレなど）は、まわりが全部海
+        out = [([q for _, q in corners], islands)]
+    return [([(x, -y) for x, y in o], [[(x, -y) for x, y in h] for h in hs]) for o, hs in out]
+
+
 class Out:
     def __init__(self):
         self.b = bytearray()
@@ -158,7 +246,7 @@ def build(city, src):
                     break
         return outer
 
-    B, water, green, lines, trees = [], [], [], [], []
+    B, water, green, lines, trees, coast = [], [], [], [], [], []
     for e in els:
         t = e.get("tags", {})
         if e["type"] == "node":
@@ -178,6 +266,17 @@ def build(city, src):
                 c = centre(o)
                 if a < 14 or math.hypot(*c) > RADIUS - 12 or any(math.hypot(c[0] - x, c[1] - z) < r for x, z, r in cut):
                     continue
+                far, wide = max(math.hypot(*p) for p in o), max(max(p[k] for p in o) - min(p[k] for p in o) for k in (0, 1))
+                if city in WORLD and (far > RADIUS + 150 or (wide > 700 and (h or 0) > 30)):   # 街を横切る板のような、登録の間違い・台からはみ出す建物は入れない
+                    print("  外した大きな形", e["type"], e["id"], round(wide), "m 高さ", h, t.get("name", ""))
+                    continue
+                if city == "sydney":
+                    if math.hypot(c[0] - 399, c[1] + 413) < 110:   # オペラハウス: 土台だけ残し、屋根は city3d.js で形を作る
+                        if t.get("name") != "Sydney Opera House":
+                            continue
+                        h = 12
+                    if h == 89:   # ハーバーブリッジの柱: つながった土台を低くして、2本ずつの塔にする
+                        h, lo = (h, 0) if lo else (20, 0)
                 B.append({"o": o, "h": hs, "a": a, "c": c, "top": h, "lo": lo, "part": "building:part" in t and "building" not in t, "t": t, "est": h is None})
         elif "highway" in t or "railway" in t:
             if t.get("tunnel", "no") != "no" or (num(t.get("layer")) or 0) < 0 or t.get("area") == "yes":
@@ -189,9 +288,13 @@ def build(city, src):
             lines.append((cls, round(w), high, [xy(p) for p in e.get("geometry", []) if p]))
         elif t.get("natural") == "water" or t.get("waterway") == "riverbank":
             water += rings(e)
-        elif t.get("natural") != "coastline":
+        elif t.get("natural") == "coastline":
+            coast.append([xy(p) for p in e.get("geometry", []) if p])
+        else:
             green += [(o, hs, t) for o, hs in rings(e)]
 
+    if coast:
+        water += sea(coast, RADIUS + 20)
     # 部分ごとの形があるもの・街区ぜんたいの枠は、外枠を描かない
     grid = {}
     cell = lambda c: (int(c[0] // 60), int(c[1] // 60))
@@ -256,7 +359,7 @@ def build(city, src):
             w.u(round(lo * 2))
         if rf:
             rh = num(t.get("roof:height")) or min((b["top"] - lo) * .4, math.sqrt(b["a"]) * .35)
-            w.u(round(min(rh, b["top"] - lo) * 2))
+            w.u(max(0, round(min(rh, b["top"] - lo) * 2)))
         if hs:
             w.u(len(hs))
         for r in [b["o"]] + hs:

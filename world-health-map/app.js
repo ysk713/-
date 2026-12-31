@@ -631,24 +631,254 @@ function hideMapCards() {
 // 3Dの街（試作）: ある都市だけボタンを出し、押したときに初めて city3d.js を読み込む
 const CITY3D = [{ id: "tokyo", a2: "JP", ja: "東京", en: "Tokyo" }, { id: "paris", a2: "FR", ja: "パリ", en: "Paris" }, { id: "nairobi", a2: "KE", ja: "ナイロビ", en: "Nairobi" },
   { id: "beijing", a2: "CN", ja: "北京", en: "Beijing" }, { id: "bangkok", a2: "TH", ja: "バンコク", en: "Bangkok" }, { id: "delhi", a2: "IN", ja: "ニューデリー", en: "New Delhi" }, { id: "singapore", a2: "SG", ja: "シンガポール", en: "Singapore" },
-  { id: "london", a2: "GB", ja: "ロンドン", en: "London" }, { id: "rome", a2: "IT", ja: "ローマ", en: "Rome" }, { id: "newyork", a2: "US", ja: "ニューヨーク", en: "New York" }, { id: "saopaulo", a2: "BR", ja: "サンパウロ", en: "São Paulo" },
-  { id: "dubai", a2: "AE", ja: "ドバイ", en: "Dubai" }, { id: "cairo", a2: "EG", ja: "カイロ", en: "Cairo" }];
+  { id: "london", a2: "GB", ja: "ロンドン", en: "London" }, { id: "rome", a2: "IT", ja: "ローマ", en: "Rome" }, { id: "newyork", a2: "US", ja: "ニューヨーク", en: "New York", alt: ["Manhattan", "New York City"] }, { id: "saopaulo", a2: "BR", ja: "サンパウロ", en: "São Paulo" },
+  { id: "dubai", a2: "AE", ja: "ドバイ", en: "Dubai" }, { id: "cairo", a2: "EG", ja: "カイロ", en: "Cairo" },
+  { id: "seoul", a2: "KR", ja: "ソウル", en: "Seoul" }, { id: "shanghai", a2: "CN", ja: "上海", en: "Shanghai" }, { id: "hongkong", a2: "HK", ja: "香港", en: "Hong Kong" }, { id: "taipei", a2: "TW", ja: "台北", en: "Taipei" },
+  { id: "jakarta", a2: "ID", ja: "ジャカルタ", en: "Jakarta" }, { id: "manila", a2: "PH", ja: "マニラ", en: "Manila" }, { id: "hanoi", a2: "VN", ja: "ハノイ", en: "Hanoi" }, { id: "kualalumpur", a2: "MY", ja: "クアラルンプール", en: "Kuala Lumpur" },
+  { id: "sydney", a2: "AU", ja: "シドニー", en: "Sydney", alt: ["New South Wales"] }, { id: "istanbul", a2: "TR", ja: "イスタンブール", en: "Istanbul" }, { id: "moscow", a2: "RU", ja: "モスクワ", en: "Moscow" }, { id: "berlin", a2: "DE", ja: "ベルリン", en: "Berlin" },
+  { id: "madrid", a2: "ES", ja: "マドリード", en: "Madrid" }, { id: "vienna", a2: "AT", ja: "ウィーン", en: "Vienna" }, { id: "athens", a2: "GR", ja: "アテネ", en: "Athens" }, { id: "washington", a2: "US", ja: "ワシントンD.C.", en: "Washington, D.C.", alt: ["D.C.", "Washington", "Washington DC"] },
+  { id: "toronto", a2: "CA", ja: "トロント", en: "Toronto" }, { id: "mexicocity", a2: "MX", ja: "メキシコシティ", en: "Mexico City" }, { id: "buenosaires", a2: "AR", ja: "ブエノスアイレス", en: "Buenos Aires" }, { id: "capetown", a2: "ZA", ja: "ケープタウン", en: "Cape Town" }];
+// 日本の大使館・総領事館などがあるほかの都市（1行に: id|国|日本語|英語|街の色の型|公館データの都市名）。scripts/city3d_list.py が書く
+// CITY3D_WORLD:ここから
+const CITY3D_WORLD = `
+abudhabi|AE|アブダビ|Abu Dhabi|gulf|
+kabul|AF|カーブル|Kabul|arid|
+tirana|AL|ティラナ|Tirana|med|
+yerevan|AM|イェレヴァン|Yerevan|tuff|
+luanda|AO|ルアンダ|Luanda|africa|
+canberra|AU|キャンベラ|Canberra|white|
+cairns|AU|ケアンズ|Cairns|tropic|
+perth|AU|パース|Perth|glass|City of Perth
+brisbane|AU|ブリスベン|Brisbane|glass|
+melbourne|AU|メルボルン|Melbourne|glass|
+baku|AZ|バクー|Baku|sand|
+sarajevo|BA|サラエヴォ|Sarajevo|redroof|
+bridgetown|BB|ブリッジタウン|Bridgetown|carib|
+dhaka|BD|ダッカ|Dhaka|southasia|
+brussels|BE|ブリュッセル|Brussels|brick|
+ouagadougou|BF|ワガドゥグー|Ouagadougou|earth|
+sofia|BG|ソフィア|Sofia|central|
+manama|BH|マナーマ|Manama|gulf|
+cotonou|BJ|コトヌー|Cotonou|africa|
+bandarseribegawan|BN|バンダルスリブガワン|Bandar Seri Begawan|tropic|
+lapaz|BO|ラパス|La Paz|andes|
+santacruz|BO|サンタクルス|Santa Cruz|latin|
+brasilia|BR|ブラジリア|Brasília|white|
+curitiba|BR|クリチバ|Curitiba|latin|
+belem|BR|ベレン|Belém|latin|
+manaus|BR|マナウス|Manaus|latin|
+riodejaneiro|BR|リオデジャネイロ|Rio de Janeiro|latin|
+recife|BR|レシフェ|Recife|latin|
+gaborone|BW|ハボローネ|Gaborone|africa|
+minsk|BY|ミンスク|Minsk|east|
+belmopan|BZ|ベルモパン|Belmopan|carib|
+ottawa|CA|オタワ|Ottawa|namerica|
+calgary|CA|カルガリー|Calgary|namerica|
+vancouver|CA|バンクーバー|Vancouver|glass|
+montreal|CA|モントリオール|Montreal|namerica|
+kinshasa|CD|キンシャサ|Kinshasa|africa|
+bern|CH|ベルン|Bern|central|
+geneva|CH|ジュネーブ|Geneva|central|
+abidjan|CI|アビジャン|Abidjan|africa|
+santiago|CL|サンティアゴ|Santiago|latin|
+yaounde|CM|ヤウンデ|Yaoundé|africa|
+dalian|CN|大連|Dalian|china|
+guangzhou|CN|広州|Guangzhou|china|
+shenyang|CN|瀋陽|Shenyang|china|
+chongqing|CN|重慶|Chongqing|china|
+qingdao|CN|青島|Qingdao|redroof|
+bogota|CO|ボゴタ|Bogotá|andes|
+sanjose|CR|サンホセ|San José|latin|
+havana|CU|ハバナ|Havana|carib|
+nicosia|CY|ニコシア|Nicosia|sand|
+prague|CZ|プラハ|Prague|redroof|
+dusseldorf|DE|デュッセルドルフ|Düsseldorf|central|
+hamburg|DE|ハンブルク|Hamburg|brick|Hamburg-Mitte
+frankfurt|DE|フランクフルト|Frankfurt|central|Frankfurt am Main
+munich|DE|ミュンヘン|Munich|redroof|
+djibouti|DJ|ジブチ|Djibouti|arid|
+copenhagen|DK|コペンハーゲン|Copenhagen|nordic|
+santodomingo|DO|サントドミンゴ|Santo Domingo|carib|
+algiers|DZ|アルジェ|Algiers|whitemed|
+quito|EC|キト|Quito|andes|
+tallinn|EE|タリン|Tallinn|nordic|
+asmara|ER|アスマラ|Asmara|sand|
+barcelona|ES|バルセロナ|Barcelona|med|
+laspalmas|ES|ラスパルマス|Las Palmas|whitemed|Las Palmas de Gran Canaria
+addisababa|ET|アディスアベバ|Addis Ababa|africa|
+helsinki|FI|ヘルシンキ|Helsinki|nordic|
+suva|FJ|スバ|Suva|island|
+kolonia|FM|コロニア（ポンペイ）|Kolonia (Pohnpei)|island|Kolonia
+strasbourg|FR|ストラスブール|Strasbourg|redroof|
+marseille|FR|マルセイユ|Marseille|med|
+lyon|FR|リヨン|Lyon|med|
+libreville|GA|リーブルヴィル|Libreville|africa|
+edinburgh|GB|エディンバラ|Edinburgh|stone|City of Edinburgh
+tbilisi|GE|トビリシ|Tbilisi|med|
+accra|GH|アクラ|Accra|africa|
+conakry|GN|コナクリ|Conakry|africa|
+guatemalacity|GT|グアテマラシティ|Guatemala City|latin|
+hagatna|GU|ハガッニャ（グアム）|Hagåtña (Guam)|island|Hagatna
+tegucigalpa|HN|テグシガルパ|Tegucigalpa|latin|
+zagreb|HR|ザグレブ|Zagreb|redroof|
+portauprince|HT|ポルトープランス|Port-au-Prince|carib|
+budapest|HU|ブダペスト|Budapest|central|Budapest District XII
+surabaya|ID|スラバヤ|Surabaya|seasia|
+denpasar|ID|デンパサール|Denpasar|seasia|
+makassar|ID|マカッサル|Makassar|seasia|
+medan|ID|メダン|Medan|seasia|
+dublin|IE|ダブリン|Dublin|brick|
+telaviv|IL|テルアビブ|Tel Aviv|whitemed|
+kolkata|IN|コルカタ|Kolkata|southasia|
+chennai|IN|チェンナイ|Chennai|southasia|
+bengaluru|IN|ベンガルール|Bengaluru|southasia|
+mumbai|IN|ムンバイ|Mumbai|southasia|
+baghdad|IQ|バグダード|Baghdad|arid|
+erbil|IQ|エルビル|Erbil|arid|
+tehran|IR|テヘラン|Tehran|arid|
+reykjavik|IS|レイキャヴィーク|Reykjavík|iceland|
+milan|IT|ミラノ|Milan|med|
+kingston|JM|キングストン|Kingston|carib|
+amman|JO|アンマン|Amman|limestone|
+bishkek|KG|ビシュケク|Bishkek|east|
+phnompenh|KH|プノンペン|Phnom Penh|seasia|
+tarawa|KI|タラワ|Tarawa|island|
+jeju|KR|済州|Jeju|korea|Jeju Province
+busan|KR|釜山|Busan|korea|
+kuwaitcity|KW|クウェート市|Kuwait City|gulf|
+astana|KZ|アスタナ|Astana|glass|Nur-Sultan
+vientiane|LA|ヴィエンチャン|Vientiane|seasia|
+beirut|LB|ベイルート|Beirut|limestone|
+colombo|LK|コロンボ|Colombo|tropic|
+vilnius|LT|ヴィルニュス|Vilnius|redroof|
+luxembourg|LU|ルクセンブルク|Luxembourg|central|
+riga|LV|リガ|Riga|nordic|
+tripoli|LY|トリポリ|Tripoli|whitemed|
+rabat|MA|ラバト|Rabat|whitemed|
+chisinau|MD|キシナウ|Chisinau|east|
+antananarivo|MG|アンタナナリボ|Antananarivo|highland|
+majuro|MH|マジュロ|Majuro|island|
+skopje|MK|スコピエ|Skopje|med|
+bamako|ML|バマコ|Bamako|earth|
+yangon|MM|ヤンゴン|Yangon|seasia|
+ulaanbaatar|MN|ウランバートル|Ulaanbaatar|east|Ulan Bator
+saipan|MP|サイパン|Saipan|island|
+nouakchott|MR|ヌアクショット|Nouakchott|earth|
+valletta|MT|バレッタ|Valletta|limestone|
+portlouis|MU|ポートルイス|Port Louis|tropic|
+male|MV|マレ|Male|island|
+lilongwe|MW|リロングウェ|Lilongwe|africa|
+leon|MX|レオン|León|latin|León de Los Aldama
+kotakinabalu|MY|コタキナバル|Kota Kinabalu|tropic|
+penang|MY|ジョージタウン（ペナン）|George Town (Penang)|seasia|George Town
+maputo|MZ|マプト|Maputo|africa|
+windhoek|NA|ウィントフック|Windhoek|africa|
+noumea|NC|ヌメア|Nouméa|island|
+abuja|NG|アブジャ|Abuja|africa|
+managua|NI|マナグア|Managua|latin|
+thehague|NL|ハーグ|The Hague|brick|
+oslo|NO|オスロ|Oslo|nordic|
+kathmandu|NP|カトマンズ|Kathmandu|nepal|
+wellington|NZ|ウェリントン|Wellington|namerica|
+auckland|NZ|オークランド|Auckland|glass|Auckland Region
+christchurch|NZ|クライストチャーチ|Christchurch|white|
+muscat|OM|マスカット|Muscat|whitemed|
+panama|PA|パナマシティ|Panama City|glass|Panamá
+lima|PE|リマ|Lima|andes|
+portmoresby|PG|ポートモレスビー|Port Moresby|island|
+cebu|PH|セブ|Cebu|seasia|Cebu City
+davao|PH|ダバオ|Davao|seasia|Davao City
+islamabad|PK|イスラマバード|Islamabad|southasia|
+karachi|PK|カラチ|Karachi|southasia|
+warsaw|PL|ワルシャワ|Warsaw|central|
+lisbon|PT|リスボン|Lisbon|med|
+koror|PW|コロール|Koror|island|
+asuncion|PY|アスンシオン|Asunción|latin|
+encarnacion|PY|エンカルナシオン|Encarnación|latin|
+doha|QA|ドーハ|Doha|gulf|
+bucharest|RO|ブカレスト|Bucharest|central|
+belgrade|RS|ベオグラード|Belgrade|redroof|
+vladivostok|RU|ウラジオストク|Vladivostok|east|
+saintpetersburg|RU|サンクトペテルブルク|Saint Petersburg|piter|
+khabarovsk|RU|ハバロフスク|Khabarovsk|east|
+yuzhnosakhalinsk|RU|ユジノサハリンスク|Yuzhno-Sakhalinsk|east|
+kigali|RW|キガリ|Kigali|africa|
+riyadh|SA|リヤド|Riyadh|gulf|
+jeddah|SA|ジッダ|Jeddah|sand|
+honiara|SB|ホニアラ|Honiara|island|
+victoria|SC|ヴィクトリア|Victoria|island|
+khartoum|SD|ハルツーム|Khartoum|arid|
+stockholm|SE|ストックホルム|Stockholm|nordic|
+ljubljana|SI|リュブリャナ|Ljubljana|redroof|
+bratislava|SK|ブラチスラヴァ|Bratislava|redroof|
+dakar|SN|ダカール|Dakar|africa|
+juba|SS|ジュバ|Juba|earth|
+sansalvador|SV|サンサルバドル|San Salvador|latin|
+chiangmai|TH|チェンマイ|Chiang Mai|seasia|Mueang Chiang Mai
+dushanbe|TJ|ドゥシャンベ|Dushanbe|east|
+dili|TL|ディリ|Dili|seasia|
+ashgabat|TM|アシガバート|Ashgabat|marble|
+tunis|TN|チュニス|Tunis|whitemed|
+nukualofa|TO|ヌクアロファ|Nuku‘alofa|island|
+ankara|TR|アンカラ|Ankara|med|
+portofspain|TT|ポートオブスペイン|Port of Spain|carib|
+daressalaam|TZ|ダルエスサラーム|Dar es Salaam|africa|
+kyiv|UA|キーウ|Kyiv|central|
+kampala|UG|カンパラ|Kampala|africa|
+atlanta|US|アトランタ|Atlanta|namerica|
+anchorage|US|アンカレジ|Anchorage|namerica|
+sanfrancisco|US|サンフランシスコ|San Francisco|namerica|
+seattle|US|シアトル|Seattle|namerica|
+chicago|US|シカゴ|Chicago|namerica|
+detroit|US|デトロイト|Detroit|namerica|
+denver|US|デンバー|Denver|namerica|
+nashville|US|ナッシュビル|Nashville|namerica|
+houston|US|ヒューストン|Houston|glass|
+honolulu|US|ホノルル|Honolulu|tropic|
+boston|US|ボストン|Boston|namerica|
+portland|US|ポートランド|Portland|namerica|Oregon
+miami|US|マイアミ|Miami|glass|
+losangeles|US|ロサンゼルス|Los Angeles|namerica|
+montevideo|UY|モンテビデオ|Montevideo|latin|
+tashkent|UZ|タシュケント|Tashkent|east|
+caracas|VE|カラカス|Caracas|latin|
+danang|VN|ダナン|Da Nang|seasia|
+hochiminh|VN|ホーチミン|Ho Chi Minh City|seasia|
+portvila|VU|ポートビラ|Port-Vila|island|
+apia|WS|アピア|Apia|island|
+pristina|XK|プリシュティナ|Pristina|redroof|
+sanaa|YE|サヌア|Sanaa|earth|
+pretoria|ZA|プレトリア|Pretoria|africa|
+lusaka|ZM|ルサカ|Lusaka|africa|
+harare|ZW|ハラレ|Harare|africa|
+niamey|NE|ニアメ|Niamey|earth|
+portoalegre|BR|ポルトアレグレ|Porto Alegre|latin|
+siemreap|KH|シェムリアップ|Siem Reap|seasia|
+ramallah|PS|ラマッラ|Ramallah|limestone|
+kaohsiung|TW|高雄|Kaohsiung|korea|
+`;
+// CITY3D_WORLD:ここまで
+for (const line of CITY3D_WORLD.trim().split("\n").filter(Boolean)) {
+  const [id, a2, ja, en, look, key] = line.split("|");
+  CITY3D.push({ id, a2, ja, en, look, alt: key ? [key] : [] });
+}
 let city3dLoad = null;
-function city3dButton(match) {
+function city3dButton(match, all = false) {   // all: 国のカード。都市が2つ以上あれば数も出す（開いた画面の一覧で選べる）
   const c = ARTIFACT ? null : CITY3D.find(match);
   if (!c) return null;
+  const n = all ? CITY3D.filter(match).length : 1, more = n > 1 ? n : 0;
   const b = el("button", { type: "button", class: "callout-tour quiet", onclick: async () => {
     b.disabled = true;
     try {
-      city3dLoad ||= new Promise((ok, ng) => document.head.append(el("script", { src: "city3d.js?v=20261231a", onload: ok, onerror: ng })));
+      city3dLoad ||= new Promise((ok, ng) => document.head.append(el("script", { src: "city3d.js?v=20261231i", onload: ok, onerror: ng })));
       await city3dLoad;
-      window.City3D.open(c.id, { lang: state.lang });
+      window.City3D.open(c.id, { lang: state.lang, cities: CITY3D, country: (a2) => state.byA2.get(a2) });
     } catch (e) {
       console.error(e); city3dLoad = null;
       b.textContent = L("読み込めませんでした。もう一度押してください", "Couldn't load. Tap to try again");
     }
     b.disabled = false;
-  } }, L(`🏙 ${c.ja}を3Dで見る`, `🏙 ${c.en} in 3D`));
+  } }, more ? L(`🏙 ${c.ja}など${more}都市を3Dで見る`, `🏙 ${c.en} & ${more - 1} more in 3D`) : L(`🏙 ${c.ja}を3Dで見る`, `🏙 ${c.en} in 3D`));
   return b;
 }
 
@@ -666,7 +896,7 @@ function fillCallout() {
     NO_DOMESTIC_TOUR.has(c.a2) ? null : el("button", { type: "button", class: "callout-tour", onclick: () => startTour(c.a2) },
       L("🧭 国内ツアーを始める", "🧭 Start a tour of this country")),
     el("button", { type: "button", class: "callout-tour quiet", onclick: () => goToCountryAirport(c.a2) }, L("✈ ここへ行く", "✈ Go here")),
-    city3dButton((x) => x.a2 === c.a2),
+    city3dButton((x) => x.a2 === c.a2, true),
     anthemButton(c.a2, { compact: true }),
     // アプリ版: このカードから通知の登録（国・都市）ができる
     alertButton(c.a2, { compact: true }),
@@ -1608,7 +1838,7 @@ function openMissionCard(m) {
       link(MEDI_INDEX, L("世界の医療事情・国の一覧 ↗", "MOFA medical info index ↗"))),
     c ? el("button", { type: "button", class: "callout-tour", onclick: () => { closeMissionCard(); location.hash = m.a2; } }, L(`📰 ${cname(c)}のニュースを見る`, `📰 ${cname(c)} news`)) : null,
     el("button", { type: "button", class: "callout-tour quiet", onclick: () => { closeMissionCard(); goToNearestAirport(m.center); } }, L("✈ ここへ行く", "✈ Go here")),
-    city3dButton((x) => x.en === m.city_en),
+    city3dButton((x) => x.a2 === m.a2 && (x.en === m.city_en || x.alt?.includes(m.city_en))),
     el("p", { class: "muted small mc-note" }, L("「世界の医療事情」は外務省のサイト内をその国名で検索した結果を開きます。", "The MOFA link searches the ministry's site for this country.")),
   ].filter(Boolean));
   card.hidden = false;
@@ -1864,7 +2094,7 @@ function openCityCard(c) {
     el("div", { class: "city-aqi" }, aqiBadge(c.aqi), c.pm25 != null ? el("span", { class: "muted" }, ` PM2.5 ${c.pm25} µg/m³`) : null),
     el("p", { class: "city-note" }, L(`目安：${lv.note[0]}`, `Guide: ${lv.note[1]}`)),
     d?.generated_at ? el("p", { class: "muted small mc-note" }, L(`${fmtDateTime(d.generated_at)} 時点の値（毎朝更新・予測値）`, `As of ${fmtDateTime(d.generated_at)} (updated daily, forecast data)`)) : null,
-    city3dButton((x) => x.en === c.en),
+    city3dButton((x) => x.a2 === c.a2 && (x.en === c.en || x.alt?.includes(c.en))),
     el("div", { class: "city-air" }, el("span", { class: "muted small" }, L("近くの空港を探しています…", "Finding nearby airports…"))),
     country ? el("button", { type: "button", class: "callout-tour quiet", onclick: () => { closeCityCard(); location.hash = c.a2; } },
       L(`📰 ${cname(country)}のいまの値とニュース`, `📰 ${cname(country)}: live values and news`)) : null,

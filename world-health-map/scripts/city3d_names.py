@@ -6,6 +6,9 @@
 個人の住まい（マンション・アパート・大使公邸など）の名前は入れない。
 """
 import json, math, os, re
+from city3d_more import TOP as MORE
+from city3d_pick import pick
+from city3d_world import WORLD
 
 # 種類: (日本語の説明, 英語の説明)
 CHECK = ("診療しているかどうかは、公式の情報で確かめてください。", "Please check official information for current services.")
@@ -173,13 +176,14 @@ TOP = {
         ('السادات', 'station', 'サダト駅', 'Sadat Station', 'タハリール広場の下の地下鉄の駅。', 'The metro station under Tahrir Square.'),
     ],
 }
+TOP.update(MORE)
 # 日本語の呼び名が決まっている場所（段階2・3）
 JA = {"Charles de Gaulle-Étoile": "シャルル・ド・ゴール＝エトワール駅", "Charles de Gaulle — Étoile": "シャルル・ド・ゴール＝エトワール駅", "Trocadéro": "トロカデロ駅", "Musée du quai Branly": "ケ・ブランリ美術館", "Maison de la Culture du Japon": "パリ日本文化会館",
       "Musée d'Art Moderne de Paris": "パリ市立近代美術館", "Times Tower": "タイムズタワー", "Teleposta Towers": "テレポスタタワー", "Jeevanjee Gardens": "ジーバンジー・ガーデン", "Central Park": "セントラルパーク", "Nairobi City Hall": "ナイロビ市庁舎", "University of Nairobi - Main Campus": "ナイロビ大学"}
 
 HOME = re.compile(r"マンション|アパート|ハイツ|ハウス|コーポ|レジデン|メゾン|パレス|ハイム|コート|住宅|社宅|寮|宿舎|公邸|邸$|宅$|荘$|仮称|工事|résidence|residence|apartment|\bflats?\b|hostel|condomin|edif[ií]cio residencial", re.I)
 OFFICE = re.compile(r"ビル|タワー|センター|会館|ホール|ホテル|プラザ|ヒルズ|庁|局|署|銀行|本社|学校|学園|大学|図書館|郵便|百貨店|building|tower|cent(er|re)|plaza|hall|bank|hotel|house$|mall|office|school|university|library", re.I)
-FOREIGN = re.compile(r"[\u0370-\u1fff]")
+FOREIGN = re.compile(r"[\u0370-\u1cff\u1f00-\u1fff\uac00-\ud7a3]")   # ベトナム語の文字（\u1e00-\u1eff）は読めるので入れない
 ODD = re.compile(r"enhancement|hair|aesthetic|cosmetic|wellbeing|sleep|psych|dermat|sex", re.I)   # 旅行者の受診先にならない専門の診療所など
 MEDICAL = re.compile(r"clini|health|medic|hospital|dispensary|centre|center|irm|radiolog|クリニック|診療所|病院|医院|メディカル", re.I)
 WORK = {"commercial", "office", "hotel", "retail", "public", "government", "government_office", "civic", "school", "university", "college", "hospital", "train_station", "museum", "church", "cathedral", "chapel", "mosque", "temple", "shrine", "industrial", "warehouse", "transportation", "palace"}
@@ -213,6 +217,13 @@ def kind_of(t):
         if b in WORK or OFFICE.search(t["name"]):
             return ("public" if b in ("public", "government", "government_office", "civic") else "building"), 3
     return None
+
+
+def mission(city):
+    """その都市の日本の公館の名前（missions.json）"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    ms = [(m["ja"], m["en"]) for m in json.load(open(os.path.join(here, "..", "data", "missions.json")))["missions"] if m["city_en"] == WORLD[city]["key"]]
+    return ms[0] if ms else ("日本の在外公館", "Diplomatic mission of Japan")
 
 
 def names(city, src, buildings, lat0, lon0, limit, inside):
@@ -259,7 +270,20 @@ def names(city, src, buildings, lat0, lon0, limit, inside):
         used.append((same(ja), x, z))
         used.append((same(en), x, z))
 
-    for raw, kind, ja, en, dja, den, *fix in TOP[city]:
+    if city in WORLD:   # 手で選んでいない都市は、Wikidata から選ぶ
+        osm = {}
+        for t, x, z in got:
+            if "wikidata" in t:
+                osm.setdefault(t["wikidata"], (x, z))
+        for q, kind, ja, en, dja, den, x, z in pick(city, src, osm, xy, limit):
+            add(x, z, height(x, z), 1, kind, ja, en, dja or (KIND[kind][0] if den else None), den or (KIND[kind][1] if dja else None))
+            used.extend((same(t["name"]), u, v) for t, u, v in got if t.get("wikidata") == q)
+        for t, x, z in got:   # 日本の大使館・総領事館など
+            if t.get("office") == "diplomatic" and t.get("country") == "JP" and not re.search("residence|公邸|cultur|文化|information|JICA|JETRO", t["name"] + t.get("name:en", ""), re.I):
+                add(x, z, height(x, z), 1, "embassy", *mission(city), "日本の在外公館。開いている時間や窓口は、公式の情報で確かめてください。", "Japanese diplomatic mission. Please check official information for opening hours.")
+                used.append((same(t["name"]), x, z))
+                break
+    for raw, kind, ja, en, dja, den, *fix in TOP.get(city, []):
         if fix:
             h, (x, z) = fix[0], xy(fix[1], fix[2])
         else:
@@ -291,13 +315,15 @@ def names(city, src, buildings, lat0, lon0, limit, inside):
             if tall >= 180:
                 tier = 2
         found.append((tier, kind, t, x, z))
-    hosp = [f[2]["name"] for f in found if f[1] == "hospital"] + [x[0] for x in TOP[city] if x[1] == "hospital"]
+    hosp = [f[2]["name"] for f in found if f[1] == "hospital"] + [x[0] for x in TOP.get(city, []) if x[1] == "hospital"]
     found = [f for f in found if not (f[1] == "hospital" and any(f[2]["name"] != h and f[2]["name"] in h for h in hosp))]
     found.sort(key=lambda f: (f[0], "wikidata" not in f[2]))
     for tier, kind, t, x, z in found:
         n = re.sub(r"\s*;\s*", "・", t["name"].strip(" ,"))
         ja = t.get("name:ja") or JA.get(n) or n
         en = t.get("name:en") or n
+        if city == "hongkong" and "name:ja" not in t:   # 「中環 Central」のように2つ並ぶ名前は、漢字の方を使う
+            ja = re.sub(r"\s+[A-Za-z(].*$", "", ja) or ja
         if FOREIGN.search(ja):   # 読めない文字（アラビア文字・タイ文字など）は英語の名前で出す。無ければ出さない
             ja = en
         if FOREIGN.search(ja) or FOREIGN.search(en):
@@ -315,7 +341,7 @@ def names(city, src, buildings, lat0, lon0, limit, inside):
                 ja = c[0] + "大使館"
         if kind == "station" and re.search(r"[ぁ-んァ-ヶ一-龠]", ja) and not ja.endswith("駅"):
             ja += "駅"
-        near = 350 if kind in ("station", "park") else 9999 if kind == "embassy" else 120
+        near = 350 if kind in ("station", "park") else 9999 if kind == "embassy" else 400 if kind == "sight" else 120
         if any(a in (same(ja), same(n), same(en)) and math.hypot(u - x, v - z) < near for a, u, v in used):
             continue
         h = height(x, z)
@@ -323,6 +349,16 @@ def names(city, src, buildings, lat0, lon0, limit, inside):
             dja, den = f"高さ約{round(h)}メートル（地図データの登録または推定）。", f"About {round(h)} m tall (recorded or estimated in the map data)."
         add(x, z, h, tier, kind, ja, en, dja, den)
         used.append((same(n), x, z))
+    for o in out:   # 個人の診療所は、近づいたときだけ
+        if city in WORLD and o[3] < 3 and re.search(r"clinic dr\b|\bdr\b.*clinic", o[5] + " " + o[6], re.I):
+            o[3] = 3
+    if city in WORLD:   # 名所が少ない都市は、段階2の場所を種類が偏らないように引き上げる
+        kinds = [o[4] for o in out if o[3] == 1]
+        for most in (1, 2):
+            for o in out:
+                if len(kinds) < 7 and o[3] == 2 and o[4] not in ("embassy", "clinic", "building") and kinds.count(o[4]) < most and all(math.hypot(o[0] - q[0], o[1] - q[1]) > 120 for q in out if q[3] == 1):
+                    o[3] = 1
+                    kinds.append(o[4])
     n = [sum(o[3] == k for o in out) for k in (1, 2, 3)]
     print(f"  名前: 段階1 {n[0]}・段階2 {n[1]}・段階3 {n[2]}")
     return out
