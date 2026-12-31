@@ -3890,6 +3890,25 @@ def t_daily_fix_1230(app):
     ok("受診者の構成比" in r["heads"] and "疾病分類別の件数" in r["heads"] and not any("地域" in h for h in r["heads"] if h in ("構成比（地域別）", "疾病分類×地域")), f"1地域の見出し: {r['heads']}")
     eq(app.errors, [], "画面のエラー")
 
+@test("12-31 の日替わりチェックの指摘：AI分析のまとめで回答がないときの案内、1公館で報告公館数の列なし、頚椎ヘルニア・熱ストレス・膵嚢胞などの分類")
+def t_daily_fix_1231(app):
+    c = app.js("['頚椎ヘルニア', '腰椎ヘルニア', '鼠径ヘルニア', '熱ストレス', '時差勤務', '抗マラリア薬', '膵嚢胞', '乳房切除後疼痛症候群', '非心臓性胸痛', 'O157', 'ニキビ', 'たむし', '肩の痛み', '入眠困難', '咬み傷', '植皮', '自傷行為'].map(w => shortCat(classify(w)))")
+    eq(c, ["筋骨格", "筋骨格", "消化器", "外傷・中毒", "検診・予防接種等(Z)", "検診・予防接種等(Z)", "消化器", "神経", "症状・徴候", "感染症", "皮膚", "感染症", "筋骨格", "精神・行動", "外傷・中毒", "検診・予防接種等(Z)", "精神・行動"], "12-31 の分類")
+    blk = """async (o) => { const bl = (await reportBlocksFor('2026-08', new Set(['stats']), null, o)).blocks.filter(e => e && e.nodeType === 1);
+      return bl.flatMap(e => [...(e.tagName === 'TABLE' ? [e] : e.querySelectorAll('table'))]).map(t => [...t.querySelectorAll('th')].map(x => x.textContent).join('|')); }"""
+    p1 = app.js("Object.values(state.reports).filter(r => r.month === '2026-08').map(r => r.post)[0]")
+    hs = app.js(f"({blk})({{ span: 12, regions: [], posts: ['{p1}'], stats: ['watch'] }})")
+    ok(hs and not any("報告公館数" in h for h in hs), f"1公館なのに報告公館数の列: {hs}")
+    hs2 = app.js(f"({blk})({{ span: 12, regions: [], posts: [], stats: ['watch'] }})")
+    ok(any("報告公館数" in h for h in hs2), f"複数公館で報告公館数の列がない: {hs2}")
+    app.js("state.aiNotes = []")
+    app.tab("report")
+    app.js("document.querySelectorAll('[data-rpur]').forEach(c => { if (c.checked) { c.checked = false; c.dispatchEvent(new Event('change')); } }); const a = document.querySelector('[data-rpur=\"ai\"]'); a.checked = true; a.dispatchEvent(new Event('change'));")
+    note = app.js("document.getElementById('rpurNote').textContent")
+    ok("保存したAIの回答はまだありません" in note and "項目を1個" in note, f"AI分析のまとめの案内: {note}")
+    ok(app.js("!!document.getElementById('rpurGoAi')"), "AI分析のタブへのボタンがない")
+    eq(app.errors, [], "画面のエラー")
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")

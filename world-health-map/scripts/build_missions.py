@@ -62,6 +62,17 @@ MISSIONS = [
     ("東南アジア諸国連合日本政府代表部", "Mission of Japan to ASEAN", "ID", "Jakarta", "ジャカルタ", -6.208, 106.823, "https://www.asean.emb-japan.go.jp/"),
 ]
 
+# Wikidata から取れない公館（2026-12-31 に Wikipedia「日本の在外公館の一覧」と照らし合わせて足した）
+EXTRA = [
+    ("在ニジェール日本国大使館", "Embassy of Japan, Niamey", "embassy", "NE", "Niamey", "ニアメ", 13.51, 2.11, ""),
+    ("在ポルトアレグレ領事事務所", "Consular Office of Japan, Porto Alegre", "consular_office", "BR", "Porto Alegre", "ポルトアレグレ", -30.03, -51.23, ""),
+    ("在シェムリアップ領事事務所", "Consular Office of Japan, Siem Reap", "consular_office", "KH", "Siem Reap", "シェムリアップ", 13.36, 103.86, ""),
+]
+# Wikidata に日本語名が無い公館
+JA_FIX = {"Embassy of Japan, Belmopan": "在ベリーズ日本国大使館", "Embassy of Japan, Sanaa": "在イエメン日本国大使館", "Consular Office of Japan, Kota Kinabalu": "在コタキナバル領事事務所"}
+# Wikidata の所在地が省・州までしかなく、別の都市に置かれてしまう公館の位置
+POS_FIX = {"Dalian": (38.92, 121.64), "Qingdao": (36.07, 120.38), "Nashville": (36.16, -86.78)}
+
 
 def point(s: str | None):
     m = re.match(r"Point\(([-\d.]+) ([-\d.]+)\)", s or "")
@@ -178,10 +189,17 @@ def main() -> None:
                     "city_en": city_en or "", "city_ja": city_ja or "", "site": site, "wd": o["m"].rsplit("/", 1)[1]})
     for ja, en, a2, cen, cja, lat, lon, site in MISSIONS:
         out.append({"ja": ja, "en": en, "type": "permanent_mission", "a2": a2, "lat": lat, "lon": lon, "city_en": cen, "city_ja": cja, "site": site, "wd": ""})
+    for ja, en, kind, a2, cen, cja, lat, lon, site in EXTRA:
+        if not any(m["city_en"] == cen and m["type"] == kind for m in out):
+            out.append({"ja": ja, "en": en, "type": kind, "a2": a2, "lat": lat, "lon": lon, "city_en": cen, "city_ja": cja, "site": site, "wd": ""})
+    for m in out:
+        m["ja"] = JA_FIX.get(m["ja"], m["ja"])
+        if m["city_en"] in POS_FIX:
+            m["lat"], m["lon"] = POS_FIX[m["city_en"]]
     # 同じ国の大使館が2つあるとき（古い項目など）は、ホームページのある方を残す
     seen, final = {}, []
     for m in sorted(out, key=lambda m: (m["type"] != "embassy", not m["site"].endswith("emb-japan.go.jp/") and "emb-japan" not in m["site"])):
-        key = (m["type"], m["a2"]) if m["type"] == "embassy" else (m["type"], m["ja"])
+        key = (m["type"], m["a2"]) if m["type"] == "embassy" else m["ja"]
         if key in seen:
             continue
         seen[key] = True

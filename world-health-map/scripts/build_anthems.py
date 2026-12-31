@@ -81,26 +81,38 @@ MANUAL = {
     "IR": "Sorude Melliye Jomhuriye Eslâmiye Irân (Instrumental).wav",
     "CW": "National Anthem Curaçao - Himno di Kòrsou (Instrumental).ogg",
     "IT": "National anthem of Italy - U.S. Navy Band (long version).ogg",
+    # 前は単語の発音（1秒）を国歌とまちがえていたか、録音が Commons から消えた国（2026-12-31）
+    "PT": "A Portuguesa - Banda do Batalhão da Guarda Presidencial, 2025.ogg",
+    "BT": "National Anthem of Bhutan “Druk tsendhen”.ogg",
+    "GL": "Nuna Asiilasooq.wav",
 }
+# Wikidata から名前が取れない国の、国歌の名前
+NAMES = {"PT": ("ア・ポルトゥゲーザ", "A Portuguesa")}
+MIN_SECONDS = 20   # これより短い録音は国歌ではない（国名の発音など）
 # 今の国歌の録音が Commons にない国（Wikidata の録音が昔の国歌だった）。ボタンを出さない
 NO_RECORDING = {"BA"}   # ボスニア・ヘルツェゴビナ: 1999 年までの国歌 Jedna si jedina しかない（2026-12-13）
 
 
-def commons_search(q: str) -> list[str]:
+def commons_search(q: str) -> list[str] | None:
+    """録音のファイル名の一覧。混んでいて探せなかったときは None（「見つからない」と区別する）"""
     url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(
-        {"action": "query", "list": "search", "srnamespace": 6, "srlimit": 15, "format": "json", "srsearch": f"{q} filemime:audio"})
+        {"action": "query", "generator": "search", "gsrnamespace": 6, "gsrlimit": 15, "format": "json",
+         "gsrsearch": f"{q} filetype:audio", "prop": "imageinfo", "iiprop": "size"})
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    for attempt in range(6):
+    for attempt in range(4):
         try:
             data = json.loads(urllib.request.urlopen(req, timeout=60).read())
             time.sleep(3)   # Commons に負担をかけないよう、ゆっくり探す
-            return [x["title"].split(":", 1)[1] for x in data.get("query", {}).get("search", [])]
-        except urllib.error.HTTPError as e:
-            if e.code != 429 or attempt == 5:
-                print(f"  Commons を探せませんでした（{q}）: {e}", file=sys.stderr)
-                return []
-            time.sleep(70)
-    return []
+            if "error" not in data:
+                pages = sorted(data.get("query", {}).get("pages", {}).values(), key=lambda x: x.get("index", 0))
+                return [x["title"].split(":", 1)[1] for x in pages
+                        if (x.get("imageinfo") or [{}])[0].get("duration", 0) >= MIN_SECONDS]
+        except (urllib.error.URLError, TimeoutError):
+            pass
+        if attempt < 3:
+            time.sleep(20)
+    print(f"  Commons が混んでいて探せませんでした（{q}）", file=sys.stderr)
+    return None
 
 
 def score(filename: str) -> int:
@@ -131,25 +143,37 @@ def main() -> None:
         if "audio" in r:
             o["files"].add(urllib.parse.unquote(r["audio"]["value"].rsplit("/", 1)[1]))
     countries = {c["a2"]: c for c in json.loads((ROOT / "data/countries.json").read_text(encoding="utf-8"))}
+    old_path = ROOT / "data/anthems.json"
+    old = json.loads(old_path.read_text(encoding="utf-8"))["anthems"] if old_path.exists() else {}
     out = {}
     missing = []
     for a2 in sorted(set(by) | set(countries)):
         if a2 in SKIP or a2 in NO_RECORDING or a2 not in countries:
             continue
         o = by.get(a2, {"ja": "", "en": "", "files": set()})
+        if a2 in NAMES and not (o["ja"] or o["en"]):
+            o["ja"], o["en"] = NAMES[a2]
         files = [f for f in sorted(o["files"], key=lambda f: -score(f)) if not f.lower().endswith((".mid", ".midi"))]
         if a2 in MANUAL:
             files = [MANUAL[a2]]
         if not files and a2 not in UK_TERRITORIES and a2 not in SOVEREIGN:
             # Commons で探す（国歌の名前 → 「National anthem of 国名」の順）
             names = SEARCH_EXTRA.get(a2, []) + ([o["en"]] if o["en"] else []) + [f"National anthem of {countries[a2]['en']}"]
+            failed = False
             for q in names:
-                hits = [f for f in commons_search(q) if not f.lower().endswith((".mid", ".midi"))]
+                found = commons_search(q)
+                if found is None:
+                    failed = True
+                    continue
+                hits = [f for f in found if not f.lower().endswith((".mid", ".midi"))]
                 key = q.lower().replace("national anthem of ", "")
                 hits = [f for f in hits if key.split()[0] in f.lower() or countries[a2]["en"].lower().split()[0] in f.lower()]
                 if hits:
                     files = sorted(hits, key=lambda f: -score(f))
                     break
+            if not files and failed and a2 in old:   # 探せなかっただけなら、前回の分を残す
+                out[a2] = old[a2]
+                continue
         if not files:
             missing.append(a2)
             continue

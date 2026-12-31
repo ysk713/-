@@ -9326,8 +9326,17 @@ function pageReport() {
     // 公館別サマリー（サマリーのタブで作った文）は1か月ごとなので、期間を「直近1か月」にする
     if (ps.some((x) => x.oneMonth)) { const mo = (sumMonths()[0] || [latest])[0]; if (span !== 1 || m !== mo) setOneMonth(mo); note += `公館別サマリーは1か月ごとの文なので、期間を${fmtMonth(mo)}の1か月にしました${sumMonths().length ? "（サマリーのタブで保存したサマリーのある、いちばん新しい月）" : ""}。`; }
     if (need && mode === "recent" && span && span < need) { recentSpan = need; savePref("reportSpan", recentSpan); periodChanged(); note += `傾向を見るため、期間を「直近${need}か月」にしました。`; }
-    $("#rpurNote").textContent = note;
     showStatPick();
+    // 実際に選べた項目の数を出す（「AI分析のまとめ」で保存した回答がないと、AIの章は選べない。12-31）
+    const nSec = chosen().length;
+    note = note.replace(/レポートの項目を\d+個/, `レポートの項目を${nSec}個`);
+    $("#rpurNote").textContent = note;
+    if (ps.some((x) => x.k === "ai") && !notesAll.some((x) => x.kind !== "overview")) {
+      const w = document.createElement("span"); w.className = "keep";
+      w.innerHTML = '<br>保存したAIの回答はまだありません。AI分析のタブで回答を貼り付けて保存すると、このレポートに「AI分析の結果」として入ります（いまのままでは全体概況だけになります）。 <button type="button" class="ghost" id="rpurGoAi">AI分析のタブへ</button>';
+      $("#rpurNote").appendChild(w);
+      $("#rpurGoAi").onclick = () => goPage("ai");
+    }
   };
   document.querySelectorAll("[data-rpur]").forEach((c) => (c.onchange = applyPurposes));
   $("#rpriv").onchange = () => savePref("reportPrivMental", $("#rpriv").checked);
@@ -10298,7 +10307,9 @@ async function statsBlocks(m, span, items, noteIds = null) {
         : [t, ...monthsShown.map(() => "―"), (() => { const ps = obPostsFor(fn); return ps.length ? `0（患者の報告なし。丙表では流行・増加の報告あり：${ps.slice(0, 4).join("・")}${ps.length > 4 ? ` ほか${ps.length - 4}公館` : ""}）` : "0（該当する病名なし）"; })(), "0"]; });
     // 期間中ずっと0で丙表の報告もない群（「0（該当する病名なし）」）は表から外し、表の下に1行でまとめる（12-29）
     const none = rows.filter((r) => r[r.length - 2] === "0（該当する病名なし）"), shown = rows.filter((r) => !none.includes(r));
-    if (shown.length) out.push(TABLE(["疾患群", ...monthsShown.map((mm) => `${Number(mm.slice(5))}月`), "期間の計", "報告公館数"], shown));
+    // 1公館だけのときは「報告公館数」の列（全部1）を出さない（12-31）
+    const onePostW = new Set(facts.map((f) => f.post)).size <= 1;
+    if (shown.length) out.push(TABLE(["疾患群", ...monthsShown.map((mm) => `${Number(mm.slice(5))}月`), "期間の計", ...(onePostW ? [] : ["報告公館数"])], onePostW ? shown.map((r) => r.slice(0, -1)) : shown));
     if (none.length) out.push(P(`期間中に該当する病名なし：${none.map((r) => r[0]).join("・")}`, "rp-note"));
     if (monthsShown.length >= 2) {
       const pal = ["#c0392b", "#e67e22", "#2a78d6", "#8e44ad", "#7f8c8d", "#27ae60", "#d81b60", "#16a085", "#a0522d"];
@@ -10396,7 +10407,8 @@ async function statsBlocks(m, span, items, noteIds = null) {
     for (const f of facts) for (const d of f.dl) if (d.c === Z) { const k = (ZK.find(([, re]) => re.test(d.n)) || ["その他"])[0]; (t[k] ||= { v: 0, posts: new Set() }).v += d.k; t[k].posts.add(f.post); }
     const all = sum(Object.values(t), (o) => o.v);
     if (!all) out.push(P("期間に検診・予防接種（Z）の報告がありません"));
-    else out.push(TABLE(["内容", "件数", "割合", "報告公館数"], Object.entries(t).sort((a, b) => (a[0] === "その他") - (b[0] === "その他") || b[1].v - a[1].v).map(([k, o]) => [k, String(o.v), Math.round(100 * o.v / all) + "%", String(o.posts.size)])));
+    else { const one = new Set(facts.map((f) => f.post)).size <= 1;
+      out.push(TABLE(["内容", "件数", "割合", ...(one ? [] : ["報告公館数"])], Object.entries(t).sort((a, b) => (a[0] === "その他") - (b[0] === "その他") || b[1].v - a[1].v).map(([k, o]) => [k, String(o.v), Math.round(100 * o.v / all) + "%", ...(one ? [] : [String(o.posts.size)])]))); }
     out.push(P("※乙表で「検診・予防接種等（Z）」に分類した病名を、含まれる語で分けています。「予防接種（種類の記載なし）」が多いときは、乙表にワクチンの種類まで書く（例：A型肝炎ワクチン接種）と、種類ごとの集計ができます。", "rp-note"));
   }
   if (on("infer")) {
