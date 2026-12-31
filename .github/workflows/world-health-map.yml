@@ -53,4 +53,10 @@ jobs:
           git config user.email "41898181+github-actions[bot]@users.noreply.github.com"
           git add world-health-map/data/news world-health-map/data/translations.json world-health-map/data/vaccines.json world-health-map/data/anthems.json
           git diff --cached --quiet || git commit -m "医療情報データを更新 ($(date -u +%Y-%m-%d))"
-          git push
+          # 収集している間（約45分）に別の更新が入っていたら、それを取り込んでから送り直す
+          for i in 1 2 3 4 5; do
+            git push && exit 0
+            git pull --rebase || exit 1
+            sleep 5
+          done
+          exit 1
