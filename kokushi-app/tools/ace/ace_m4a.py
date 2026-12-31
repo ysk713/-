@@ -11,7 +11,7 @@ for i, sub in enumerate(A.SUBJECTS, 1):
     if sys.argv[1:] and sub not in sys.argv[1:]:
         continue
     ks = [k for k in [sub] + [f"{sub}#{t}" for t in range(2, 30)] if k in meta]
-    gs = [GJ[meta[k].get("genre", "hiphop")] for k in ks]
+    gs = [GJ.get(meta[k].get("genre", "hiphop"), A.new_styles.G.get(meta[k].get("genre"), ("",))[0]) for k in ks]
     stem = f"{i:02d}_{sub.replace('・', '')}_{'・'.join(gs)}"
     for old in glob.glob(os.path.join(OUT, f"{i:02d}_*.m4a")):
         os.remove(old)

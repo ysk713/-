@@ -11,10 +11,11 @@
       確認用の歌詞 songs-raw/<id>.txt（リポジトリには入れない）
 """
 import json, os, re, sys, random, hashlib, time
+import new_styles   # 増やす160曲のジャンル・声・歌い方（2026-12-30）
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(os.path.dirname(HERE))
-OUT = os.path.join(HERE, "songs-raw")
+OUT = os.environ.get("ACE_OUT") or os.path.join(HERE, "songs-raw")   # ACE_OUT：増やす曲を、いまの曲と混ざらない別の場所に作る（2026-12-30）
 ACE = os.path.expanduser("~/AIworkplace/tools-ext/ACE-Step-1.5")
 BPM = 96
 SUBJECTS = ["必修", "循環器", "呼吸器", "消化器", "腎・泌尿器", "内分泌・代謝", "血液", "神経", "感染症", "小児",
@@ -45,8 +46,10 @@ DUET_CAPTION = ("Japanese hip hop duet, male rapper and female singer trading pa
                 "the female sings soft emotional ballad melodies, piano and strings, punchy drums, clear Japanese vocals")
 
 
-SONGS_PER = {s: 10 for s in SUBJECTS}   # 1分野3曲のときも、全分野10曲にする（2026-12-08 利用者の希望）
-SONGS_PER.update({"必修": 20, "公衆衛生": 20})   # 必修と公衆衛生は20曲（2026-12-08 利用者の希望）
+SONGS_PER = {s: 20 for s in SUBJECTS}   # 1分野3曲のときも、全分野20曲にする（2026-12-30 利用者の希望。それまでは10曲）
+SONGS_PER.update({"必修": 25, "公衆衛生": 25})   # 必修と公衆衛生は25曲（2026-12-30 利用者の希望。それまでは20曲）
+NEW = os.path.join(HERE, "new_songs.json")   # 増やした曲の過去問の割り当て（new_songs.py で作る）
+NEW_LY = os.path.join(HERE, "new_lyrics.json")   # 使える歌詞が足りない22曲のために新しく書いた歌詞 {曲のキー: [{text, yomi, qid}…]}（2026-12-30。行の終わりの母音をそろえて韻を踏む）
 
 
 def plan(sub, takes):
@@ -72,10 +75,30 @@ os.environ.setdefault("ACESTEP_LM_BACKEND", "mlx")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 
+def with_rhyme(g):
+    """韻を踏んでいない組（「さあ考えろ／答えは」「声に出せ／【答え】」で終わる症例など）の最後を、new_rhyme.json の韻を踏んだ解説に入れかえる（2026-12-30 利用者の希望：韻を大事に）"""
+    p = os.path.join(HERE, "new_rhyme.json")
+    r = (json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}).get(str(g[0][4]))
+    if not r:
+        return g
+    g = [list(x) for x in g]
+    if r["q"]:   # 「問い／【答え】」の1行にまとめ、空いた行に解説を入れる
+        g[-2][0], g[-2][1] = r["q"] + "／" + g[-1][0].split("／")[1].strip(), r["qy"] + " ／ " + g[-1][1].split("／")[1].strip()
+    g[-1][0], g[-1][1] = "／".join(r["e"]), " ／ ".join(r["ey"])
+    return g
+
+
 def pick_lines(sub, n_groups, take=1, avoid=None):
     """分野の2行の組から n_groups 組を選ぶ（分野名で決まる順。毎回同じ組になる）。1行を前半・後半の2行に分けて歌う。
     take 曲目は、その順の次の n_groups 組（曲ごとに別の過去問になる）"""
     gen = json.load(open(os.path.join(APP, "data", "rapgen.json"), encoding="utf-8"))
+    if avoid is None and os.path.exists(NEW_LY):   # 新しく書いた歌詞だけで作る曲
+        ly = json.load(open(NEW_LY, encoding="utf-8")).get(f"{sub}#{take}")
+        if ly:
+            return [dict(l) for l in ly]
+    want = (json.load(open(NEW, encoding="utf-8")) if os.path.exists(NEW) else {}).get(f"{sub}#{take}")
+    if avoid is None and want is None and take > (20 if sub in ("必修", "公衆衛生") else 10):
+        return []   # 増やす曲で、まだ過去問を割り当てていないもの（歌詞が足りない）は作らない
     groups = [g for g in gen.get(sub, []) if len(g) == 2]
     rng = random.Random("ace-" + sub)
     rng.shuffle(groups)
@@ -88,6 +111,9 @@ def pick_lines(sub, n_groups, take=1, avoid=None):
         pick = [groups[(n_groups * (take - 1) + i) % len(groups)] for i in range(min(n_groups, len(groups)))]
     else:
         pick = groups[n_groups * (take - 1):n_groups * take]
+    if avoid is None and want is not None:   # 割り当てた過去問の順に使う（4行の症例の組も使う）
+        by = {str(g[0][4]): g for g in gen.get(sub, [])}
+        pick = [with_rhyme(by[q]) for q in want]
     for g in pick:
         qid = g[0][4]
         for x in g:
@@ -167,6 +193,13 @@ def lyrics_for(lines, rap=True):
                 out.append(tag)
             out.append(sing_text(l["yomi"], l["text"]))
         return "\n".join(out)
+    if isinstance(rap, tuple):   # 増やす曲（new_styles.py）：問題の側と、答え・解説の側で区切りを変える
+        out, prev = [], None
+        for l, s in zip(lines, new_styles.sections(lines, rap)):
+            if s != prev:
+                out.append(rap[s]); prev = s
+            out.append(sing_text(l["yomi"], l["text"]))
+        return "\n".join(out)
     out = ["[Verse - rap]" if rap else "[Verse]"]
     out += [sing_text(l["yomi"], l["text"]) for l in lines]
     return "\n".join(out)
@@ -176,7 +209,77 @@ H2K = str.maketrans({chr(c): chr(c + 0x60) for c in range(0x3041, 0x3097)})
 K2H = str.maketrans({chr(c + 0x60): chr(c) for c in range(0x3041, 0x3097)})
 
 
+_TOK = None
+VOWEL = {c: v for v, cs in {"あ": "あかさたなはまやらわがざだばぱゃぁ", "い": "いきしちにひみりぎじぢびぴぃ", "う": "うくすつぬふむゆるぐずづぶぷゅぅ",
+                            "え": "えけせてねへめれげぜでべぺぇ", "お": "おこそとのほもよろをごぞどぼぽょぉ"}.items() for c in cs}
+
+
+def broken(s):
+    """ACE の歌詞トークン（Qwen3）に渡したとき、文字の途中で割れる数。割れた字は別の音に化けやすい（リドカイン→ヨドカイン。2026-12-30 予備試験で見つけ、国試でも確認）"""
+    global _TOK
+    if _TOK is None:
+        from tokenizers import Tokenizer
+        _TOK = Tokenizer.from_file(os.path.join(ACE, "checkpoints", "Qwen3-Embedding-0.6B", "tokenizer.json"))
+    return sum("\ufffd" in _TOK.decode([i]) for i in _TOK.encode(s).ids)
+
+
+def nobar(w):
+    """のばす音「ー」を、前の字の母音の字に替える（音は同じ。シー→シイ）"""
+    out = ""
+    for c in w:
+        v = VOWEL.get(out[-1:].translate(K2H)) if c == "ー" else None
+        out += (v.translate(H2K) if "ァ" <= out[-1] <= "ヶ" else v) if v else c
+    return out
+
+
+PART = ("から", "まで", "には", "でわ", "なら", "わ", "お", "を", "え", "が", "の", "に", "と", "で", "も", "や")
+_SP = {}
+
+
+def spell_word(w):
+    """1語を、文字の途中で割れない書き方にする（ひらがな・カタカナ・のばす音の書き方だけを変え、読みの音は変えない）。割れなければそのまま"""
+    if w in _SP:
+        return _SP[w]
+    cand = [w]
+    for x in (w, nobar(w)):
+        h, k = x.translate(K2H), x.translate(H2K)
+        cand.append(x)
+        # 助詞を残して本体だけカタカナ → 全部カタカナ → 頭の1字だけカタカナ → 全部ひらがな（「は」は「わ」と歌われるのでカタカナのまま）
+        cand += [k[:-len(p)] + h[-len(p):] for p in PART if h.endswith(p) and len(h) > len(p) + 1]
+        cand += [k, k[:1] + h[1:].replace("は", "ハ"), h.replace("は", "ハ")]
+        cand += [k[:i] + h[i:].replace("は", "ハ") for i in range(2, len(k))] + [h[:i].replace("は", "ハ") + k[i:] for i in range(1, len(k))]
+    _SP[w] = min(cand, key=lambda c: broken("　" + c))   # 同じ数なら先のもの
+    return _SP[w]
+
+
+SING = "now"   # 渡し方。main が環境変数 SING（例 now,kobun＝1回ごとに替える）で切り替える
+
+
+def sing_kobun(y):
+    """古文式の渡し方（2026-12-31。kobun-project/docs/yomi-no-watashikata.md の sing() を国試の読みに合わせたもの。利用者「日本語の読み方は、ラップで古文が一番正確なのでそのやり方を学んで」）。
+    全部ひらがな／「ー」は母音の字（え段は い、お段は う）／語の途中の「は」だけ「ハ」／空白のあとのラ行は前の語につなぐ（行の頭はそのまま）／「し」の後の ぎ・ぜ はカタカナ／助詞の「を」は「お」。
+    区切りの空白は、字が割れにくい全角にする（古文は半角）"""
+    out = ""
+    for c in y.translate(K2H):
+        v = VOWEL.get(out[-1:]) if c == "ー" else None
+        out += {"え": "い", "お": "う"}.get(v, v) if v else c
+    s = re.sub("[ 　]+", " ", out.replace("を", "お")).strip()
+    s = re.sub(r" (?=[らりるれろ])", "", s)
+    s = re.sub(r"(?<=[ぁ-ゖ])は", "ハ", s)
+    s = s.replace("しぎ", "しギ").replace("しぜ", "しゼ").replace("まったく", "マッタク").replace("えいえん", "エイエン")
+    s = re.sub(r"^むらさき", "むうらさき", re.sub(r" (?=むらさき)", "", s))
+    return s.replace(" ", "　")
+
+
 def sing_text(y, text=""):
+    """ACE に渡す歌詞。語の間を全角空白にし（半角空白は次の字とくっついて割れる）、割れる語は書き方を変える（2026-12-30）。SPELL=0 で前の渡し方"""
+    if SING == "kobun":
+        return sing_kobun(y)
+    s = sing_text0(y, text)
+    return s if os.environ.get("SPELL") == "0" else "　".join(spell_word(w) for w in re.split("[ 　]+", s) if w)
+
+
+def sing_text0(y, text=""):
     """ACE に渡す歌詞。助詞の「は」は読みで「わ」にしてあるので、残る「は」は語の中の「は」（肺炎・背部など）。
     ひらがなの「は」だと ACE が「わ」と歌うことがあるので、カタカナの「ハ」で渡す（2026-12-09）"""
     # KANA_MODE=hira：読みのひらがなをそのまま渡す。kata：全部カタカナで渡す。ほか（mix）：下の手直しをして渡す（2026-12-15 比べるため）
@@ -191,6 +294,7 @@ def sing_text(y, text=""):
     y = y.replace("ください", "くだ さい").replace("は", "ハ")
     # ACE が崩して歌う語は、その語を含む語ごとカタカナで渡す（語の途中だけカタカナにすると頭の音を飛ばすことがあるため）。2026-12-15 利用者の指摘：
     # りすく→よすく、ろーしゅつ→でっしゅつ、しひょー→しのう、るびー→のびー、かんそく→けんそく（逆の意味）、べっど→飛ばす、しぼー→しおう
+    # 2026-12-30 利用者の指摘：「優先度が 低いのは」→「ゆうせん」の後が崩れて聞き取れない、「労働が」→「れーどうが」。歌詞では言いかえ（後で いい、働きすぎ）、出る曲は検査で必ず見る
     HARD = ("りすく", "ろーしゅつ", "しひょー", "るびー", "かんそく", "べっど", "しぼー", "ほハば")
     y = " ".join(w.translate(H2K) if any(h in w for h in HARD) else w for w in y.split(" "))
     # 「ふぁ」「てぃ」など小さい ぁぃぅぇぉ の入った外来語は、ひらがなだと「ふあ」と分けて歌うので、その語をカタカナで渡す（2026-12-09 セファゾリン）
@@ -269,6 +373,8 @@ def marks_for(lines, lrc):
 
 
 def main():
+    global SING
+    styles = os.environ.get("SING", "now").split(",")
     args = sys.argv[1:]
     n_groups = int(args[args.index("--groups") + 1]) if "--groups" in args else 6
     voice = "m" if "--male" in args else "f"
@@ -299,6 +405,10 @@ def main():
         # 読みを直したあと：指定した曲だけ、同じ過去問の行のまま、今の rapgen.json の読みで作り直す
         relines = set(json.load(open(args[args.index("--relines") + 1], encoding="utf-8")))
         todo = [p for s in names for p in plan(s, max(takes, 3)) if p[0] in relines]
+    if "--only" in args:   # 決めた曲だけを、この順に作る（増やす曲。ACE_OUT の songs.json にもうある曲は作らない）
+        only = json.load(open(args[args.index("--only") + 1], encoding="utf-8"))
+        by = {p[0]: p for s in SUBJECTS for p in plan(s, 25)}
+        todo = [by[k] for k in only if "--redo" in args or k not in meta]
     if takes == 1 and voice == "m":
         todo = [(k, t, g, "m") for k, t, g, v in todo]
     duet = set(json.load(open(os.environ["DUET"], encoding="utf-8"))) if os.environ.get("DUET") else set()
@@ -318,7 +428,10 @@ def main():
         sub = key.split("#")[0]
         if key in duet:
             genre, voice = "duet", "mf"
-        if genre == "duet":
+        bpm, ks, st = BPM, "A major", new_styles.style(key)
+        if st:
+            genre, voice, rap, cap, bpm, ks = st["genre"], st["voice"], st["tags"], st["caption"], st["bpm"], st["keyscale"]
+        elif genre == "duet":
             rap, cap = "duet", DUET_CAPTION
         else:
             rap, cap = (True, CAPTION[voice]) if genre == "hiphop" else (SONG_GENRES[genre][0], SONG_GENRES[genre][1].format(v="female" if voice == "f" else "male"))
@@ -349,8 +462,9 @@ def main():
         t1 = time.time()
         best = None
         for tr in range(int(os.environ.get("TRIES", "4"))):
+            SING = styles[tr % len(styles)]; ly = lyrics_for(lines, rap)
             params = GenerationParams(task_type="text2music", caption=cap, lyrics=ly, vocal_language="ja",
-                                      bpm=BPM, keyscale="A major", duration=dur, thinking=True, use_cot_caption=False,
+                                      bpm=bpm, keyscale=ks, duration=dur, thinking=True, use_cot_caption=False,
                                       use_cot_language=False, shift=3.0)
             cfg = GenerationConfig(batch_size=1, audio_format="mp3")
             try:
@@ -391,23 +505,23 @@ def main():
                     note = f"  聞き取れない行 {len(bad)} {[lines[i]['text'][:12] for i in bad]}" + (f"  指摘の言葉が聞き取れない {[lines[i]['text'][:12] for i in mbad]}" if mbad else "") + ("  最後の行が終わりぎりぎり" if late else "")
                 except Exception as e:
                     note = f"  聞き取り失敗 {e}"
-            print(f"  {key} {tr + 1} 回目  点 {sc:.1f}{note}", flush=True)
+            print(f"  {key} {tr + 1} 回目（{SING}）  点 {sc:.1f}{note}", flush=True)
             if best is None or sc < best[0]:
                 if best: os.remove(best[1]["path"])
-                best = (sc, a, lrc, mk, nbad)
+                best = (sc, a, lrc, mk, nbad, SING)
             else:
                 os.remove(a["path"])
-            if sc == 0:
+            if sc == 0 and len(styles) == 1:
                 break
         if best is None:
             continue
-        _, a, lrc, marks, nbad = best
+        _, a, lrc, marks, nbad, sing = best
         fid = "k" + hashlib.sha1(key.encode()).hexdigest()[:10]
         os.replace(a["path"], os.path.join(OUT, fid + ".mp3"))
-        meta[key] = {"sub": sub, "take": take, "genre": genre, "file": fid + ".mp3", "bpm": BPM, "dur": dur, "voice": voice, "lines": lines, "marks": marks, "lrc": lrc}
+        meta[key] = {"sub": sub, "take": take, "genre": genre, "file": fid + ".mp3", "bpm": bpm, "dur": dur, "voice": voice, "sing": sing, "lines": lines, "marks": marks, "lrc": lrc}
         json.dump(meta, open(mp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         with open(os.path.join(OUT, fid + ".txt"), "w", encoding="utf-8") as f:
-            f.write(f"{key}（{genre}・{'女性' if voice == 'f' else '男性'}、{fid}.mp3）\n\n")
+            f.write(f"{key}（{genre}・{dict(f='女性', m='男性').get(voice, '男女')}、{fid}.mp3）\n\n")
             for i, l in enumerate(lines):
                 m = marks[i] if i < len(marks) and marks[i] is not None else None
                 f.write(f"{'%6.1f' % m if m is not None else '     -'}  {l['text']}　（{l['yomi']}）  [{l['qid']}]\n")
