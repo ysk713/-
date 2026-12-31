@@ -123,6 +123,17 @@ def pick_lines(sub, n_groups, take=1, avoid=None):
                 text, yomi = [x[0]], [x[1].replace("／", " ")]
             for t, y in zip(text, yomi):
                 lines.append({"text": t, "yomi": y, "qid": qid})
+    return shorten(lines) if avoid is None and want is not None else lines
+
+
+def shorten(lines):
+    """増やす曲の長すぎる行を、new_short.json {過去問の番号: {元の行: [短い行, 読み]}} の短い言い方に替える（2027-01-01。詰めて歌うと言葉が抜けるため。目安は18拍まで）"""
+    p = os.path.join(HERE, "new_short.json")
+    short = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+    for l in lines:
+        s = short.get(str(l["qid"]), {}).get(l["text"])
+        if s:
+            l["text"], l["yomi"] = s
     return lines
 
 
