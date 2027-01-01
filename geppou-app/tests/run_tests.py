@@ -3909,6 +3909,69 @@ def t_daily_fix_1231(app):
     ok(app.js("!!document.getElementById('rpurGoAi')"), "AI分析のタブへのボタンがない")
     eq(app.errors, [], "画面のエラー")
 
+@test("01-01 の日替わりチェックの指摘：提出状況の地域・催促の一覧、ダッシュボードの表の並べ替え、推移の病名、地域を比べるの案内、新しい行に自分の公館、異動の地域、サマリーの重複、分類")
+def t_daily_fix_0101(browser, base):
+    app = App(browser, base, "?demo=1")
+    try:
+        app.page.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+        c = app.js("['MAC症', 'エルシニア腸炎', '水いぼ', 'PONV', '耐糖能異常', '発熱性好中球減少', '体組成', '術前診察', 'カンピロバクター腸炎'].map(w => shortCat(classify(w)))")
+        eq(c, ["感染症", "感染症", "感染症", "外傷・中毒", "内分泌・代謝", "血液", "検診・予防接種等(Z)", "検診・予防接種等(Z)", "感染症"], "01-01 の分類")
+        # 取り込み：地域で絞り、催促の一覧に医務官のいない公館を入れない
+        app.js("window.__clip = []; navigator.clipboard.writeText = (x) => { window.__clip.push(x); return Promise.resolve(); }")
+        app.tab("import")
+        app.page.select_option("#sReg", "中東"); app.page.wait_for_timeout(200)
+        rows = app.js("[...document.querySelectorAll('#submitCard tbody tr:not(.sub) td.sreg')].map(t => t.textContent)")
+        ok(rows and all(r == "中東" for r in rows), f"中東に絞れていない: {rows}")
+        ok(app.js("document.querySelectorAll('#submitCard tr.nostaff').length") >= 1, "医務官のいない公館が灰色になっていない")
+        if app.js("!!document.getElementById('sCopy')"):
+            app.page.click("#sCopy"); app.page.wait_for_timeout(200)
+            clip = app.js("window.__clip.join('\\n')")
+            ok("イエメン" not in clip and "シリア" not in clip, f"催促の一覧に医務官のいない公館: {clip}")
+        app.page.select_option("#sReg", "")
+        # ダッシュボード：見出しで並べ替え
+        app.tab("dashboard")
+        app.js("[...document.querySelectorAll('table.sortable th')].find(h => /前月比/.test(h.textContent)).click()")
+        r = app.js("(() => { const tb = document.querySelector('table.sortable'); const th = [...tb.querySelectorAll('th')].find(h => /前月比/.test(h.textContent)); const i = th.cellIndex; return [th.getAttribute('aria-sort'), [...tb.tBodies[0].rows].slice(0, 5).map(r => Number(r.cells[i].textContent.replace('+', '')))]; })()")
+        eq(r[0], "descending", "前月比の並べ替え")
+        ok(r[1] == sorted(r[1], reverse=True), f"大きい順になっていない: {r[1]}")
+        ok("退避中" in app.js("[...document.querySelectorAll('h3')].find(h => /未提出公館/.test(h.textContent)).textContent"), "未提出公館の見出しの説明")
+        # アラートの病名 → 推移の病名
+        dis = app.js("(() => { const b = document.querySelector('[data-trend-dis]'); if (!b) return null; b.click(); return b.dataset.trendDis; })()")
+        ok(dis, "アラートの病名のボタンがない")
+        app.page.wait_for_selector("#tdis", timeout=8000)
+        eq(app.js("document.getElementById('tdis').value"), dis, "推移の病名")
+        ok(app.js("!!document.querySelector('#t3 .main-svg, #t3 svg') || /乙表/.test(document.getElementById('t3').textContent)"), "病名のグラフ・説明がない")
+        app.js("(() => { const s = document.getElementById('tdis'); s.value = s.options[1].value; s.dispatchEvent(new Event('change')); })()"); app.page.wait_for_timeout(300)
+        ok(app.js("!!document.querySelector('#t3 .main-svg')"), "病名を選び直してもグラフがない")
+        # 新しい行に自分の公館
+        app.js("savePref('homePost', 'フィジー')"); app.tab("hogo")
+        app.page.click("#caddRow")
+        eq(app.js("[...document.querySelectorAll('#ct tbody tr.caserow')].pop().querySelector('[data-f=post]').value"), "フィジー", "新しい行の公館")
+        app.tab("junkai"); app.page.click("#addJ")
+        eq(app.js("[...document.querySelectorAll('#jt tbody tr')].pop().querySelector('[data-f=from]').value"), "フィジー", "巡回健診の新しい行の実施公館")
+        ok(app.js("[...document.querySelectorAll('#jt [data-f=period]')].pop().placeholder").startswith("例"), "期間の例")
+        # 異動：地域で絞る
+        app.tab("transfer"); app.page.click('[data-trreg="北米"]'); app.page.wait_for_timeout(200)
+        regs = app.js("[...document.querySelectorAll('.trgrid[data-rkey=trListH] tbody tr')].map(r => r.cells[1].textContent)")
+        ok(regs and all(x == "北米" for x in regs), f"異動を北米に絞れていない: {regs}")
+        app.js("savePref('trRegion', '')")
+        # 地域を比べる：1地域なら案内
+        app.tab("report")
+        app.js("document.querySelectorAll('details.purmore').forEach(d => d.open = true)")
+        app.page.click('[data-rreg=""]'); app.page.click('[data-rreg="北米"]')
+        app.js("const c = document.querySelector('[data-rpur=\"region\"]'); if (!c.checked) { c.checked = true; c.dispatchEvent(new Event('change')); }")
+        ok(app.js("!document.getElementById('rcmpWarn').hidden"), "地域を比べるの案内が出ない")
+        app.page.click("#rcmpAll"); app.page.wait_for_timeout(200)
+        ok(app.js("document.getElementById('rcmpWarn').hidden"), "全世界にしても案内が消えない")
+        app.js("savePref('reportLastMade', { fmt: 'pdf', at: Date.now() })"); app.tab("dashboard"); app.tab("report")
+        ok(app.js("!!document.getElementById('rlastGo')"), "前回と同じ設定で作成のボタンがない")
+        # サマリー：感染症の動向と感染症・公衆衛生が同じ話にならない
+        L = app.js("ruleSummary('2026-08', 'ガーナ', 10).split('\\n')")
+        ok(not ("流行・増加が報告されている" in L[3] and "マラリア" in L[4]) and ("次の行" in L[3] or "マラリア" not in L[4]), f"感染症の2行が重複: {L[3]} / {L[4]}")
+        eq(app.errors, [], "画面のエラー")
+    finally:
+        app.close()
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")

@@ -1591,3 +1591,11 @@ main > .subnav { margin-top: -14px; margin-bottom: 12px; }
   .topbar .tabs { gap: 2px; }
   .topbar .tabs .tlab { font-size: 11px; letter-spacing: -0.04em; }
 }
+/* 提出状況：医務官のいない公館（退避中・空席など）は灰色（催促しない） 01-01 */
+.subgrid tr.nostaff td { opacity: .55; }
+.subgrid tr.nostaff td.miss { background: transparent; }
+/* 並べ替えできる表の見出し 01-01 */
+table.sortable th.sortth { cursor: pointer; user-select: none; }
+table.sortable th.sortth:hover { text-decoration: underline; }
+table.sortable th.sortth::after { content: attr(data-dir); margin-left: 3px; font-size: 10px; }
+table.sortable th.sortth:not([data-dir])::after, table.sortable th.sortth[data-dir=""]::after { content: "⇅"; opacity: .35; }

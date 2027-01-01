@@ -2415,10 +2415,17 @@ function renderSubmitGrid() {
   const el = $("#submitGrid");
   if (!el) return;
   const pr = loadPrefs(), span = SUBMIT_SPANS.some(([k]) => k === pr.submitSpan) ? pr.submitSpan : 6, only = pr.submitOnlyMiss !== false;
-  const mx = submitMatrix(span);
-  if (!mx) { el.innerHTML = ""; return; }
+  const mx0 = submitMatrix(span);
+  if (!mx0) { el.innerHTML = ""; return; }
+  // 地域で絞る（地域の取りまとめ役が自分の地域だけを見て催促できるように。12-31→01-01）
+  const sreg = REGIONS.includes(pr.submitRegion) ? pr.submitRegion : "";
+  const inReg = (p) => !sreg || regionOf(p) === sreg;
+  // 配置表で医務官の名前がない公館（退避中・空席・業務移管など）は催促しない
+  const ro0 = latestRoster(), noStaff = (p) => { const x = ro0 && ro0.find((r) => r.post === p); return !!(x && !x.staffed); };
+  const mx = { ...mx0, rows: mx0.rows.filter(inReg), miss: mx0.miss.filter((x) => inReg(x.post)) };
   const shown = only ? mx.rows.filter((p) => mx.ms.some((mm) => mx.cell[p][mm] === "miss")) : mx.rows;
   const nPosts = new Set(mx.miss.map((x) => x.post)).size;
+  const chase = mx.miss.filter((x) => !noStaff(x.post)), nNo = new Set(mx.miss.filter((x) => noStaff(x.post)).map((x) => x.post)).size;
   // 新しい月を左に（いちばん左が最新の月）
   const cols = [...mx.ms].reverse();
   el.innerHTML = `
@@ -2427,10 +2434,12 @@ function renderSubmitGrid() {
       <p class="muted" style="margin-top:0">${Object.keys(state.rosters).length ? `最新の医務官配置表にあるすべての公館（${(latestRoster() || []).length}公館。医務官がいない・空席・退避中の公館も含み、過去の月にも同じ公館を当てはめます）` : `アプリの公館一覧（${MASTER_POSTS().length}公館。医務官配置表を登録すると、配置表の公館で判定します）`}について、月報がそろっているかを表示します（<b class="miss-mark">未</b>＝足りない月報）。</p>
       <div class="row"><span class="seg">${SUBMIT_SPANS.map(([k, t]) => `<button data-sspan="${k}" class="${k === span ? "on" : ""}">${t}</button>`).join("")}</span>
         <label><input type="checkbox" id="sOnly"${only ? " checked" : ""}> 足りない公館だけ表示</label>
+        <label>地域 <select id="sReg"><option value="">すべて</option>${REGIONS.map((r) => `<option${r === sreg ? " selected" : ""}>${esc(r)}</option>`).join("")}</select></label>
         <b class="${mx.miss.length ? "miss-mark" : ""}">${mx.miss.length ? `足りない月報 ${mx.miss.length}件（${nPosts}公館）` : "✓ すべてそろっています"}</b>
-        ${mx.miss.length ? '<button id="sCopy">足りない月報の一覧をコピー</button>' : ""}</div>
+        ${chase.length ? `<button id="sCopy" title="${sreg ? `${esc(sreg)}の` : ""}医務官のいる公館だけをコピーします（退避中・空席など医務官のいない公館は入れません）">催促する公館の一覧をコピー（${new Set(chase.map((x) => x.post)).size}公館）</button>` : ""}</div>
+      ${nNo ? `<p class="muted keep" style="margin:4px 0 0">灰色の行（${nNo}公館）は配置表で医務官の名前がない公館（退避中・空席など）です。催促の一覧には入れません。ダッシュボードの「未提出公館」も、これらを除いた数です。${chase.length ? "" : "いま催促する公館はありません。"}</p>` : ""}
       ${shown.length ? `<div class="table-wrap vresize" data-rkey="submitH"><table class="subgrid"><thead><tr><th class="sreg">地域</th><th class="spost">公館</th>${cols.map((mm) => `<th class="num">${esc(mm.slice(2, 4) + "/" + Number(mm.slice(5)))}</th>`).join("")}</tr></thead><tbody>
-        ${shown.map((p) => `<tr><td class="muted sreg">${esc(regionOf(p))}</td><td class="spost">${esc(p)}${(() => { const ro = latestRoster(), x = ro && ro.find((r) => r.post === p); return x && !x.staffed ? ` <span class="badge" title="配置表で医務官の名前がありません">${esc(x.note || "医務官なし")}</span>` : ""; })()}</td>${cols.map((mm) => { const st = mx.cell[p][mm];
+        ${shown.map((p) => `<tr${noStaff(p) ? ' class="nostaff"' : ""}><td class="muted sreg">${esc(regionOf(p))}</td><td class="spost">${esc(p)}${(() => { const ro = latestRoster(), x = ro && ro.find((r) => r.post === p); return x && !x.staffed ? ` <span class="badge" title="配置表で医務官の名前がありません">${esc(x.note || "医務官なし")}</span>` : ""; })()}</td>${cols.map((mm) => { const st = mx.cell[p][mm];
           return st === "ok" ? '<td class="num ok">✓</td>' : st === "miss" ? `<td class="num miss" title="${esc(fmtMonth(mm))}の月報がありません">未</td>` : '<td class="num muted">―</td>'; }).join("")}</tr>`).join("")}
         <tr class="sub"><td class="sreg">足りない件数</td><td class="spost"></td>${cols.map((mm) => { const k = mx.miss.filter((x) => x.month === mm).length; return `<td class="num${k ? " miss" : ""}">${k || ""}</td>`; }).join("")}</tr>
         </tbody></table></div>` : ""}
@@ -2438,11 +2447,12 @@ function renderSubmitGrid() {
   vresize(el);
   el.querySelectorAll("[data-sspan]").forEach((b) => (b.onclick = () => { savePref("submitSpan", Number(b.dataset.sspan)); renderSubmitGrid(); }));
   $("#sOnly").onchange = (e) => { savePref("submitOnlyMiss", e.target.checked); renderSubmitGrid(); };
+  $("#sReg").onchange = (e) => { savePref("submitRegion", e.target.value); renderSubmitGrid(); };
   if ($("#sCopy")) $("#sCopy").onclick = async () => {
     const by = {};
-    for (const x of mx.miss) (by[x.month] ||= []).push(x.post);
+    for (const x of chase) (by[x.month] ||= []).push(x.post);
     const t = Object.keys(by).sort().map((mm) => `${fmtMonth(mm)}分（${by[mm].length}公館）：${by[mm].sort(jaCmp).join("、")}`).join("\n");
-    toast((await copyText(t)) ? "足りない月報の一覧をコピーしました" : "コピーできませんでした");
+    toast((await copyText(t)) ? "催促する公館の一覧をコピーしました" : "コピーできませんでした");
   };
 }
 function missingPosts(m) {
@@ -2720,6 +2730,13 @@ function ruleSummary(m, post, n = summaryLines()) {
     return t;
   };
   const med = groups.map((kws) => pick(kws, true)).map((x, i) => joinMore(x, groups[i]));
+  // 「感染症・公衆衛生」の文が流行の病名をすべて含むときは、「感染症の動向」は病名だけの短い書き方にする
+  // （同じ話の文が2行続かないように。01-01）
+  const obNames = obs.filter((o) => o.trend === "流行・増加").map((o) => o.name);
+  if (obNames.length && med[0] && obNames.every((nm) => med[0].includes(nm))) {
+    const rest = [byT("減少・終息").length && `${jaList(byT("減少・終息"))}は減少・終息に向かっている。`, byT("言及").length && `${jaList(byT("言及"))}についての記載がある。`].filter(Boolean).join("");
+    lines[3] = L(3, `${jaList(obNames)}の流行・増加（詳しくは次の行）。${rest}`);
+  }
   // 空いた医療の行は、医療の見出しの下の文、それでもなければ医療の語を含む残りの文で埋める
   for (let i = 0; i < 3; i++) if (!med[i]) {
     const x = ss.find((s) => s.med && !used.has(s) && !isCase(s)) || ss.find((s) => !used.has(s) && !isCase(s) && anyMed.some((k) => s.t.includes(k)));
@@ -4631,7 +4648,7 @@ function hintify(root) {
     el.replaceWith(h);
   });
   // カードの見出しのすぐ下の長い説明文も、見出しの ⓘ にまとめる
-  root.querySelectorAll(".card > h3 + p.muted:not([id]), .card > .row + p.muted:not([id]), .flowcard > .flow + p.muted").forEach((el) => {
+  root.querySelectorAll(".card > h3 + p.muted:not([id]):not(.keep), .card > .row + p.muted:not([id]):not(.keep), .flowcard > .flow + p.muted").forEach((el) => {
     if (el.querySelector("input, button, select, a, textarea, [id]")) return;
     const t = el.textContent.trim();
     if (t.length < 40) return;
@@ -6767,7 +6784,7 @@ function pageDashboard() {
     <p class="muted" style="margin-top:-6px">平均・標準偏差・四分位などの記述統計や、ほかのグラフは「統計」タブにあります。</p>
     <div class="card"><h3 style="margin-top:0">公館別 受診者数 <span class="muted" style="font-weight:400;font-size:13px">公館名をクリックで公館カード</span></h3><div class="table-wrap">${visitTable(m)}</div></div>
     <div class="grid2">
-      <div class="card"><h3 style="margin-top:0">未提出公館</h3>${
+      <div class="card"><h3 style="margin-top:0">未提出公館 <span class="muted" style="font-weight:400;font-size:13px">医務官のいる公館（退避中・空席などは除く）</span></h3>${
         !miss ? '<p class="muted">配置表が未登録のため判定できません（取り込み→医務官配置表）。</p>'
         : !miss.length ? '<div class="okbox">配置公館はすべて提出済みです。</div>'
         : `<table><thead><tr><th>地域</th><th>公館</th><th>医務官（配置表）</th><th>備考</th></tr></thead><tbody>${miss.map((x) => `<tr><td>${esc(x.region)}</td><td>${esc(x.post)}</td><td>${esc(x.officer)}</td><td>${esc(x.note)}</td></tr>`).join("")}</tbody></table>`}
@@ -6776,6 +6793,7 @@ function pageDashboard() {
     </div>`;
   const regs = REGIONS.filter((r) => rep.some((x) => x.region === r));
   document.querySelectorAll("[data-homecard]").forEach((b) => (b.onclick = () => openPostCard([b.dataset.homecard], m)));
+  main.querySelectorAll("table.sortable").forEach(makeSortable);
   if ($("#rpNudge")) $("#rpNudge").onclick = () => { goPage("import"); setTimeout(() => { const el = $("#rosterPack"); if (el) { el.scrollIntoView({ block: "center" }); const i = $("#rpPass"); if (i) i.focus(); } }, 80); };
   plot("p1", VISIT_KEYS.map(([f, name, color]) => ({
     type: "bar", orientation: "h", name, marker: { color }, y: regs, x: regs.map((g) => sum(rep.filter((r) => r.region === g), (r) => r[f])),
@@ -6797,7 +6815,7 @@ function alertsCard(m) {
   if (!getReportsAny(prevMonth(m))) return "";
   return `<div class="card alerts"><h3 style="margin-top:0">新着アラート <span class="badge new">${al.length}件</span> <span class="muted" style="font-weight:400;font-size:13px">前月と比べて新しく出てきた病気・急に増えた病気</span> <button type="button" class="hint" data-tip="${esc(GLOSSARY)}" aria-label="${esc(GLOSSARY)}">i</button></h3>${
     al.length ? (() => {
-      const row = (a) => `<tr><td><span class="badge${a.kind === "乙表で急増" ? " warn" : " new"}">${esc(a.kind)}</span></td><td><button class="linklike" data-post-card="${esc(a.post)}">${esc(a.post)}</button></td><td><b>${utd(a.name)}</b></td><td>${esc(a.detail)}</td></tr>`;
+      const row = (a) => `<tr><td><span class="badge${a.kind === "乙表で急増" ? " warn" : " new"}">${esc(a.kind)}</span></td><td><button class="linklike" data-post-card="${esc(a.post)}">${esc(a.post)}</button></td><td><button class="linklike" data-trend-dis="${esc(groupOf(a.name))}" data-trend-reg="${esc(regionOf(a.post))}" title="推移のタブで、この病名の月ごとの件数を${esc(regionOf(a.post))}について見ます"><b>${esc(a.name)}</b></button> <span class="muted" style="font-size:12px">${utd(a.name, "解説")}</span></td><td>${esc(a.detail)}</td></tr>`;
       const head = al.slice(0, 10), rest = al.slice(10);
       return `<div class="table-wrap"><table><tbody>${head.map(row).join("")}</tbody></table></div>` +
         (rest.length ? `<details><summary>すべて表示（ほか${rest.length}件）</summary><div class="table-wrap"><table><tbody>${rest.map(row).join("")}</tbody></table></div></details>` : "");
@@ -6806,9 +6824,32 @@ function alertsCard(m) {
 }
 const getReportsAny = (m) => Object.values(state.reports).some((r) => r.month === m);
 
+// 表の見出しを押すと並べ替える（大きい順 → 小さい順 → もとの順）。並べ替えている間は小計の行を外し、総計の行と未提出の行は下に置く（01-01）
+function makeSortable(tb) {
+  if (!tb || tb.dataset.sortable) return; tb.dataset.sortable = "1";
+  const body = tb.tBodies[0], orig = [...body.rows], ths = [...tb.tHead.rows[0].cells];
+  const val = (td) => { const t = (td ? td.textContent : "").trim().replace(/,/g, ""); const v = Number(t.replace(/^\+/, "")); return t !== "" && !isNaN(v) ? v : t; };
+  let col = -1, dir = 0;
+  ths.forEach((th, i) => {
+    th.classList.add("sortth"); th.tabIndex = 0; th.title = "押すと並べ替えます（大きい順 → 小さい順 → もとの順）";
+    const go = () => {
+      dir = col === i ? (dir === 1 ? -1 : dir === -1 ? 0 : 1) : 1; col = i;
+      ths.forEach((h, k) => { h.removeAttribute("aria-sort"); h.dataset.dir = k === i && dir ? (dir === 1 ? "▼" : "▲") : ""; });
+      if (dir) th.setAttribute("aria-sort", dir === 1 ? "descending" : "ascending");
+      if (!dir) { body.replaceChildren(...orig); return; }
+      const data = orig.filter((r) => !r.classList.contains("sub") && !r.classList.contains("missing"));
+      const total = orig.filter((r) => r.classList.contains("sub")).slice(-1), miss = orig.filter((r) => r.classList.contains("missing"));
+      data.sort((a, b) => { const x = val(a.cells[i]), y = val(b.cells[i]);
+        const c = typeof x === "number" && typeof y === "number" ? x - y : typeof x === "number" ? 1 : typeof y === "number" ? -1 : jaCmp(String(x), String(y));
+        return dir === 1 ? -c : c; });
+      body.replaceChildren(...data, ...miss, ...total);
+    };
+    th.onclick = go; th.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+  });
+}
 function visitTable(m) {
   const rep = reportsOf(m), miss = missingPosts(m) || [];
-  let html = `<table><thead><tr><th>地域</th><th>公館</th><th>医務官</th><th class="num">職員</th><th class="num">家族</th><th class="num">その他</th><th class="num">計</th><th class="num">前月比</th></tr></thead><tbody>`;
+  let html = `<table class="sortable"><thead><tr><th>地域</th><th>公館</th><th>医務官</th><th class="num">職員</th><th class="num">家族</th><th class="num">その他</th><th class="num">計</th><th class="num">前月比</th></tr></thead><tbody>`;
   for (const g of [...REGIONS, "未分類"]) {
     const rs = rep.filter((r) => r.region === g), ms = miss.filter((x) => x.region === g);
     if (!rs.length && !ms.length) continue;
@@ -8690,7 +8731,7 @@ async function pageJunkai() {
       <p class="muted">丙表の「巡回」を含む記述から自動抽出しています。行先・期間の誤りは直して保存してください。</p>
       <div class="table-wrap"><table id="jt"><thead><tr><th>実施公館</th><th>巡回先</th><th>訓令</th><th>期間</th><th>記載</th><th></th></tr></thead><tbody>
       ${rows.map((j) => `<tr data-src="${esc(j.src || "")}"><td>${place("from", j.from)}</td><td>${place("dest", j.dest)}</td><td>${circuitBadge(j.from, j.dest)}</td>
-        <td><input data-f="period" value="${esc(j.period)}" size="10"></td><td><input data-f="note" value="${esc(j.note)}" style="width:100%"></td><td><button data-del>削除</button></td></tr>`).join("")}
+        <td><input data-f="period" value="${esc(j.period)}" size="10" placeholder="例：9/10〜9/12" title="期間（例：9/10〜9/12）"></td><td><input data-f="note" value="${esc(j.note)}" style="width:100%"></td><td><button data-del>削除</button></td></tr>`).join("")}
       </tbody></table></div>
       ${postDatalist()}
       <div class="row"><button id="addJ">行を追加</button><button class="primary" id="saveJ">保存</button></div>
@@ -8703,7 +8744,9 @@ async function pageJunkai() {
   const bindDel = () => document.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => b.closest("tr").remove()));
   bindDel();
   $("#addJ").onclick = () => {
-    $("#jt tbody").insertAdjacentHTML("beforeend", `<tr data-src=""><td>${place("from", "")}</td><td>${place("dest", "")}</td><td></td><td><input data-f="period" size="10"></td><td><input data-f="note" style="width:100%"></td><td><button data-del>削除</button></td></tr>`);
+    // 自分の公館を決めてあれば、実施公館にはじめから入れる（01-01）
+    const hp = loadPrefs().homePost && INFO[loadPrefs().homePost] ? loadPrefs().homePost : "";
+    $("#jt tbody").insertAdjacentHTML("beforeend", `<tr data-src=""><td>${place("from", hp)}</td><td>${place("dest", "")}</td><td></td><td><input data-f="period" size="10" placeholder="例：9/10〜9/12" title="期間（例：9/10〜9/12）"></td><td><input data-f="note" style="width:100%"></td><td><button data-del>削除</button></td></tr>`);
     bindDel();
   };
   $("#saveJ").onclick = async () => {
@@ -8912,8 +8955,11 @@ ${casesAll ? caseYearBlocks(list, (cs) => cs.map((c) => `<tr class="caserow" dat
   const bindDel = () => document.querySelectorAll("#ct [data-del]").forEach((b) => (b.onclick = () => { const tr = b.closest("tr"), nx = tr.nextElementSibling; if (nx && nx.classList.contains("noterow")) nx.remove(); tr.remove(); }));
   bindDel();
   $("#caddRow").onclick = () => {
-    $("#ct tbody").insertAdjacentHTML("beforeend", `<tr class="caserow" data-src="">${mainCols.map(([f, , kind]) => `<td>${caseInput(kind, f, "")}</td>`).join("")}<td><button data-del>削除</button></td></tr>${noteRow("")}`);
+    // 自分の公館を決めてあれば、新しい行の公館にはじめから入れる（01-01）
+    const hp = loadPrefs().homePost && INFO[loadPrefs().homePost] ? loadPrefs().homePost : "";
+    $("#ct tbody").insertAdjacentHTML("beforeend", `<tr class="caserow" data-src="">${mainCols.map(([f, , kind]) => `<td>${caseInput(kind, f, f === "post" ? hp : "")}</td>`).join("")}<td><button data-del>削除</button></td></tr>${noteRow("")}`);
     bindDel();
+    const nr = [...document.querySelectorAll("#ct tbody tr.caserow")].pop(); if (nr) nr.scrollIntoView({ block: "center" });
   };
   $("#csave").onclick = async () => {
     const rows = [...document.querySelectorAll("#ct tbody tr.caserow")].map((tr) => {
@@ -8940,17 +8986,20 @@ ${casesAll ? caseYearBlocks(list, (cs) => cs.map((c) => `<tr class="caserow" dat
 
 async function pageTransfer() {
   if (needData()) return;
-  const tr = transfers(), ot = officerTable(), ms = Object.keys(ot).sort(), paths = officerPaths();
+  // 地域で絞る（01-01）
+  const trReg = REGIONS.includes(loadPrefs().trRegion) ? loadPrefs().trRegion : "", inTR = (p) => !trReg || regionOf(p) === trReg;
+  const tr = transfers().filter((t) => inTR(t.post)), ot = officerTable(), ms = Object.keys(ot).sort(), paths = officerPaths().filter((o) => !trReg || o.posts.some((x) => inTR(x.post)));
   // 月が多いと表が大きくなり重いので、はじめは直近24か月だけ（「全期間を表示」で全部）
   const gAll = !!loadPrefs().trGridAll, gms = gAll ? ms : ms.slice(-24);
-  const posts = [...new Set(Object.values(ot).flatMap((o) => Object.keys(o)))].sort(jaCmp);
+  const posts = [...new Set(Object.values(ot).flatMap((o) => Object.keys(o)))].filter(inTR).sort(jaCmp);
   main.innerHTML = `
     <h2>医務官の異動</h2>
+    <div class="row"><b>地域</b><span class="seg">${["", ...REGIONS].map((g) => `<button data-trreg="${esc(g)}" class="${g === trReg ? "on" : ""}">${g ? esc(g) : "🌏 全世界"}</button>`).join("")}</span></div>
     <div class="card">
       <p class="muted">取り込んだ配置表の医務官名を、配置表の日付の順に比べて交代を見つけます（月報の医務官名は使いません）。同じ氏名が別の公館に出てきたときは、前任地として示します。</p>
-      ${tr.length ? `<div class="table-wrap vresize trgrid" data-rkey="trListH"><table><thead><tr><th class="tpost">公館</th><th>月</th><th>前任</th><th>後任</th><th>後任の前任地</th></tr></thead><tbody>${
-        tr.slice().reverse().map((t) => `<tr><td class="tpost">${esc(t.post)}</td><td>${fmtMonth(t.month)}</td><td>${esc(t.before)}</td><td>${esc(t.after)}</td><td>${esc(t.from || "")}</td></tr>`).join("")}</tbody></table></div>
-        ` : `<p class="muted">${rosterKeys().length ? "配置表が2つ以上（日付の違うもの）そろうと交代を見つけます。" : "配置表がまだありません。「取り込み」タブの「医務官配置表」で配置表（Excel・PDF）を取り込むと、交代を見つけます。"}</p>`}
+      ${tr.length ? `<div class="table-wrap vresize trgrid" data-rkey="trListH"><table><thead><tr><th class="tpost">公館</th><th>地域</th><th>月</th><th>前任</th><th>後任</th><th>後任の前任地</th></tr></thead><tbody>${
+        tr.slice().reverse().map((t) => `<tr><td class="tpost">${esc(t.post)}</td><td class="muted">${esc(regionOf(t.post))}</td><td>${fmtMonth(t.month)}</td><td>${esc(t.before)}</td><td>${esc(t.after)}</td><td>${esc(t.from || "")}</td></tr>`).join("")}</tbody></table></div>
+        ` : `<p class="muted">${trReg && transfers().length ? `${esc(trReg)}では、取り込んだ配置表の期間に医務官の交代はありません。` : rosterKeys().length ? "配置表が2つ以上（日付の違うもの）そろうと交代を見つけます。" : "配置表がまだありません。「取り込み」タブの「医務官配置表」で配置表（Excel・PDF）を取り込むと、交代を見つけます。"}</p>`}
     </div>
     ${ms.length ? "" : "<!--"}<div class="card"><h3 style="margin-top:0">公館×月 医務官一覧（配置表から） ${ms.length > 24 ? `<button class="linklike" id="trGridAll">${gAll ? "直近24か月だけ表示" : `全期間を表示（${ms.length}か月）`}</button>` : ""}</h3><div class="table-wrap vresize trgrid" data-rkey="trGridH"><table><thead><tr><th class="tpost">公館</th>${gms.map((m) => `<th>${fmtMonth(m)}</th>`).join("")}</tr></thead><tbody>${
       posts.map((p) => `<tr><td class="tpost">${esc(p)}</td>${gms.map((m) => `<td>${esc((ot[m] || {})[p] || "")}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>${ms.length ? "" : "-->"}
@@ -8961,11 +9010,17 @@ async function pageTransfer() {
           return `<tr><td class="tpost">${esc(officerShow(o.name))}</td><td>${prev ? esc(prev.post) : ""}</td><td>${prev ? `<b>${esc(cur.post)}</b>（${fmtMonth(cur.from)}〜）` : esc(cur.post)}${gone ? `<span class="muted">（${fmtMonth(cur.to)}の後は配置表になし）</span>` : ""}</td><td>${a.map((x) => `${esc(x.post)}（${fmtMonth(x.from)}${x.to !== x.from ? "〜" + fmtMonth(x.to) : ""}）`).join(" → ")}</td></tr>`; }).join("")}</tbody></table></div></div>` : ""}`;
   vresize(main);
   if ($("#trGridAll")) $("#trGridAll").onclick = () => { savePref("trGridAll", !gAll); render(); };
+  document.querySelectorAll("[data-trreg]").forEach((b) => (b.onclick = () => { savePref("trRegion", b.dataset.trreg); render(); }));
   const g = main.querySelector(".trgrid[data-rkey='trGridH']"); if (g) g.scrollLeft = g.scrollWidth;   // 最新の月が見えるように右端から
 }
 
 // ======================================================================= 推移
 
+let trendJump = null;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("[data-trend-dis]"); if (!b) return;
+  trendJump = { dis: b.dataset.trendDis, reg: b.dataset.trendReg || "" }; goPage("trend");
+});
 function pageTrend() {
   if (needData()) return;
   const all = reportsOf();
@@ -8978,6 +9033,9 @@ function pageTrend() {
     </div>
     <div class="card"><div id="t1" class="plot"></div></div>
     <div class="card"><div id="t2" class="plot"></div></div>
+    <div class="card" id="tdisCard"><h3 style="margin-top:0">病名で見る <span class="muted" style="font-weight:400;font-size:13px">選んだ病名（まとめ）の月ごとの件数と報告公館数（上で選んだ地域・公館）</span></h3>
+      <div class="row"><label>病名 <select id="tdis"></select></label><input id="tdq" type="search" placeholder="キーワードで探す（例：手足口、デング）" size="24" list="tdisList"><datalist id="tdisList"></datalist></div>
+      <div id="t3" class="plot"></div></div>
     <div class="card"><h3 style="margin-top:0">公館×月 受診者数 <button class="linklike" id="tpivAll" hidden></button></h3><div class="table-wrap vresize" data-rkey="trendPivH" id="tpiv"></div></div>`;
   const fillPosts = () => {
     const g = $("#treg").value;
@@ -9007,6 +9065,7 @@ function pageTrend() {
     plot("t2", cats.map((c) => ({ type: "bar", name: shortCat(c), marker: { color: D.colors[c] }, x: xs,
       y: ms.map((m) => byMC.get(`${m}|${c}`) || 0) })),
       { title: "疾病分類の推移（検診・予防接種を除く）", barmode: "stack", height: 380, margin: { l: 50, r: 20, t: 40, b: 40 } });
+    drawDis(g, p, ms, xs);
     const ps = [...new Set(rs.map((r) => r.post))];
     // 公館の多い表は、枠の中で縦横にスクロールする（公館の列と月の見出しは動かさない。はじめは最新の月が見える右端に）
     const box0 = $("#tpiv");
@@ -9021,6 +9080,32 @@ function pageTrend() {
     if (!box.dataset.vrInit) { box.dataset.vrInit = "1"; vresize(box.parentElement); }
     else if (!Number(loadPrefs().trendPivH)) box.style.height = box.scrollHeight > 420 ? "420px" : "";
   };
+  // 病名で見る（01-01）：乙表の病名をまとめた名前ごとに、月ごとの件数と報告公館数
+  let disForce = "";
+  const drawDis = (g, p, ms, xs) => {
+    const dis = diseasesOf().filter((d) => inRegSel(d, g) && (!p || d.post === p));
+    const tot = {}; for (const d of dis) { const k = groupOf(d.name); tot[k] = (tot[k] || 0) + (Number(d.count) || 0); }
+    const names = Object.keys(tot).sort((a, b) => tot[b] - tot[a]);
+    let cur = loadPrefs().trendDisease || "";
+    // アラートから来た病名が乙表にないとき（丙表だけで報告された病気）も、0件として選べるようにする
+    if (disForce && cur === disForce && !names.includes(cur)) { names.unshift(cur); tot[cur] = 0; }
+    if (!names.includes(cur)) cur = names[0] || "";
+    $("#tdis").innerHTML = names.map((k) => `<option value="${esc(k)}"${k === cur ? " selected" : ""}>${esc(k)}（${tot[k] ? tot[k] + "件" : "乙表に報告なし"}）</option>`).join("") || '<option value="">（病名なし）</option>';
+    $("#tdisList").innerHTML = names.map((k) => `<option value="${esc(k)}">`).join("");
+    if (!cur) { $("#t3").innerHTML = '<p class="muted">この地域・公館の乙表に病名がありません。</p>'; return; }
+    const sel = dis.filter((d) => groupOf(d.name) === cur);
+    if (!sel.length) { $("#t3").innerHTML = `<p class="muted">${esc(cur)}は、この地域・公館の乙表（病名の件数）にはまだ報告がありません（丙表の報告事項で触れられています）。</p>`; return; }
+    const cnt = ms.map((m) => sum(sel.filter((d) => d.month === m), (d) => d.count)), np = ms.map((m) => new Set(sel.filter((d) => d.month === m).map((d) => d.post)).size);
+    plot("t3", [{ type: "bar", name: "件数", x: xs, y: cnt, marker: { color: "#3b82f6" }, hovertemplate: "%{x}：%{y}件<extra></extra>" },
+      { type: "scatter", mode: "lines+markers", name: "報告公館数", x: xs, y: np, yaxis: "y2", line: { color: "#f97316", width: 2 }, hovertemplate: "%{x}：%{y}公館<extra></extra>" }],
+      { title: `${cur} の月ごとの件数（${p || (g === "@home" ? "自分の公館" : g || "全世界")}）`, height: 340, margin: { l: 50, r: 50, t: 40, b: 40 },
+        yaxis: { title: "件数", rangemode: "tozero" }, yaxis2: { title: "公館数", overlaying: "y", side: "right", rangemode: "tozero", dtick: 1 }, legend: { orientation: "h", y: -0.2 } });
+  };
+  const reDis = () => { const g = $("#treg").value, p = $("#tpost").value, ms = [...new Set(all.map((r) => r.month))].sort(); drawDis(g, p, ms, ms.map(fmtMonth)); };
+  $("#tdis").onchange = () => { savePref("trendDisease", $("#tdis").value); reDis(); };
+  $("#tdq").onchange = () => { const q = $("#tdq").value.trim(); if (!q) return;
+    const o = [...$("#tdis").options].find((x) => x.value === q) || [...$("#tdis").options].find((x) => x.value.includes(q));
+    if (o) { savePref("trendDisease", o.value); reDis(); } else toast(`「${q}」を含む病名は、この地域・公館の乙表にありません`); };
   $("#treg").onchange = () => { fillPosts(); draw(); markTreg(); };
   // 地域はほかの画面（統計・PDF・AI分析）と同じくボタンで選ぶ（中の選択ボックスと連動）
   $("#tregBtns").innerHTML = [...$("#treg").options].map((o) => `<button data-treg="${esc(o.value)}">${o.value === "" ? "🌏 全世界" : esc(o.textContent)}</button>`).join("");
@@ -9030,7 +9115,11 @@ function pageTrend() {
   $("#tpost").onchange = draw;
   // 自分の公館を設定していれば、はじめはその公館から
   if (loadPrefs().homePost && $("#treg").querySelector('option[value="@home"]')) $("#treg").value = "@home";
+  // ダッシュボードのアラートの病名から来たときは、その地域・病名で開き、病名のグラフまで移る
+  const jump = trendJump; trendJump = null;
+  if (jump) { if ([...$("#treg").options].some((o) => o.value === jump.reg)) $("#treg").value = jump.reg; savePref("trendDisease", jump.dis); disForce = jump.dis; }
   fillPosts(); draw(); markTreg();
+  if (jump) setTimeout(() => { const c = $("#tdisCard"); if (c) c.scrollIntoView({ block: "start", behavior: "smooth" }); }, 50);
 }
 
 // ======================================================================= レポート
@@ -9075,6 +9164,7 @@ function pageReport() {
   };
   main.innerHTML = `
     <h2>レポート作成</h2>
+    ${(() => { const lm = loadPrefs().reportLastMade; return lm && lm.fmt ? `<div class="okbox" id="rlast">前回（${esc(new Date(lm.at).toLocaleDateString("ja-JP"))}）と同じ設定（期間の長さ・地域・目的・項目）で開いています。 <button type="button" class="primary" id="rlastGo">前回と同じ設定で${lm.fmt === "docx" ? "Word" : "PDF"}を作成</button> <span class="muted">設定を変えるときは下で選び直してください。</span></div>` : ""; })()}
     <div class="card step">
       <div class="stephead"><span class="stepno">1</span><h3>期間と範囲</h3></div>
       <div class="row"><b class="flab">期間</b><span class="seg">${REPORT_SPANS.map(([k, t]) => `<button data-rspan="${k}">${k ? "直近" + t : t}</button>`).join("")}<button data-rspan="custom">📅 期間を指定</button></span></div>
@@ -9097,6 +9187,7 @@ function pageReport() {
           <details class="purmore"${openRest ? " open" : ""}><summary>ほかの目的（${rest.length}）― 時系列・地域の比較・疫学・産業保健・専門科・統計 など</summary><div class="purgrid rpurpose">${rest.map(card).join("")}</div></details>`;
       })()}
       <p class="okbox" id="rpurNote" style="margin-bottom:0" hidden></p>
+      <p class="warnbox" id="rcmpWarn" style="margin-bottom:0" hidden>「地域を比べる」は2つ以上の地域で比べます。いまは地域が1つなので、比べる図のないレポートになります。 <button type="button" class="ghost" id="rcmpAll">全世界にする</button></p>
     </div>
     <div class="card step">
       <div class="stephead"><span class="stepno">3</span><h3>レポートに入れる項目</h3><span class="muted">（表紙と目次は常に入ります）</span></div>
@@ -9148,6 +9239,7 @@ function pageReport() {
     document.querySelectorAll("[data-rreg]").forEach((b) => b.classList.toggle("on", b.dataset.rreg ? regs.includes(b.dataset.rreg) : !regs.length && !rposts.length));
     $("#rpostChips").innerHTML = rposts.map((x) => `<button class="ai-post on chip-x" data-rpost-del="${esc(x)}" title="押すと選択を外します">${esc(x)}<span class="x">✕</span></button>`).join("");
     document.querySelectorAll("[data-rpost-del]").forEach((b) => (b.onclick = () => { rposts = rposts.filter((x) => x !== b.dataset.rpostDel); savePref("reportPosts", rposts); showOpts(); }));
+    updCmpWarn();
     const inS = inReportScope(regs, rposts), ms = spanMonths(m, span), have = ms.filter((mm) => reportsOf(mm).some((r) => inS(r.post)));
     $("#rspanLab").textContent = `対象：${mode === "recent" && span ? "直近 " : ""}${reportLabel(m, span)}・${regionsLabel(regs, rposts)}（月報のある月 ${have.length}/${ms.length}）`;
     // 作成ボタンの帯にも対象（地域・国）を出す（上の「対象：」はスクロールで見えなくなるため）
@@ -9189,6 +9281,13 @@ function pageReport() {
     if (a > b) { $("#rfrom").value = fmtMonth(range.from); $("#rfrom").dataset.ym = range.from; $("#rto").value = fmtMonth(range.to); $("#rto").dataset.ym = range.to; }
     savePref("reportRange", range); periodChanged();
   });
+  // 目的「地域を比べる」で地域が1つしかないときは、作る前に知らせる（01-01）
+  function updCmpWarn() {
+    const w = $("#rcmpWarn"), c = document.querySelector('[data-rpur="region"]'); if (!w) return;
+    const nReg = new Set([...regs, ...rposts.map((x) => aiRegionOf(x))]).size;
+    w.hidden = !(c && c.checked && (regs.length || rposts.length) && nReg < 2);
+  }
+  $("#rcmpAll").onclick = () => { regs = []; rposts = []; savePref("reportPosts", rposts); savePref("reportRegions", regs); showOpts(); };
   document.querySelectorAll("[data-rreg]").forEach((b) => (b.onclick = () => {
     const g = b.dataset.rreg;
     if (!g) { regs = []; rposts = []; savePref("reportPosts", rposts); }  // 全世界＝選択をすべて外す
@@ -9310,7 +9409,7 @@ function pageReport() {
     if (!ps.length) {
       document.querySelectorAll("[data-rsec], [data-rstat], [data-rai], [data-rsn]").forEach((c) => (c.checked = false));
       savePref("reportSecs", chosen()); savePref("reportStats2", statsChosen());
-      $("#rpurNote").textContent = ""; $("#rpurNote").hidden = true; showStatPick(); return;
+      $("#rpurNote").textContent = ""; $("#rpurNote").hidden = true; updCmpWarn(); showStatPick(); return;
     }
     $("#rpurNote").hidden = false;
     const secs = new Set(ps.flatMap((x) => x.secs)), stats = new Set(ps.flatMap((x) => x.stats || STAT_ITEMS.map((y) => y[0])));
@@ -9331,6 +9430,7 @@ function pageReport() {
     const nSec = chosen().length;
     note = note.replace(/レポートの項目を\d+個/, `レポートの項目を${nSec}個`);
     $("#rpurNote").textContent = note;
+    updCmpWarn();
     if (ps.some((x) => x.k === "ai") && !notesAll.some((x) => x.kind !== "overview")) {
       const w = document.createElement("span"); w.className = "keep";
       w.innerHTML = '<br>保存したAIの回答はまだありません。AI分析のタブで回答を貼り付けて保存すると、このレポートに「AI分析の結果」として入ります（いまのままでは全体概況だけになります）。 <button type="button" class="ghost" id="rpurGoAi">AI分析のタブへ</button>';
@@ -9344,6 +9444,7 @@ function pageReport() {
     if (!chosen().length) { toast("レポートにする項目を1つ以上選んでください"); return; }
     if (!hasData()) { toast("選んだ期間・地域・国の月報がありません"); return; }
     if (chosen().includes("stats") && !statsChosen().length) { toast("統計分析に入れる統計を1つ以上選んでください（または統計分析の章を外す）"); return; }
+    savePref("reportLastMade", { fmt, at: Date.now() });
     const q = new URLSearchParams({ pdfjob: "1", m, secs: chosen().join(","), span: String(span), regs: regs.join(","), posts: rposts.join(","), stats: statsChosen().join(","), ains: aiChosen().join(","), sns: statNotesChosen().join(","), sl: String(sumLines), pm: $("#rpriv").checked ? "1" : "0" });
     if (fmt === "docx") q.set("fmt", "docx");
     if (demoMode) q.set("demo", "1");
@@ -9360,6 +9461,7 @@ function pageReport() {
   };
   $("#mk").onclick = () => mkJob("pdf");
   $("#mkWord").onclick = () => mkJob("docx");
+  if ($("#rlastGo")) $("#rlastGo").onclick = () => mkJob(loadPrefs().reportLastMade.fmt === "docx" ? "docx" : "pdf");
   const makeHere = async (fmt) => {
     $("#mk").disabled = true; $("#wst").textContent = "作成中…";
     pdfCancel = false; $("#mkStop").hidden = false; $("#mkStop").disabled = false;
