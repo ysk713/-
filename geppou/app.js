@@ -3765,12 +3765,20 @@ function askConfirm(msg, opt = {}) {
     pop.querySelector(".askok").focus({ preventScroll: true });
   });
 }
-function toast(msg) {
+let notePickNext = ""; // 統計のタブで「レポートに入れる」を押したばかりの図表（レポートのタブで印を付ける）
+function toast(msg, act) {
   const t = $("#toast");
   t.textContent = msg;
+  // act = { label, fn }：知らせの中にボタンを置く（押すと次の画面へ進む。01-02）
+  if (act) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "toastbtn"; b.textContent = act.label;
+    b.onclick = () => { t.hidden = true; act.fn(); };
+    t.append(" ", b);
+  }
   t.hidden = false;
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => (t.hidden = true), 3000);
+  toast._t = setTimeout(() => (t.hidden = true), act ? 7000 : 3000);
 }
 
 function curMonth() { return $("#month").value; }
@@ -6167,11 +6175,12 @@ function mountFreeStats() {
       const img = await Plotly.toImage(el, { format: "png", width: 1000, height: 560, scale: 1 });
       const rows = last.rows.slice(0, 40).map((r) => r.map((v) => (typeof v === "number" ? String(Math.round(v * 10) / 10) : String(v))));
       const text = [`自由集計：指標「${opt("#fsMeasure")}」、集計方法「${opt("#fsAgg")}」、横軸「${opt("#fsX")}」${$c("#fsColor").value ? `、色分け「${opt("#fsColor")}」` : ""}、対象「${scopeL}」、期間「${opt("#fsSpan")}」。`];
-      (state.statNotes ||= []).unshift({ id: `F${Date.now().toString(36)}`, at: new Date().toISOString(), month: m, kind: "free", title, text, img, head: last.head.map(String), rows,
+      const nid = `F${Date.now().toString(36)}`; notePickNext = nid;
+      (state.statNotes ||= []).unshift({ id: nid, at: new Date().toISOString(), month: m, kind: "free", title, text, img, head: last.head.map(String), rows,
         notes: last.rows.length > 40 ? [`集計表は上位40行まで載せています（全${last.rows.length}行）。`] : [] });
       await saveState();
       $c("#fsTitle").value = "";
-      toast(`「${title}」を保存しました。レポート作成タブで選ぶと、このグラフと集計表が入ります`);
+      toast(`「${title}」を保存しました。レポートのタブで印が付いた状態になっています`, { label: "レポートのタブを開く", fn: () => goPage("report") });
     } catch (e) { console.error(e); toast("保存できませんでした: " + e.message); }
     finally { b.disabled = false; }
   };
@@ -8263,7 +8272,7 @@ function pageSummary() {
       <label>地域 <select id="sreg"><option value="">すべて</option>${loadPrefs().homePost ? `<option value="@home">🏠 自分の公館（${esc(loadPrefs().homePost)}）</option>` : ""}${REGIONS.map((r) => `<option>${r}</option>`).join("")}</select></label>
       <button id="regenAll">全公館を自動作成し直す</button>
       <button id="saveAllSum" disabled title="手で書き換えたサマリーを、まとめて保存します（書き換えると押せるようになります）">💾 書き換えたサマリーを保存<span id="sumDirty"></span></button>
-      <button id="sumDocx" title="いま選んでいる地域の全公館のサマリーを、1つの Word 文書（.docx）にまとめて保存します（書き換えた内容も先に保存します）">📄 全公館のサマリーを Word で保存</button>
+      <button id="sumDocx" title="いま選んでいる地域の全公館のサマリーを、1つの Word 文書（.docx）にまとめて保存します（書き換えた内容も先に保存します）">📄 <span id="sumDocxL">全公館のサマリーを Word で保存</span></button>
     </div>
     <p class="muted">${summaryLabels().join("／")} の${summaryLines()}行を月報データから自動で作成します。自由に書き換えて保存できます。行数は公館カードにも反映されます。</p>
     <p class="okbox" style="margin:4px 0 10px" title="自動作成の文と、AIの回答から取り込んだ文は、そのまま保存されています。手で書き換えたときだけ「書き換えたサマリーを保存」（または各公館の「保存」）を押してください。保存したサマリーをレポートに入れるには、レポートのタブで目的「📝 公館別サマリーを配る」を選びます（期間は1か月）。"><b>保存：</b>自動作成・AIの文は保存済み。<b>手で書き換えたときだけ</b>「💾 書き換えたサマリーを保存」を押す（レポートへはレポートのタブの「📝 公館別サマリーを配る」）。</p>
@@ -8384,6 +8393,8 @@ function pageSummary() {
   ovCheck(); ovSaved();
   const draw = () => {
     const g = $("#sreg").value;
+    // ボタンの文字も、選んだ地域に合わせる（01-02）
+    if ($("#sumDocxL")) { const k = reportsOf(m).filter((r) => inRegSel(r, g)).length; $("#sumDocxL").textContent = g && g !== "@home" ? `${g}のサマリー（${k}公館）を Word で保存` : "全公館のサマリーを Word で保存"; }
     $("#slist").innerHTML = reportsOf(m).filter((r) => inRegSel(r, g)).map((r) => `
       <div class="card sumcard" data-post="${esc(r.post)}">
         <h4>${esc(r.post)} <span class="muted">${esc(r.region)}　医務官：${esc(r.officer || "―")}　受診者数：${n(r.total)}</span>${r.summaryAI ? ' <span class="badge">🤖 AI作成</span>' : ""}<span class="badge warn sumdirty" hidden>未保存</span>${((autoClassNote(m) || {}).labels || {})[r.post] ? ` ${autoClassNote(m).labels[r.post].map((l) => `<span class="badge" title="${esc(l)}">🏷 ${esc(shortLabel(l))}</span>`).join(" ")}` : ""}</h4>
@@ -9096,10 +9107,12 @@ function pageTrend() {
     const sel = dis.filter((d) => groupOf(d.name) === cur);
     if (!sel.length) { $("#t3").innerHTML = `<p class="muted">${esc(cur)}は、この地域・公館の乙表（病名の件数）にはまだ報告がありません（丙表の報告事項で触れられています）。</p>`; return; }
     const cnt = ms.map((m) => sum(sel.filter((d) => d.month === m), (d) => d.count)), np = ms.map((m) => new Set(sel.filter((d) => d.month === m).map((d) => d.post)).size);
+    // 1公館だけのときは「報告公館数」はいつも1なので、線と右の軸を出さない（01-02）
+    const one = new Set(sel.map((d) => d.post)).size <= 1;
     plot("t3", [{ type: "bar", name: "件数", x: xs, y: cnt, marker: { color: "#3b82f6" }, hovertemplate: "%{x}：%{y}件<extra></extra>" },
-      { type: "scatter", mode: "lines+markers", name: "報告公館数", x: xs, y: np, yaxis: "y2", line: { color: "#f97316", width: 2 }, hovertemplate: "%{x}：%{y}公館<extra></extra>" }],
-      { title: `${cur} の月ごとの件数（${p || (g === "@home" ? "自分の公館" : g || "全世界")}）`, height: 340, margin: { l: 50, r: 50, t: 40, b: 40 },
-        yaxis: { title: "件数", rangemode: "tozero" }, yaxis2: { title: "公館数", overlaying: "y", side: "right", rangemode: "tozero", dtick: 1 }, legend: { orientation: "h", y: -0.2 } });
+      ...(one ? [] : [{ type: "scatter", mode: "lines+markers", name: "報告公館数", x: xs, y: np, yaxis: "y2", line: { color: "#f97316", width: 2 }, hovertemplate: "%{x}：%{y}公館<extra></extra>" }])],
+      { title: `${cur} の月ごとの件数（${p || (g === "@home" ? "自分の公館" : g || "全世界")}）`, height: 340, margin: { l: 50, r: one ? 20 : 50, t: 40, b: 40 }, showlegend: !one,
+        yaxis: { title: "件数", rangemode: "tozero" }, ...(one ? {} : { yaxis2: { title: "公館数", overlaying: "y", side: "right", rangemode: "tozero", dtick: 1 } }), legend: { orientation: "h", y: -0.2 } });
   };
   const reDis = () => { const g = $("#treg").value, p = $("#tpost").value, ms = [...new Set(all.map((r) => r.month))].sort(); drawDis(g, p, ms, ms.map(fmtMonth)); };
   $("#tdis").onchange = () => { savePref("trendDisease", $("#tdis").value); reDis(); };
@@ -9325,6 +9338,8 @@ function pageReport() {
         ${x.kind === "free" ? '<span class="badge">自由集計</span> ' : '<span class="badge">検定・推定</span> '}${esc(fmtMonth(x.month))}「${esc(x.title)}」<span class="muted">（${esc(new Date(x.at).toLocaleDateString("ja-JP"))}）</span></label>`).join("")}</div>`
       : '<span class="muted keep">保存した結果がありません（統計タブの「自由集計」で「📌 レポートに入れる」、「検定・推定」で「📌 この結果を保存」を押すと、ここで選べます）</span>';
     // 結果を選んだら、統計の「保存した検定・推定の結果」にもチェックを入れる。統計分析の章を選んでいなかったときは、章に入れて、統計は保存した結果だけにする
+    // 統計のタブの「レポートに入れる」で保存したばかりの図表は、はじめから印を付ける（章にも入れる。01-02）
+    const justSaved = notePickNext && box.querySelector(`[data-rsn="${notePickNext}"]`); notePickNext = "";
     box.querySelectorAll("[data-rsn]").forEach((c) => (c.onchange = () => {
       if (!c.checked) return;
       const sec = document.querySelector('[data-rsec="stats"]');
@@ -9337,6 +9352,7 @@ function pageReport() {
       savePref("reportStats2", statsChosen());
       showStatPick();
     }));
+    if (justSaved && !justSaved.checked) { justSaved.checked = true; justSaved.onchange(); setTimeout(() => justSaved.closest("label").scrollIntoView({ block: "center" }), 50); }
   };
   const aiChosen = () => [...document.querySelectorAll("[data-rai]")].filter((c) => c.checked).map((c) => c.dataset.rai);
   // AIの回答は、AI分析の章を選んでいなくても常に選べる（回答を選ぶと AI分析の章にもチェックが入る）

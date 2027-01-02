@@ -432,6 +432,22 @@ def extra_diseases(post, idx, i, m, size):
     vac_months = (4, 5) if is_south(post) else (10, 11)
     if mm in vac_months:
         out["予防接種の必要性"] = out.get("予防接種の必要性", 0) + round(size * rnd.uniform(0.25, 0.4))
+    # 妊娠・出産（家族帯同の公館）と新生物：ほかの数字を変えないよう、別の乱数で少しだけ足す（01-02）
+    r2 = random.Random(f"{post}|{m}")
+    def add2(name, lam):
+        L, k, q = pow(2.718281828, -lam), 0, 1.0
+        while True:
+            q *= r2.random()
+            if q < L:
+                break
+            k += 1
+        if k:
+            out[name] = out.get(name, 0) + k
+    if post not in HARDSHIP:
+        add2("妊娠悪阻", size * 0.004)
+        add2("切迫流産", size * 0.002)
+    for name, r in [("子宮筋腫", 0.002), ("大腸腺腫", 0.002), ("乳がん", 0.0008)]:
+        add2(name, size * r)
     return out
 
 

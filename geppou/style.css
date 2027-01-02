@@ -1599,3 +1599,5 @@ table.sortable th.sortth { cursor: pointer; user-select: none; }
 table.sortable th.sortth:hover { text-decoration: underline; }
 table.sortable th.sortth::after { content: attr(data-dir); margin-left: 3px; font-size: 10px; }
 table.sortable th.sortth:not([data-dir])::after, table.sortable th.sortth[data-dir=""]::after { content: "⇅"; opacity: .35; }
+/* 知らせの中のボタン（01-02） */
+.toast .toastbtn { margin-left: 10px; padding: 4px 12px; border-radius: 999px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }

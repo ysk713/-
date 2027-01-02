@@ -637,6 +637,11 @@ EXTRA_KEYWORDS['損傷、中毒及びその他の外因の影響'] += ['PONV']
 EXTRA_KEYWORDS['内分泌，栄養及び代謝疾患'] += ['高トリグリセライド血症', '高中性脂肪血症', '耐糖能異常']
 EXTRA_KEYWORDS['血液及び造血器の疾患'] += ['発熱性好中球減少', '発熱性好中球減少症', '好中球減少症']
 
+# 01-02 の日替わりチェック
+EXTRA_KEYWORDS['腎尿路生殖器系の疾患'] += ['PMS']
+EXTRA_KEYWORDS['健康状態に影響を及ぼす要因及び保健サービスの利用（Z）'] += ['睡眠衛生']
+EXTRA_KEYWORDS['損傷、中毒及びその他の外因の影響'] += ['術後嘔吐']
+
 for _cat, _kws in EXTRA_KEYWORDS.items():
     _rule = next((r for r in CLASSIFICATION_RULES if r[0] == _cat), None)
     if _rule:
