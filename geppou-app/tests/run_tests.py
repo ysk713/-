@@ -3972,6 +3972,35 @@ def t_daily_fix_0101(browser, base):
     finally:
         app.close()
 
+@test("01-02 の日替わりチェックの指摘：レポートに入れた図表に印、1公館の病名の推移、サマリーのボタン、デモの妊娠・出産、分類")
+def t_daily_fix_0102(browser, base):
+    app = App(browser, base, "?demo=1"); pg = app.page
+    pg.wait_for_function("demoMode && Object.keys(state.reports).length > 50", timeout=30000)
+    for w, c in [("PMS", "腎尿路生殖器"), ("睡眠衛生", "検診・予防接種等(Z)"), ("術後嘔吐", "外傷・中毒")]:
+        eq(app.js(f"shortCat(classify({w!r}))"), c, w)
+    app.tab("map")
+    opts = app.js("[...document.querySelectorAll('#cat option')].map(o => o.textContent)")
+    ok("妊娠・出産" in opts and "新生物" in opts, f"デモの地図に妊娠・出産・新生物: {opts}")
+    # 自由集計の「レポートに入れる」→ 知らせのボタンでレポートへ → 印が付いている
+    app.tab("stats"); pg.locator("#fsPlot").scroll_into_view_if_needed(); pg.select_option("#fsX", label="病名（まとめ）")
+    pg.wait_for_function("document.getElementById('fsPlot').data", timeout=20000); pg.click("#fsToReport"); pg.wait_for_selector("#toast .toastbtn", timeout=15000)
+    pg.click("#toast .toastbtn"); pg.wait_for_selector("#rsnPick [data-rsn]", timeout=15000); pg.wait_for_timeout(300)
+    eq(app.js("page"), "report", "レポートのタブが開く")
+    ok(app.js("document.querySelector('#rsnPick [data-rsn]').checked"), "保存した図表に印")
+    ok(app.js("document.querySelector('[data-rsec=\"stats\"]').checked"), "統計分析の章に入る")
+    # 自分の公館1つ：報告公館数の線を出さない
+    app.js("(savePref('homePost', 'ガーナ'), 0)"); app.tab("trend"); pg.wait_for_timeout(600)
+    app.js("$('#treg').value = '@home'; $('#treg').onchange()"); pg.wait_for_timeout(600)
+    eq(app.js("document.getElementById('t3').data.length"), 1, "1公館は棒だけ")
+    app.js("$('#treg').value = 'アフリカ'; $('#treg').onchange()"); pg.wait_for_timeout(600)
+    eq(app.js("document.getElementById('t3').data.length"), 2, "地域は報告公館数の線も")
+    # サマリー：地域を選ぶとボタンの文字も変わる
+    app.tab("summary"); pg.select_option("#sreg", "アフリカ"); pg.wait_for_timeout(300)
+    t = app.js("document.getElementById('sumDocxL').textContent")
+    ok(t.startswith("アフリカのサマリー（") and "公館）を Word で保存" in t, t)
+    eq(app.errors, [], "エラー")
+
+
 @test("デモ表示：全タブがエラーなく表示でき、実データに書き込まない")
 def t_demo(browser, base):
     app = App(browser, base, "?demo=1")
